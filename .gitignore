@@ -13,8 +13,8 @@ backend/schema.sql
 backend/rag/schema.sql
 backend/venv
 ios/
-PLAN.md
 CLAUDE.md
+.git.bak/
 node_modules/
 __pycache__/
 *.pyc
