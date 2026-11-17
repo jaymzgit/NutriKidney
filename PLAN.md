@@ -1381,6 +1381,31 @@ python -m eval.run_eval --split test --mode hybrid+rerank
 
 ---
 
+## 9.5 How to Report Progress From This File
+
+The status update is **derived** from this file, never written from memory. If it is not in here with evidence, it does not go in the report.
+
+**Weekly, in 3 minutes:**
+
+1. Open §2 and copy the Track A totals: `X done · Y partial · Z pending · W%`.
+2. List every step whose **Status** changed since the last report — §11 is the record.
+3. Quote the **Evidence** line of each newly closed step.
+4. Copy the next gate + next action from the 📍 Status board.
+5. Name the one blocker from the Status board.
+
+**Never report:**
+
+- Work that is planned or decided but not done (§3 decisions are not deliverables).
+- A step as done without its evidence line.
+- An estimate ("should be about") as a measurement.
+- Blame without a fix. State the blocker, the fix, and the date it was cleared.
+
+**Status as of 2026-11-17 (honest version):**
+
+> 4 of 68 steps complete (8.1%). Week 1 was consumed by a corrupted git object store — `refs/heads/main` pointed at a 0-byte object, so no commit was possible; repaired and verified in commit `b24e796`. That week also produced an architecture review that removed a planned second training run: detection and portion normalization now share one model via a `plate` class, saving roughly two weeks. Next gate is 1.6 (pilot: 4-class TFLite on a device), blocked on Roboflow access and dataset licences (1.2).
+
+---
+
 ## 🧠 ELI5: What Each Thing Does
 
 | Term | Simple Explanation |
@@ -1415,31 +1440,6 @@ python -m eval.run_eval --split test --mode hybrid+rerank
 | Obtain medical sign-off | Write guardrails, validators, red-team suite |
 | Deploy to a host, set secrets | Write all TypeScript/Python/SQL, tests, migrations |
 | Decide "is this accurate enough?" | Measure, report metrics, keep the tracker current |
-
----
-
-## 9.5 How to Report Progress From This File
-
-The status update is **derived** from this file, never written from memory. If it is not in here with evidence, it does not go in the report.
-
-**Weekly, in 3 minutes:**
-
-1. Open §2 and copy the Track A totals: `X done · Y partial · Z pending · W%`.
-2. List every step whose **Status** changed since the last report — §11 is the record.
-3. Quote the **Evidence** line of each newly closed step.
-4. Copy the next gate + next action from the 📍 Status board.
-5. Name the one blocker from the Status board.
-
-**Never report:**
-
-- Work that is planned or decided but not done (§3 decisions are not deliverables).
-- A step as done without its evidence line.
-- An estimate ("should be about") as a measurement.
-- Blame without a fix. State the blocker, the fix, and the date it was cleared.
-
-**Status as of 2026-11-17 (honest version):**
-
-> 4 of 68 steps complete (8.1%). Week 1 was consumed by a corrupted git object store — `refs/heads/main` pointed at a 0-byte object, so no commit was possible; repaired and verified in commit `b24e796`. That week also produced an architecture review that removed a planned second training run: detection and portion normalization now share one model via a `plate` class, saving roughly two weeks. Next gate is 1.6 (pilot: 4-class TFLite on a device), blocked on Roboflow access and dataset licences (1.2).
 
 ---
 
