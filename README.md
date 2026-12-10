@@ -24,7 +24,7 @@ NutriKidney helps CKD patients track meals, monitor nutrient intake against stag
 - **Auth** — email/password + Google OAuth via Supabase
 
 ### Food Database
-- 17 Malaysian foods with CKD-relevant nutrients (potassium, phosphorus, sodium, protein, calories, carbs, fat), values sourced from MyFCD
+- 37 Malaysian foods with CKD-relevant nutrients (potassium, phosphorus, sodium, protein, calories, carbs, fat), values sourced from MyFCD
 - Portion-specific values with linear scaling
 - Fuzzy matching via Levenshtein similarity (name + aliases)
 
