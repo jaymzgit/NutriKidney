@@ -1,38 +1,53 @@
 """
 routers/scan.py
 
-Food detection endpoint using Roboflow inference.
+Food detection endpoint.
 
-Accepts an uploaded image, runs the malaysian-food-recognition model,
-cross-references detected food names against the local food database
-for nutrient data.
+Accepts an uploaded image, runs the detector, cross-references detected food
+names against the local food database for nutrient data.
+
+SCAN_PROVIDER=local (default) runs the same TFLite file the app bundles via
+detector.py; SCAN_PROVIDER=roboflow calls the Roboflow serverless API.
 """
 
 import base64
+import io
 import os
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel
-from inference_sdk import InferenceHTTPClient
 
-from routers.food import fuzzy_match
+import detector
+from routers.auth import get_current_user
+from routers.food import FOOD_DB
 
 router = APIRouter()
 
 # ── Roboflow client ─────────────────────────────────
 
+SCAN_PROVIDER = os.getenv("SCAN_PROVIDER", "local").lower()
 ROBOFLOW_API_KEY = os.getenv("ROBOFLOW_API_KEY", "")
 MODEL_ID = "malaysian-food-recognition-ourez/5"
 
-def _get_client() -> InferenceHTTPClient:
+def _get_client():
     if not ROBOFLOW_API_KEY:
         raise HTTPException(status_code=500, detail="ROBOFLOW_API_KEY not set")
+    from inference_sdk import InferenceHTTPClient
+
     return InferenceHTTPClient(
         api_url="https://serverless.roboflow.com",
         api_key=ROBOFLOW_API_KEY,
     )
 
 # ── Response models ─────────────────────────────────
+
+class BBox(BaseModel):
+    """Top-left corner + size, as fractions of the image (0–1)."""
+    x: float
+    y: float
+    w: float
+    h: float
 
 class DetectedItem(BaseModel):
     name: str
@@ -45,14 +60,14 @@ class DetectedItem(BaseModel):
     carbs_g: float
     fat_g: float
     confidence: float
+    bbox: BBox | None = None  # None when the provider gives no geometry
 
 class DetectResponse(BaseModel):
     items: list[DetectedItem]
     raw_predictions: list[dict]
+    provider: str = SCAN_PROVIDER
+    model_version: str | None = None
 
-# ── Fallback portion for foods not in the database ──
-
-UNKNOWN_FOOD_PORTION_G = 150
 
 # Portion estimation from bounding-box area.
 # Mirrors app/(tabs)/scan.tsx so the API-fallback path and the on-device path
@@ -62,6 +77,80 @@ UNKNOWN_FOOD_PORTION_G = 150
 REFERENCE_AREA_FRACTION = 0.12
 MIN_PORTION_SCALE = 0.5
 MAX_PORTION_SCALE = 2.0
+
+# ── Dish hierarchy ──────────────────────────────────
+# Mirrors COMPONENT_CLASSES in lib/yolo.ts — keep the two lists in sync.
+# An ingredient box inside a recognised dish box is already covered by that
+# dish's nutrient row, so logging both double-counts the meal.
+COMPONENT_CLASSES = {
+    "rice",
+    "peanuts",
+    "anchovies",
+    "sambal",
+    "slices-cucumber",
+    "boiled-egg",
+    "fried-egg",
+    "fried-chicken",
+}
+DISH_CONTAINMENT = 0.85
+DISH_MIN_CONFIDENCE = 0.35
+
+
+def _class_key(name: str) -> str:
+    return name.strip().lower().replace("_", "-").replace(" ", "-")
+
+
+DISH_BY_CLASS = {_class_key(f["class_label"]): f for f in FOOD_DB}
+
+
+def _pred_box(pred):
+    """(x1, y1, x2, y2) in normalised image coords, or None."""
+    if not isinstance(pred, dict):
+        return None
+    try:
+        cx = float(pred.get("x"))
+        cy = float(pred.get("y"))
+        w = float(pred.get("width") or 0)
+        h = float(pred.get("height") or 0)
+    except (TypeError, ValueError):
+        return None
+    if w <= 0 or h <= 0:
+        return None
+    return cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2
+
+
+def _containment(inner, outer) -> float:
+    """Fraction of the inner box that falls inside the outer box."""
+    ix = max(0.0, min(inner[2], outer[2]) - max(inner[0], outer[0]))
+    iy = max(0.0, min(inner[3], outer[3]) - max(inner[1], outer[1]))
+    area = (inner[2] - inner[0]) * (inner[3] - inner[1])
+    return (ix * iy) / area if area > 0 else 0.0
+
+
+def drop_parts_inside_dishes(predictions):
+    """Drop ingredient detections that sit inside a recognised dish."""
+    dishes = []
+    for pred in predictions:
+        if not isinstance(pred, dict):
+            continue
+        box = _pred_box(pred)
+        if box is None or _class_key(str(pred.get("class", ""))) in COMPONENT_CLASSES:
+            continue
+        if float(pred.get("confidence", 0) or 0) >= DISH_MIN_CONFIDENCE:
+            dishes.append(box)
+    if not dishes:
+        return predictions
+
+    kept = []
+    for pred in predictions:
+        if isinstance(pred, dict) and _class_key(str(pred.get("class", ""))) in COMPONENT_CLASSES:
+            box = _pred_box(pred)
+            if box is not None and any(
+                _containment(box, dish) >= DISH_CONTAINMENT for dish in dishes
+            ):
+                continue
+        kept.append(pred)
+    return kept
 
 
 def portion_scale(pred) -> float:
@@ -83,20 +172,27 @@ def portion_scale(pred) -> float:
     scale = (bw * bh) / REFERENCE_AREA_FRACTION
     return max(MIN_PORTION_SCALE, min(MAX_PORTION_SCALE, scale))
 
-# ── POST /scan/detect ───────────────────────────────
+def _local_predictions(contents: bytes) -> list[dict]:
+    """Run detector.py and return Roboflow-shaped dicts (center x/y, w/h in [0,1])."""
+    try:
+        img = Image.open(io.BytesIO(contents))
+        dets, w, h = detector.detect(img)
+    except detector.ModelMissing:
+        raise HTTPException(status_code=503, detail={"code": "model_missing", "message": "Detector weights not found"})
+    except (UnidentifiedImageError, OSError):
+        raise HTTPException(status_code=400, detail="Could not read image")
+    return [{
+        "class": d.class_name,
+        "confidence": d.confidence,
+        "x": (d.x + d.width / 2) / w,
+        "y": (d.y + d.height / 2) / h,
+        "width": d.width / w,
+        "height": d.height / h,
+    } for d in dets]
 
-@router.post("/detect", response_model=DetectResponse)
-async def detect_food(file: UploadFile = File(...)):
-    """
-    Accept a meal photo, run Roboflow inference, and return
-    detected food items with nutrient data from the food database.
-    """
-    if not file.content_type or not file.content_type.startswith("image/"):
-        raise HTTPException(status_code=400, detail="File must be an image")
 
-    contents = await file.read()
+def _roboflow_predictions(contents: bytes) -> list:
     b64_image = base64.b64encode(contents).decode("utf-8")
-
     client = _get_client()
     try:
         result = client.infer(b64_image, model_id=MODEL_ID)
@@ -115,8 +211,27 @@ async def detect_food(file: UploadFile = File(...)):
             "class": result["top"],
             "confidence": result.get("confidence", 0.5),
         }]
+    return predictions
+
+# ── POST /scan/detect ───────────────────────────────
+
+@router.post("/detect", response_model=DetectResponse)
+async def detect_food(file: UploadFile = File(...), _user: str = Depends(get_current_user)):
+    """
+    Accept a meal photo, run the detector (local TFLite or Roboflow), and
+    return detected food items with nutrient data from the food database.
+    """
+    if not file.content_type or not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="File must be an image")
+
+    contents = await file.read()
+    if SCAN_PROVIDER == "roboflow":
+        predictions = _roboflow_predictions(contents)
+    else:
+        predictions = _local_predictions(contents)
 
     raw_predictions = predictions if isinstance(predictions, list) else []
+    raw_predictions = drop_parts_inside_dishes(raw_predictions)
 
     # One item per detection — do NOT dedupe by class: two servings of rice
     # are two portions (same fix as lib/yolo.ts). Roboflow runs NMS
@@ -144,39 +259,30 @@ async def detect_food(file: UploadFile = File(...)):
 
         # Same heuristic as the on-device path (see portion_scale above).
         scale = portion_scale(pred)
+        box = _pred_box(pred)
+        bbox = BBox(x=box[0], y=box[1], w=box[2] - box[0], h=box[3] - box[1]) if box else None
 
-        # Cross-reference against food database
-        matches = fuzzy_match(class_name, threshold=0.35)
+        # Only the trained dishes: an exact class label, never a near match
+        # (another Roboflow model could return "rice" or "sambal").
+        food = DISH_BY_CLASS.get(_class_key(class_name))
+        if food is None:
+            continue
+        items.append(DetectedItem(
+            name=food["name"],
+            portion_g=round(food["portion_g"] * scale, 1),
+            calories=round(food["calories"] * scale, 1),
+            potassium_mg=round(food["potassium_mg"] * scale, 1),
+            phosphorus_mg=round(food["phosphorus_mg"] * scale, 1),
+            sodium_mg=round(food["sodium_mg"] * scale, 1),
+            protein_g=round(food["protein_g"] * scale, 1),
+            carbs_g=round(food["carbs_g"] * scale, 1),
+            fat_g=round(food["fat_g"] * scale, 1),
+            confidence=round(conf, 2),
+            bbox=bbox,
+        ))
 
-        if matches:
-            food, match_conf = matches[0]
-            base_portion = float(food.get("portion_g") or 0) or 1.0
-            items.append(DetectedItem(
-                name=food["name"],
-                portion_g=round(base_portion * scale, 1),
-                calories=round(food["calories"] * scale, 1),
-                potassium_mg=round(food["potassium_mg"] * scale, 1),
-                phosphorus_mg=round(food["phosphorus_mg"] * scale, 1),
-                sodium_mg=round(food["sodium_mg"] * scale, 1),
-                protein_g=round(food["protein_g"] * scale, 1),
-                carbs_g=round(food["carbs_g"] * scale, 1),
-                fat_g=round(food["fat_g"] * scale, 1),
-                confidence=round(conf * match_conf, 2),
-            ))
-        else:
-            # Detected but not in local DB — zero nutrients, scaled portion.
-            # The app flags these (calories === 0) for manual correction.
-            items.append(DetectedItem(
-                name=class_name.replace("-", " ").replace("_", " ").title(),
-                portion_g=round(UNKNOWN_FOOD_PORTION_G * scale, 1),
-                calories=0,
-                potassium_mg=0,
-                phosphorus_mg=0,
-                sodium_mg=0,
-                protein_g=0,
-                carbs_g=0,
-                fat_g=0,
-                confidence=round(conf * 0.3, 2),
-            ))
-
-    return DetectResponse(items=items, raw_predictions=raw_predictions)
+    return DetectResponse(
+        items=items,
+        raw_predictions=raw_predictions,
+        model_version=detector.model_version() if SCAN_PROVIDER != "roboflow" else MODEL_ID,
+    )
