@@ -28,7 +28,7 @@ export default function SegmentedControl<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             className={`flex-1 min-h-touch flex-row items-center justify-center rounded-sm px-2 ${
-              selected ? "bg-card" : ""
+              selected ? "bg-primary-soft" : ""
             }`}
             style={selected ? shadow : undefined}
           >
@@ -42,7 +42,7 @@ export default function SegmentedControl<T extends string>({
             <Text
               numberOfLines={1}
               className={`text-body ${Icon ? "ml-2" : ""} ${
-                selected ? "text-foreground font-bold" : "text-muted-foreground"
+                selected ? "text-primary font-bold" : "text-muted-foreground"
               }`}
             >
               {label}

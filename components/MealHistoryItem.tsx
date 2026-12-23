@@ -1,6 +1,7 @@
 import { Alert, Image, Pressable, Text, View } from "react-native";
 import { ChevronDown, ChevronUp, Trash2, Utensils } from "lucide-react-native";
 import { useTheme } from "@/lib/theme";
+import { approx, approxNumber, approxPortion } from "@/lib/estimate";
 import type { Meal } from "./MealCard";
 import { METHOD_META, formatMealTime } from "./MealCard";
 import StatusBadge from "./StatusBadge";
@@ -45,7 +46,7 @@ export default function MealHistoryItem({
         onPress={onToggle}
         accessibilityRole="button"
         accessibilityState={{ expanded: isExpanded }}
-        accessibilityLabel={`${itemNames}, ${mealTime}, ${Math.round(totalCal)} calories`}
+        accessibilityLabel={`${itemNames}, ${mealTime}, ${approxNumber(totalCal, "kcal")} calories`}
         accessibilityHint={isExpanded ? "Hides meal details" : "Shows meal details"}
         className="flex-row items-center px-4 py-4 active:bg-muted"
       >
@@ -64,8 +65,11 @@ export default function MealHistoryItem({
             {itemNames}
           </Text>
           <Text className="text-caption text-muted-foreground mt-1">
-            {mealTime} · {Math.round(totalCal)} kcal
+            {mealTime} · {approx(totalCal, "kcal")}
           </Text>
+          {meal.pending ? (
+            <Text className="text-caption font-bold text-caution mt-1">Waiting to sync</Text>
+          ) : null}
           {meal.risk_level ? (
             <StatusBadge level={meal.risk_level} className="mt-2" />
           ) : null}
@@ -106,7 +110,7 @@ export default function MealHistoryItem({
                     {item.food_name}
                   </Text>
                   <Text className="text-caption text-muted-foreground">
-                    {Math.round(item.portion_g || 0)}g · {Math.round(item.calories || 0)} kcal
+                    {approxPortion(item.portion_g || 0)} · {approx(item.calories || 0, "kcal")}
                   </Text>
                 </View>
               ))}
@@ -126,7 +130,7 @@ export default function MealHistoryItem({
                   <View className="bg-muted rounded-sm px-4 py-3">
                     <Text className="text-caption text-muted-foreground">{label}</Text>
                     <Text className="text-body font-bold text-foreground">
-                      {Math.round(val)} {unit}
+                      {approx(val, unit)}
                     </Text>
                   </View>
                 </View>

@@ -19,7 +19,7 @@ const STORAGE_KEY = "theme_preference";
 const TEXT_SCALE_KEY = "text_scale";
 
 type ThemeCtx = {
-  /** What the user picked in Profile → Appearance. */
+  /** What the user picked in Settings → Display. */
   preference: ThemePreference;
   setPreference: (p: ThemePreference) => void;
   /** The scheme actually on screen. */
@@ -33,7 +33,7 @@ type ThemeCtx = {
     shadowOffset: { width: number; height: number };
     elevation: number;
   };
-  /** Text size multiplier from Profile → Display (1 = default). */
+  /** Text size multiplier from Settings → Display (1 = default). */
   textScale: number;
   setTextScale: (s: number) => void;
   /** OS "reduce motion" setting — skip non-essential animation when true. */

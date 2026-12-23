@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024"><g transform="translate(51.19999999999999 51.19999999999999) scale(0.9)"><defs>
+ <linearGradient id="k" x1="0" y1="0" x2="0.4" y2="1">
+  <stop offset="0" stop-color="#FF9C8A"/><stop offset="1" stop-color="#E8566B"/>
+ </linearGradient>
+ <linearGradient id="lf" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0" stop-color="#B8F27A"/><stop offset="1" stop-color="#4CC46B"/>
+ </linearGradient>
+</defs>
+<!-- shadow -->
+<ellipse cx="470" cy="860" rx="210" ry="32" fill="#000" fill-opacity="0.15"/>
+<!-- leaf sprout -->
+<g transform="translate(455 250) rotate(-8)">
+ <path d="M0 10 C -2 -25, 4 -50, 18 -72" stroke="#2E9E55" stroke-width="16" stroke-linecap="round" fill="none"/>
+ <path d="M18 -68 C 55 -125, 125 -130, 160 -110 C 135 -60, 70 -40, 18 -68 Z" fill="url(#lf)"/>
+ <path d="M14 -60 C -15 -105, -70 -115, -100 -98 C -80 -55, -30 -40, 14 -60 Z" fill="url(#lf)"/>
+</g>
+<!-- kidney bean -->
+<path d="M445 245
+ C 300 245, 225 380, 230 545
+ C 235 725, 335 835, 475 835
+ C 615 835, 700 760, 692 675
+ C 685 610, 590 600, 585 545
+ C 580 490, 668 470, 684 405
+ C 705 315, 595 245, 445 245 Z" fill="url(#k)"/>
+<!-- highlight -->
+<path d="M310 420 C 335 350, 390 300, 455 292" stroke="#fff" stroke-opacity="0.45" stroke-width="26" stroke-linecap="round" fill="none"/>
+<!-- face -->
+<ellipse cx="365" cy="545" rx="30" ry="40" fill="#3B1B22"/>
+<ellipse cx="500" cy="545" rx="30" ry="40" fill="#3B1B22"/>
+<circle cx="375" cy="530" r="11" fill="#fff"/>
+<circle cx="510" cy="530" r="11" fill="#fff"/>
+<ellipse cx="310" cy="612" rx="38" ry="22" fill="#FF5E7E" fill-opacity="0.55"/>
+<ellipse cx="550" cy="612" rx="38" ry="22" fill="#FF5E7E" fill-opacity="0.55"/>
+<path d="M395 622 C 412 660, 458 660, 475 622" stroke="#3B1B22" stroke-width="16" stroke-linecap="round" fill="none"/>
+<!-- medical badge -->
+<g transform="translate(700 715)">
+ <circle r="92" fill="#fff"/>
+ <circle r="92" fill="none" stroke="#0E7490" stroke-opacity="0.15" stroke-width="6"/>
+ <rect x="-20" y="-55" width="40" height="110" rx="12" fill="#12A06F"/>
+ <rect x="-55" y="-20" width="110" height="40" rx="12" fill="#12A06F"/>
+</g></g></svg>

@@ -1,6 +1,7 @@
 import { Text, View } from "react-native";
 import { AlertOctagon, Lightbulb } from "lucide-react-native";
 import { useTheme } from "@/lib/theme";
+import { approx, approxNumber } from "@/lib/estimate";
 
 export type NutrientAlertData = {
   key: "potassium" | "phosphorus" | "sodium" | "protein";
@@ -46,11 +47,11 @@ export default function NutrientAlert({ alert }: { alert: NutrientAlertData }) {
       <View className="p-5">
         <Text className="text-caption text-muted-foreground">Over your daily limit by</Text>
         <Text className="text-display font-bold text-foreground">
-          {excess}
+          {approxNumber(excess, alert.unit)}
           <Text className="text-body font-normal text-muted-foreground"> {alert.unit}</Text>
         </Text>
         <Text className="text-body text-muted-foreground mt-1">
-          {Math.round(alert.total)} of {alert.limit} {alert.unit} eaten today
+          {approx(alert.total, alert.unit)} of {alert.limit} {alert.unit} eaten today
         </Text>
 
         {alert.topItem ? (

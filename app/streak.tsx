@@ -6,6 +6,7 @@ import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
 import EmptyState from "@/components/EmptyState";
+import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import IconButton from "@/components/IconButton";
 import { useTheme } from "@/lib/theme";
 import { useMeals } from "@/lib/useMeals";
@@ -59,6 +60,7 @@ export default function StreakScreen() {
           />
         }
       >
+        <MedicalDisclaimer />
         <EmptyState
           icon={Flame}
           title="No streak yet"
@@ -89,6 +91,7 @@ export default function StreakScreen() {
         />
       }
     >
+      <MedicalDisclaimer />
       {error ? (
         <Text className="text-caption text-danger mb-4">{error}</Text>
       ) : null}

@@ -9,7 +9,9 @@ import { getLimitsForStage } from "@/lib/ckdLimits";
 import type { NutrientKey } from "@/components/NutrientProgressBar";
 import { useMeals } from "@/lib/useMeals";
 import { deleteMeal } from "@/lib/mealsRepo";
+import { useOfflineSync } from "@/lib/offlineQueue";
 import { useTheme } from "@/lib/theme";
+import { approx, approxNumber } from "@/lib/estimate";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
@@ -18,6 +20,8 @@ import type { StatusLevel } from "@/components/StatusBadge";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
 import LoadingState from "@/components/LoadingState";
+import MedicalDisclaimer from "@/components/MedicalDisclaimer";
+import SyncStatusBanner from "@/components/SyncStatusBanner";
 
 type DayTotals = {
   calories: number;
@@ -52,6 +56,7 @@ export default function MealHistory() {
   const router = useRouter();
   const { colors } = useTheme();
   const { meals, loading, error, refetch } = useMeals();
+  const { removePending } = useOfflineSync();
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const [refreshing, setRefreshing] = useState(false);
@@ -63,13 +68,19 @@ export default function MealHistory() {
 
   const handleDelete = useCallback(async (mealId: string) => {
     try {
+      const meal = meals.find((m) => m.id === mealId);
+      if (meal?.pending) {
+        await removePending(mealId);
+        setExpandedId(null);
+        return;
+      }
       await deleteMeal(mealId);
       setExpandedId(null);
       refetch();
     } catch (e: any) {
       Alert.alert("Error", e?.message || "Failed to delete meal");
     }
-  }, [refetch]);
+  }, [refetch, meals, removePending]);
 
   const ckdStage = user?.ckd_stage ?? null;
   const weightKg = user?.weight_kg ?? null;
@@ -136,6 +147,8 @@ export default function MealHistory() {
         />
       }
     >
+      <MedicalDisclaimer />
+      <SyncStatusBanner />
       {initialLoad ? (
         <LoadingState label="Loading your meals…" />
       ) : error ? (
@@ -156,18 +169,19 @@ export default function MealHistory() {
           />
         </Card>
       ) : (
-        groupedMeals.map(({ label: dateLabel, meals: dayMeals, totals }) => (
-          <View key={dateLabel} className="mb-8">
-            <Text className="text-title font-bold text-foreground mb-4" accessibilityRole="header">
+        <>
+          {groupedMeals.map(({ label: dateLabel, meals: dayMeals, totals }) => (
+          <View key={dateLabel} className="mb-6">
+            <Text className="text-title font-bold text-foreground mb-3" accessibilityRole="header">
               {dateLabel}
             </Text>
 
             {/* Daily nutrient summary */}
-            <Card className="mb-4">
-              <View className="flex-row items-baseline justify-between mb-4">
+            <Card className="mb-3">
+              <View className="flex-row items-baseline justify-between mb-3">
                 <Text className="text-body font-bold text-foreground">Day total</Text>
                 <Text className="text-body text-foreground">
-                  <Text className="font-bold">{Math.round(totals.calories)}</Text>
+                  <Text className="font-bold">{approxNumber(totals.calories, "kcal")}</Text>
                   <Text className="text-muted-foreground"> / {limits.calories} kcal</Text>
                 </Text>
               </View>
@@ -191,7 +205,7 @@ export default function MealHistory() {
                       key={key}
                       className="w-1/2 px-1 mb-2"
                       accessible
-                      accessibilityLabel={`${label}: ${Math.round(val)} of ${lim} ${unit}. ${s.label}`}
+                      accessibilityLabel={`${label}: ${approxNumber(val, unit)} of ${lim} ${unit}. ${s.label}`}
                     >
                       <View className="bg-muted rounded-sm p-3">
                         <View className="flex-row items-center">
@@ -201,7 +215,7 @@ export default function MealHistory() {
                           </Text>
                         </View>
                         <Text className="text-body font-bold text-foreground mt-1">
-                          {Math.round(val)} {unit}
+                          {approx(val, unit)}
                         </Text>
                         <View className="h-2 bg-card rounded-full overflow-hidden mt-2">
                           <View
@@ -234,7 +248,8 @@ export default function MealHistory() {
               ))}
             </Card>
           </View>
-        ))
+          ))}
+        </>
       )}
     </Screen>
   );

@@ -32,6 +32,7 @@ import Chip from "@/components/Chip";
 import IconButton from "@/components/IconButton";
 import SectionTitle from "@/components/SectionTitle";
 import { useAuth } from "@/lib/AuthContext";
+import { CKD_STAGE_OPTIONS as CKD_STAGES, CKD_STAGE_DESCRIPTIONS } from "@/lib/ckdLimits";
 import { useTheme } from "@/lib/theme";
 
 const STEPS = [
@@ -40,24 +41,6 @@ const STEPS = [
   { title: "Health profile", subtitle: "Tell us about your kidney health" },
   { title: "Diet & lifestyle", subtitle: "Almost done!" },
 ];
-
-const CKD_STAGES = [
-  { value: "1", label: "1" },
-  { value: "2", label: "2" },
-  { value: "3a", label: "3a" },
-  { value: "3b", label: "3b" },
-  { value: "4", label: "4" },
-  { value: "5", label: "5" },
-];
-
-const CKD_STAGE_DESCRIPTIONS: Record<string, string> = {
-  "1": "Normal GFR (≥90)",
-  "2": "Mild decrease (60–89)",
-  "3a": "Mild-moderate (45–59)",
-  "3b": "Moderate-severe (30–44)",
-  "4": "Severe decrease (15–29)",
-  "5": "Kidney failure (<15)",
-};
 
 const ACTIVITY_LEVELS = [
   { value: "sedentary", label: "Sedentary" },
@@ -373,7 +356,7 @@ export default function Register() {
                   </View>
                   {ckdStage && CKD_STAGE_DESCRIPTIONS[ckdStage] ? (
                     <Text className="text-body text-muted-foreground mb-2">
-                      Stage {ckdStage}: {CKD_STAGE_DESCRIPTIONS[ckdStage]}
+                      {CKD_STAGE_DESCRIPTIONS[ckdStage]}
                     </Text>
                   ) : (
                     <Text className="text-caption text-muted-foreground mb-2">
