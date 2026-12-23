@@ -5,6 +5,7 @@ import {
   BackHandler,
   Dimensions,
   Image,
+  Keyboard,
   Pressable,
   StatusBar,
   StyleSheet,
@@ -39,6 +40,7 @@ import Button from "@/components/Button";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
+import SearchBar from "@/components/SearchBar";
 import SectionTitle from "@/components/SectionTitle";
 import SegmentedControl from "@/components/SegmentedControl";
 import IconButton from "@/components/IconButton";
@@ -81,7 +83,7 @@ type FoodResult = {
 };
 
 type BBox = { x: number; y: number; w: number; h: number };
-type CartItem = FoodResult & { id: string; quantity: number; bbox?: BBox };
+type CartItem = FoodResult & { id: string; quantity: number; bbox?: BBox; /** Picked from search, so there is no detection confidence. */ added?: boolean };
 
 /* ── Constants ──────────────────────────────────────── */
 
@@ -176,6 +178,60 @@ function PortionMethodNote() {
   );
 }
 
+/** Search matches with an Add button, or a "not found" note. */
+function FoodResults({
+  query,
+  results,
+  onAdd,
+}: {
+  query: string;
+  results: FoodResult[];
+  onAdd: (item: FoodResult) => void;
+}) {
+  const { colors } = useTheme();
+  if (query.trim().length < 2) return null;
+  if (results.length === 0) {
+    return (
+      <View className="items-center py-6">
+        <SearchX size={28} color={colors.mutedForeground} />
+        <Text className="text-body font-bold text-foreground mt-2 text-center">
+          No foods found for "{query}"
+        </Text>
+        <Text className="text-caption text-muted-foreground mt-1 text-center">
+          The app covers {CLASS_NAMES.length} Malaysian dishes for now. Try a dish name, like "nasi" or "mee".
+        </Text>
+      </View>
+    );
+  }
+  return (
+    <View>
+      <Text className="text-caption font-bold text-muted-foreground mb-2">
+        {results.length} result{results.length > 1 ? "s" : ""} — tap to add
+      </Text>
+      {results.map((item) => (
+        <Pressable
+          key={item.name}
+          onPress={() => onAdd(item)}
+          accessibilityRole="button"
+          accessibilityLabel={`Add ${item.name}, ${approxPortion(item.portion_g)}, ${approx(item.calories, "kcal")}`}
+          className="flex-row items-center bg-muted rounded-sm px-4 py-3 mb-2 active:opacity-70"
+        >
+          <View className="flex-1">
+            <Text className="text-body font-bold text-foreground">{item.name}</Text>
+            <Text className="text-caption text-muted-foreground">
+              {approxPortion(item.portion_g)} · {approx(item.calories, "kcal")}
+            </Text>
+          </View>
+          <View className="h-12 px-4 rounded-sm bg-primary flex-row items-center">
+            <Plus size={20} color={colors.primaryForeground} />
+            <Text className="text-caption font-bold text-primary-foreground ml-1">Add</Text>
+          </View>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 /* ── Component ──────────────────────────────────────── */
 
 export default function ScanMeal() {
@@ -258,7 +314,7 @@ export default function ScanMeal() {
 
   // The camera and the review step use the whole screen, so the tab bar steps aside.
   const { setHidden } = useTabBar();
-  const fullScreen = showCamera || (showReview && cart.length > 0);
+  const fullScreen = showCamera || showReview;
   useFocusEffect(
     useCallback(() => {
       setHidden(fullScreen);
@@ -281,9 +337,12 @@ export default function ScanMeal() {
     return () => clearInterval(t);
   }, []);
 
-  // Auto-close review when cart empties
+  // With nothing left to log, a later meal must not keep this photo.
   useEffect(() => {
-    if (showReview && cart.length === 0) setShowReview(false);
+    if (!showReview && cart.length === 0) {
+      setScanImageUri(null);
+      setScanImageSize(null);
+    }
   }, [showReview, cart.length]);
 
   // Android back button steps out of camera / review instead of leaving the tab.
@@ -307,9 +366,13 @@ export default function ScanMeal() {
 
   /* ── Cart helpers ──────────────────────────────────── */
 
-  const addToCart = useCallback((item: FoodResult) => {
-    setCart((prev) => [...prev, { ...item, id: uid(), quantity: 1 }]);
-  }, []);
+  const addFound = useCallback(
+    (item: FoodResult) => {
+      setCart((prev) => [...prev, { ...item, id: uid(), quantity: 1, added: true }]);
+      toast(`Added ${item.name}`, "info");
+    },
+    [toast]
+  );
 
   const removeFromCart = useCallback((id: string) => {
     setCart((prev) => prev.filter((i) => i.id !== id));
@@ -477,14 +540,9 @@ export default function ScanMeal() {
       setShowCamera(false);
       setCapturedUri(null);
 
-      if (newItems.length === 0) {
-        Alert.alert(
-          "No foods detected",
-          `Try a clearer photo. The app covers ${CLASS_NAMES.length} Malaysian dishes for now.`
-        );
-      } else {
-        setShowReview(true);
-      }
+      setQuery("");
+      setResults([]);
+      setShowReview(true);
     } catch (e: any) {
       Alert.alert(
         "Detection failed",
@@ -711,7 +769,7 @@ export default function ScanMeal() {
 
   /* ── Review screen with highlighted image ────────── */
 
-  if (showReview && cart.length > 0) {
+  if (showReview) {
     const displayW = Math.min(SCREEN_W - 32, 600);
     const displayH =
       scanImageSize && scanImageSize.w > 0
@@ -729,9 +787,10 @@ export default function ScanMeal() {
       weightKg,
       todayTotals
     );
+    const scanned = cart.filter((c) => !c.added);
     const avgConfidence =
-      cart.reduce((a, c) => a + c.confidence, 0) / cart.length;
-    const lowCount = cart.filter((c) => c.confidence < 0.4).length;
+      scanned.reduce((a, c) => a + c.confidence, 0) / scanned.length;
+    const lowCount = scanned.filter((c) => c.confidence < 0.4).length;
 
     return (
       <Screen
@@ -758,7 +817,7 @@ export default function ScanMeal() {
             backLabel="Discard this scan"
           />
         }
-        footer={logButton}
+        footer={cart.length > 0 ? logButton : undefined}
       >
         <MedicalDisclaimer />
         <SyncStatusBanner />
@@ -810,7 +869,13 @@ export default function ScanMeal() {
           </View>
         )}
 
-        <Banner
+        {scanned.length === 0 ? (
+          <Banner
+            tone="info"
+            title={cart.length > 0 ? "Foods you added" : "No food on the list yet"}
+            message={cart.length > 0 ? "These use standard portions. Change them below if needed." : "We couldn't name a dish in this photo, or you removed it. Search for what you ate."}
+          />
+        ) : <Banner
           tone={lowCount > 0 ? "caution" : "info"}
           title={`Scan confidence: ${Math.round(avgConfidence * 100)}% on average`}
           message={
@@ -818,9 +883,28 @@ export default function ScanMeal() {
               ? `${lowCount} food${lowCount > 1 ? "s are" : " is"} uncertain — please confirm or remove ${lowCount > 1 ? "them" : "it"}. Use − and + to fix portions. The app knows only ${CLASS_NAMES.length} dishes, so another food can get a wrong name.`
               : `Check each name and portion below. The app knows only ${CLASS_NAMES.length} dishes, so another food can get a wrong name.`
           }
-        />
+        />}
 
-        <PortionMethodNote />
+        <Card className="mb-4">
+          <SectionTitle title="Missing a food?" />
+          <SearchBar
+            value={query}
+            onChangeText={searchFood}
+            placeholder="Search to add, e.g. nasi lemak"
+            className={query.trim().length < 2 ? "" : "mb-4"}
+          />
+          <FoodResults
+            query={query}
+            results={results}
+            onAdd={(item) => {
+              addFound(item);
+              searchFood("");
+              Keyboard.dismiss();
+            }}
+          />
+        </Card>
+
+        {scanned.length > 0 ? <PortionMethodNote /> : null}
 
         {/* Detected items */}
         {cart.map((item, idx) => (
@@ -838,10 +922,10 @@ export default function ScanMeal() {
               />
               <View className="flex-1 ml-2">
                 <Text className="text-body font-bold text-foreground">{item.name}</Text>
-                <ConfidenceChip value={item.confidence} />
+                {item.added ? null : <ConfidenceChip value={item.confidence} />}
                 <Text className="text-caption text-muted-foreground mt-1">
-                  {item.bbox ? "Portion estimated from photo size" : "Standard portion"}
-                  {item.confidence < 0.4 ? " · Is this right? Remove it if not." : ""}
+                  {item.added ? "Added by you · standard portion" : item.bbox ? "Portion estimated from photo size" : "Standard portion"}
+                  {!item.added && item.confidence < 0.4 ? " · Is this right? Remove it if not." : ""}
                 </Text>
               </View>
               <IconButton
@@ -903,6 +987,8 @@ export default function ScanMeal() {
           </Card>
         ))}
 
+        {cart.length > 0 ? (
+          <>
         <MealImpact
           rawTotals={rawCartTotals}
           todayTotals={todayTotals}
@@ -938,6 +1024,8 @@ export default function ScanMeal() {
             ))}
           </View>
         </Card>
+          </>
+        ) : null}
         <References keys={["Haron 2022", "MyFCD", "Yeo 2021"]} note="Portions and nutrients are estimates based on Malaysian and Singapore food data." />
       </Screen>
     );
@@ -1048,38 +1136,7 @@ export default function ScanMeal() {
             </View>
           )}
 
-          {results.length > 0 && (
-            <View>
-              <Text className="text-caption font-bold text-muted-foreground mb-2">
-                {results.length} result{results.length > 1 ? "s" : ""} — tap to add
-              </Text>
-              {results.map((item, i) => (
-                <Pressable
-                  key={i}
-                  onPress={() => {
-                    addToCart(item);
-                    toast(`Added ${item.name}`, "info");
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Add ${item.name}, ${approxPortion(item.portion_g)}, ${approx(item.calories, "kcal")}`}
-                  className="flex-row items-center bg-muted rounded-sm px-4 py-3 mb-2 active:opacity-70"
-                >
-                  <View className="flex-1">
-                    <Text className="text-body font-bold text-foreground">{item.name}</Text>
-                    <Text className="text-caption text-muted-foreground">
-                      {approxPortion(item.portion_g)} · {approx(item.calories, "kcal")}
-                    </Text>
-                  </View>
-                  <View className="h-12 px-4 rounded-sm bg-primary flex-row items-center">
-                    <Plus size={20} color={colors.primaryForeground} />
-                    <Text className="text-caption font-bold text-primary-foreground ml-1">
-                      Add
-                    </Text>
-                  </View>
-                </Pressable>
-              ))}
-            </View>
-          )}
+          <FoodResults query={query} results={results} onAdd={addFound} />
 
           {query.trim().length < 2 && (
             <View className="mt-4 border-t border-border pt-4">
@@ -1112,18 +1169,6 @@ export default function ScanMeal() {
               </Button>
               <Text className="text-caption text-muted-foreground mt-2">
                 Uses AI online to pick out each food and portion. Always check the result.
-              </Text>
-            </View>
-          )}
-
-          {query.trim().length >= 2 && results.length === 0 && (
-            <View className="items-center py-6">
-              <SearchX size={28} color={colors.mutedForeground} />
-              <Text className="text-body font-bold text-foreground mt-2 text-center">
-                No foods found for "{query}"
-              </Text>
-              <Text className="text-caption text-muted-foreground mt-1 text-center">
-                The app covers {CLASS_NAMES.length} Malaysian dishes for now. Try a dish name, like "nasi" or "mee".
               </Text>
             </View>
           )}

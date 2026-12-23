@@ -202,7 +202,8 @@ components/                   # Reusable UI components
   ProfileHero.tsx             # Profile hero: avatar, stage, level/XP bar → achievements
   References.tsx              # Collapsible "Sources (n)" card with links — bottom of every screen that shows sourced numbers
   SectionDivider.tsx          # Heading above a card group (Home, Profile)
-  BodyStats.tsx / RulerSlider.tsx # Profile: weight/height/age tiles (no BMI); tap → horizontal snap ruler (`step` prop; fluid goal uses 100 mL)
+  BodyStats.tsx / WheelPicker.tsx # Profile: weight/height/age tiles (no BMI); tap → vertical wheel, like an iPhone alarm
+  RulerSlider.tsx             # Horizontal snap ruler for the fluid goal (`step` 100 mL)
   SearchBar.tsx               # Search input with clear button
   QuestList.tsx / FluidCard.tsx # Home: quests (collapsed to next quest, "+N more"), fluid tracker
   KidneyPlanSummary.tsx       # Profile: limits per day/meal/snack, fluid goal, today's plan, links
@@ -378,7 +379,7 @@ Tab navigator has 5 tabs (Home, History, Log Meal, Chat, Profile). `components/F
 
 NativeWind 4 with `jsxImportSource: "nativewind"` (set in `babel.config.js`). `global.css` imported at top of `app/_layout.tsx`.
 
-- **Colour**: near-neutral greys plus one accent (`primary`, pandan green). `caution`/`danger` only mean close to / over a limit, never a nutrient or topic; `fluid` is for the fluid tracker only. No gradients, glows or per-topic pastels.
+- **Colour**: rice off-white and warm greys plus one accent for actions (`primary`, pandan green). `telang`, `mango` and `bandung` are decoration for icon spots, XP, streaks and tips (`components/IconSpot.tsx`), never a nutrient or a limit. `caution`/`danger` only mean close to / over a limit, never a nutrient or topic; `fluid` is for the fluid tracker only. No gradients or glows.
 - **Day plate**: `hero`, `heroForeground` and `plate` tokens are for the Home hero (and avatar/earned badges).
 - **Type**: Figtree, loaded in `app/_layout.tsx`. `font-bold`/`text-*` set the font *file* (`tokens.font`); don't add `fontWeight`, Android would fake a second bold. Raw styles use `fontFamily: tokens.font.bold`.
 - **Floating tab bar**: content scrolls under it. `Screen` already pads for it; anything pinned to the bottom of a tab screen needs `useTabBar().space`.
@@ -413,7 +414,7 @@ End-to-end: Camera → YOLO26 → Food DB match → Portion estimation → Revie
 
 8. **Nutrient scaling** (`lib/foodDb.ts` → `scaleFood`): All 7 nutrients (calories, K, P, Na, protein, carbs, fat) scale linearly: `scaled = base × (estimatedPortion / food.portion_g)`.
 
-9. **Review screen** (`app/(tabs)/scan.tsx`): Shows captured image with colored bounding box overlays (absolutely-positioned Views). Per-item cards show portion ±5g adjustment, 7-nutrient grid. User can add/remove items before logging.
+9. **Review screen** (`app/(tabs)/scan.tsx`): Shows captured image with colored bounding box overlays (absolutely-positioned Views). Per-item cards show portion ±5g adjustment, 7-nutrient grid. User can add/remove items before logging; "Missing a food?" searches the 37 dishes (`added: true`, no confidence shown). A photo with no detections also opens this screen.
 
 10. **Logging**: Cart submitted via `createMeal()` in `lib/mealsRepo.ts` (direct Supabase client, bypasses FastAPI). Scan photo URI persisted to AsyncStorage keyed by `meal_photo_${mealId}`.
 
@@ -496,7 +497,7 @@ All health/lifestyle data stored as `user_metadata` on the Supabase auth user.
 - `tsconfig.json` intentionally omits `baseUrl` (deprecated in TS 7); `paths` resolve relative to the tsconfig directory.
 - `food_db.json` is shared between frontend (bundled at build time) and backend (loaded at runtime). Changes require both a Metro restart and backend restart to take effect.
 - `CLASS_NAMES` in `lib/yolo.ts` (37 classes, model order): Ang Ku Kueh, Apam Balik, Bak Kut Teh, Cendol, Char Kway Teow, Chee Cheong Fun, Chicken Rice, Chicken-Rendang, Chili Pan Mee, Fish-Soup, Fried-Chicken, Fried-Rice, Hokkien-Mee, Karipap, Lo-Mein, Mee Goreng, Mee-Rebus, Mee-Siam, Murtabak, Nasi Briyani, Nasi Kerabu, Nasi Lemak, Pisang Goreng, Popiah, Porridge, Prawn-Noodle, Roti Canai, Roti Jala, Sarawak Laksa, Satay, Soto, Sweet And Sour Pork, Tepung Pelita, Tom Yum, Wantan Mee, kaya toast, ondeh-ondeh. Must match exact training class order — mismatch = wrong food labels. The model's `metadata.json` (the .tflite is a zip) holds the authoritative `names`.
-- `ScrollPicker` (register) is tap-to-unlock; Profile body stats use `RulerSlider`, which only opens after tapping a tile — both prevent accidental changes while scrolling.
+- `ScrollPicker` (register) is tap-to-unlock; Profile body stats use `WheelPicker`, which only opens after tapping a tile — both prevent accidental changes while scrolling.
 
 ## Offline, sync and storage
 

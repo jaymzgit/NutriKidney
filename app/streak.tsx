@@ -105,7 +105,7 @@ export default function StreakScreen() {
           >
             <Icon
               size={18}
-              color={i === 0 && stats.current > 0 ? colors.primary : colors.mutedForeground}
+              color={i === 0 && stats.current > 0 ? colors.mango : colors.mutedForeground}
             />
             <Text className="text-title font-bold text-foreground mt-2">{value}</Text>
             <Text className="text-caption text-muted-foreground">{label}</Text>

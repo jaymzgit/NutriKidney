@@ -37,7 +37,7 @@ export default function QuestList({ quests }: { quests: Quest[] }) {
           style={{
             width: `${quests.length ? (done / quests.length) * 100 : 0}%`,
             height: "100%",
-            backgroundColor: colors.primary, borderRadius: 999,
+            backgroundColor: colors.telang, borderRadius: 999,
           }}
         />
       </View>

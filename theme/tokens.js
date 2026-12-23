@@ -16,18 +16,18 @@
 
 const palettes = {
   light: {
-    // Near-neutral greys with a trace of green: the content carries the colour.
-    background: "#F6F7F6",
-    card: "#FFFFFF",
-    muted: "#EEF1EF",
-    foreground: "#171A18",
-    mutedForeground: "#59615C",
-    border: "#E2E6E3",
-    input: "#868E89",
-    // Pandan green — the only accent.
+    // Rice off-white and warm greys, so the app feels like a table, not a lab.
+    background: "#F3F0E9",
+    card: "#FFFEFB",
+    muted: "#EAE6DD",
+    foreground: "#1D1B17",
+    mutedForeground: "#5A554C",
+    border: "#DED8CC",
+    input: "#878075",
+    // Pandan green — the only accent for actions.
     primary: "#0B6E4F",
     primaryForeground: "#FFFFFF",
-    primarySoft: "#E5F1EB",
+    primarySoft: "#DFEDE2",
     // Status colours: only ever mean close to / over a limit.
     caution: "#8A4B00",
     cautionSoft: "#FBF1E0",
@@ -39,20 +39,27 @@ const palettes = {
     // Water, on the fluid tracker only.
     fluid: "#0E6A85",
     fluidSoft: "#E3F1F5",
+    // Food colours for icon spots and activities. Never a nutrient or a limit.
+    telang: "#474B9C",
+    telangSoft: "#E3E3F5",
+    mango: "#5C4300",
+    mangoSoft: "#FBE2A0",
+    bandung: "#93305B",
+    bandungSoft: "#F8DDE7",
     // Home's day plate: a white enamel plate on a banana-leaf green panel.
     hero: "#0B5A41",
     heroForeground: "#FFFFFF",
-    plate: "#FFFFFF",
+    plate: "#FFFEFB",
     shadow: "#101512",
   },
   dark: {
-    background: "#121413",
-    card: "#1B1E1C",
-    muted: "#262A28",
-    foreground: "#EAEDEB",
-    mutedForeground: "#A5ADA8",
-    border: "#2D322F",
-    input: "#78817C",
+    background: "#161513",
+    card: "#201E1B",
+    muted: "#2C2A26",
+    foreground: "#EFECE6",
+    mutedForeground: "#B0AAA0",
+    border: "#36332E",
+    input: "#837D73",
     primary: "#5BBE93",
     primaryForeground: "#06140E",
     primarySoft: "#1B332A",
@@ -65,9 +72,15 @@ const palettes = {
     infoSoft: "#1C2A39",
     fluid: "#62C3D3",
     fluidSoft: "#183037",
+    telang: "#AFB2EE",
+    telangSoft: "#2B2D50",
+    mango: "#F3D172",
+    mangoSoft: "#463A18",
+    bandung: "#F0A8C5",
+    bandungSoft: "#472634",
     hero: "#143D2F",
     heroForeground: "#F1F6F3",
-    plate: "#1B1E1C",
+    plate: "#201E1B",
     shadow: "#000000",
   },
 };

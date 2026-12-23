@@ -340,7 +340,7 @@ export default function Chat() {
                 key={q}
                 onPress={() => send(q)}
                 accessibilityRole="button"
-                className="min-h-touch bg-card border border-border rounded-md px-4 py-3 mb-2 active:opacity-70"
+                className="min-h-touch justify-center bg-telang-soft rounded-md px-4 py-3 mb-2 active:opacity-70"
               >
                 <Text className="text-body text-foreground">{q}</Text>
               </Pressable>
