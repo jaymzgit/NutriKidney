@@ -120,6 +120,7 @@ create table lab_results (
   albumin numeric,
   hemoglobin numeric,
   notes text,
+  image_path text,                   -- lab-reports storage path (migrations/001_lab_reports_storage.sql)
   created_at timestamptz default now()
 );
 
@@ -188,6 +189,7 @@ create table meal_logs (
   method text not null,              -- 'scan' | 'voice' | 'manual'
   risk_level text,                   -- 'safe' | 'caution' | 'danger'
   notes text,
+  photo_url text,                    -- public URL in the meal-photos storage bucket
   logged_at timestamptz not null default now()
 );
 

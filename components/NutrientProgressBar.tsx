@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Animated, Text, View } from "react-native";
 import { tokens, useTheme } from "@/lib/theme";
+import { approx, approxNumber } from "@/lib/estimate";
 import { STATUS } from "./StatusBadge";
 import type { StatusLevel } from "./StatusBadge";
 
@@ -12,6 +13,14 @@ export const NUTRIENT_COLORS: Record<NutrientKey, string> = {
   phosphorus: tokens.fixed.detection[1],
   sodium: tokens.fixed.detection[2],
   protein: tokens.fixed.detection[6],
+};
+
+/** Track tint per nutrient (literal class names so Tailwind picks them up). */
+const TRACK: Record<NutrientKey, string> = {
+  potassium: "bg-potassium-soft",
+  phosphorus: "bg-phosphorus-soft",
+  sodium: "bg-sodium-soft",
+  protein: "bg-protein-soft",
 };
 
 const SHORT: Record<NutrientKey, string> = {
@@ -52,7 +61,7 @@ export default function NutrientProgressBar({
   const statusText = isUnknown
     ? "No limit set"
     : level === "danger"
-    ? `Over by ${Math.round(current - limit)} ${unit}`
+    ? `Over by ${approx(current - limit, unit)}`
     : level === "caution"
     ? "Close to limit"
     : "Within limit";
@@ -67,8 +76,8 @@ export default function NutrientProgressBar({
   }, [pct, reduceMotion, width]);
 
   const valueText = isUnknown
-    ? `${Math.round(current)} ${unit}`
-    : `${Math.round(current)} / ${limit} ${unit}`;
+    ? approx(current, unit)
+    : `${approxNumber(current, unit)} / ${limit} ${unit}`;
 
   return (
     <View
@@ -85,12 +94,13 @@ export default function NutrientProgressBar({
         </Text>
         <Text className="text-body text-foreground">{valueText}</Text>
       </View>
-      <View className="h-2 bg-muted rounded-full overflow-hidden">
+      <View className={`h-3 rounded-full overflow-hidden ${TRACK[nutrientKey]}`}>
         <Animated.View
           style={{
             height: "100%",
             borderRadius: 999,
-            backgroundColor: colors[s.fg],
+            // Within limit → the nutrient's own colour; caution/danger → status colour.
+            backgroundColor: level === "safe" ? colors[nutrientKey] : colors[s.fg],
             width: width.interpolate({
               inputRange: [0, 100],
               outputRange: ["0%", "100%"],

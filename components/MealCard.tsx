@@ -2,6 +2,7 @@ import { Text, View } from "react-native";
 import { Camera, Search } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { useTheme } from "@/lib/theme";
+import { approx, approxPortion } from "@/lib/estimate";
 import StatusBadge from "./StatusBadge";
 
 type MealItem = {
@@ -27,6 +28,8 @@ export type Meal = {
   meal_items?: MealItem[];
   notes?: string;
   photo_url?: string;
+  /** Saved on the phone, not yet synced (offline queue). */
+  pending?: boolean;
 };
 
 export const METHOD_META: Record<string, { icon: LucideIcon; label: string }> = {
@@ -55,7 +58,7 @@ export default function MealCard({ meal }: { meal: Meal }) {
 
   const itemsText =
     meal.meal_items
-      ?.map((i) => `${i.food_name} (${Math.round(i.portion_g || 0)}g)`)
+      ?.map((i) => `${i.food_name} (${approxPortion(i.portion_g || 0)})`)
       .join(", ") || "No items recorded";
 
   return (
@@ -69,11 +72,14 @@ export default function MealCard({ meal }: { meal: Meal }) {
         </View>
         {meal.risk_level ? <StatusBadge level={meal.risk_level} /> : null}
       </View>
+      {meal.pending ? (
+        <Text className="text-caption font-bold text-caution mb-1">Waiting to sync</Text>
+      ) : null}
       <Text className="text-body text-foreground">{itemsText}</Text>
       <View className="flex-row items-center justify-between mt-2">
         <Text className="text-caption text-muted-foreground">{method.label}</Text>
         <Text className="text-body font-bold text-foreground">
-          {Math.round(totalCal)} kcal
+          {approx(totalCal, "kcal")}
         </Text>
       </View>
     </View>

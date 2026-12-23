@@ -1,0 +1,167 @@
+"""
+rag/retrieval.py — hybrid BM25 + dense retrieval with optional reranking
+(PLAN.md W3.2, W4.1, W4.2).
+
+  1. BM25 over every kb_chunks row (in-memory index, rebuilt when the row
+     count / max id changes).
+  2. Dense: pgvector top-N via store.match().
+  3. Fuse: hybrid = W_BM25 × bm25_norm + W_DENSE × cosine (both 0–1).
+  4. Rerank top-N hybrid with a cross-encoder (fastembed TextCrossEncoder,
+     ms-marco-MiniLM-L-6-v2) and keep top-K. Falls back to hybrid order if
+     the reranker is disabled or fails.
+
+Each result keeps its citation metadata plus "bm25", "dense", "hybrid" and
+(when reranked) "rerank" scores.
+"""
+
+from __future__ import annotations
+
+import math
+import os
+import re
+from collections import Counter
+
+from rag import store
+from rag.embed import embed_query
+
+W_BM25 = float(os.getenv("RAG_W_BM25", "0.7"))
+W_DENSE = float(os.getenv("RAG_W_DENSE", "0.3"))
+CANDIDATES = int(os.getenv("RAG_CANDIDATES", "20"))
+RERANK_ENABLED = os.getenv("RERANK_ENABLED", "1") not in ("0", "false", "False")
+RERANK_MODEL = os.getenv("RERANK_MODEL", "Xenova/ms-marco-MiniLM-L-6-v2")
+
+TOKEN_RE = re.compile(r"[a-z0-9]+")
+STOP = set(
+    "a an the and or of to in on for with is are be can i my me it this that what which how do does "
+    "should much many at as by from your you we our yang dan di ke untuk ini itu saya boleh tak ke".split()
+)
+
+
+def tokenize(text: str) -> list[str]:
+    return [t for t in TOKEN_RE.findall(text.lower()) if t not in STOP]
+
+
+class BM25:
+    """Okapi BM25 (k1=1.5, b=0.75) — small corpora, no extra dependency."""
+
+    def __init__(self, docs: list[list[str]], k1: float = 1.5, b: float = 0.75):
+        self.k1, self.b = k1, b
+        self.docs = [Counter(d) for d in docs]
+        self.lens = [len(d) for d in docs]
+        self.avgdl = (sum(self.lens) / len(docs)) if docs else 0.0
+        df: Counter = Counter()
+        for d in self.docs:
+            df.update(d.keys())
+        n = len(docs)
+        self.idf = {t: math.log(1 + (n - f + 0.5) / (f + 0.5)) for t, f in df.items()}
+
+    def scores(self, query: list[str]) -> list[float]:
+        out = []
+        for d, dl in zip(self.docs, self.lens):
+            s = 0.0
+            for t in query:
+                tf = d.get(t)
+                if not tf:
+                    continue
+                s += self.idf.get(t, 0.0) * tf * (self.k1 + 1) / (
+                    tf + self.k1 * (1 - self.b + self.b * dl / (self.avgdl or 1))
+                )
+            out.append(s)
+        return out
+
+
+# ── BM25 index cache ─────────────────────────────────
+
+_index: dict = {"version": None, "rows": [], "bm25": None}
+
+
+def _corpus_version(rows: list[dict]) -> tuple:
+    return (len(rows), max((r["id"] for r in rows), default=0))
+
+
+def _load_index() -> tuple[list[dict], BM25 | None]:
+    rows = store.all_chunks()
+    version = _corpus_version(rows)
+    if _index["version"] != version:
+        _index["rows"] = rows
+        _index["bm25"] = BM25([tokenize(r["content"]) for r in rows]) if rows else None
+        _index["version"] = version
+    return _index["rows"], _index["bm25"]
+
+
+# ── Reranker ─────────────────────────────────────────
+
+_reranker = None
+
+
+def _get_reranker():
+    global _reranker
+    if _reranker is None:
+        from fastembed.rerank.cross_encoder import TextCrossEncoder
+
+        _reranker = TextCrossEncoder(model_name=RERANK_MODEL)
+    return _reranker
+
+
+def rerank(query: str, candidates: list[dict], top_k: int) -> list[dict]:
+    if not RERANK_ENABLED or len(candidates) <= 1:
+        return candidates[:top_k]
+    try:
+        scores = list(_get_reranker().rerank(query, [c["content"] for c in candidates]))
+    except Exception as e:  # model download/ONNX failure → hybrid order
+        print(f"[retrieval] rerank failed, using hybrid order: {type(e).__name__}")
+        return candidates[:top_k]
+    for c, s in zip(candidates, scores):
+        c["rerank"] = float(s)
+    return sorted(candidates, key=lambda c: c["rerank"], reverse=True)[:top_k]
+
+
+# ── Public API ───────────────────────────────────────
+
+def fuse(bm25_hits: dict[int, float], dense_hits: dict[int, float]) -> dict[int, dict]:
+    """Normalise BM25 by its max and combine with cosine. Missing score = 0."""
+    top = max(bm25_hits.values(), default=0.0) or 1.0
+    out = {}
+    for cid in set(bm25_hits) | set(dense_hits):
+        b = bm25_hits.get(cid, 0.0) / top
+        d = dense_hits.get(cid, 0.0)
+        out[cid] = {"bm25": round(b, 4), "dense": round(d, 4), "hybrid": round(W_BM25 * b + W_DENSE * d, 4)}
+    return out
+
+
+def retrieve(query: str, top_k: int = 5, mode: str = "hybrid+rerank") -> list[dict]:
+    """mode: bm25 | dense | hybrid | hybrid+rerank. Returns chunk dicts with scores."""
+    rows, bm25 = _load_index()
+    by_id = {r["id"]: r for r in rows}
+
+    bm25_hits: dict[int, float] = {}
+    if mode != "dense" and bm25:
+        scores = bm25.scores(tokenize(query))
+        ranked = sorted(range(len(rows)), key=lambda i: scores[i], reverse=True)[:CANDIDATES]
+        bm25_hits = {rows[i]["id"]: scores[i] for i in ranked if scores[i] > 0}
+
+    dense_hits: dict[int, float] = {}
+    if mode != "bm25":
+        for h in store.match(embed_query(query), top_k=CANDIDATES, threshold=0.0):
+            dense_hits[h["id"]] = float(h.get("similarity") or 0.0)
+            by_id.setdefault(h["id"], h)
+
+    fused = fuse(bm25_hits, dense_hits)
+    key = {"bm25": "bm25", "dense": "dense"}.get(mode, "hybrid")
+    ordered = sorted(fused.items(), key=lambda kv: kv[1][key], reverse=True)[:CANDIDATES]
+    candidates = [
+        {
+            "id": cid,
+            "content": by_id[cid]["content"],
+            "source": by_id[cid]["source"],
+            "page": by_id[cid].get("page"),
+            "heading": by_id[cid].get("heading"),
+            "verification_note": by_id[cid].get("verification_note"),
+            **sc,
+        }
+        for cid, sc in ordered
+        if cid in by_id
+    ]
+    if mode == "hybrid+rerank":
+        return rerank(query, candidates, top_k)
+    return candidates[:top_k]

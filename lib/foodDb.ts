@@ -65,7 +65,7 @@ export function matchFood(
   let bestScore = 0;
 
   for (const food of db) {
-    const label = food.class_label.replace(/_/g, " ");
+    const label = food.class_label.toLowerCase().replace(/[_-]/g, " ").trim();
     if (query === label) return { food, confidence: 1.0 };
     if (query === food.name.toLowerCase()) return { food, confidence: 1.0 };
 

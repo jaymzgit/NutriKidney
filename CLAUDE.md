@@ -62,7 +62,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 Two apps in one repo:
 
 - **Mobile** (root) — Expo SDK 54 + expo-router + React Native 0.81 + NativeWind 4 + TypeScript. New Architecture enabled. Path alias `@/*` resolves from repo root.
-- **Backend** (`backend/`) — FastAPI service; routers under `backend/routers/` mounted at `/auth`, `/food`, `/logs`, `/ocr`, `/scan`. Static food data at `backend/data/food_db.json` (loaded at import time by `routers/food.py` — missing file crashes startup).
+- **Backend** (`backend/`) — FastAPI service; routers under `backend/routers/` mounted at `/auth`, `/food`, `/logs`, `/scan`, `/chat`, `/rag`, `/recipes`. Static food data at `backend/data/food_db.json` (loaded at import time by `routers/food.py` — missing file crashes startup).
 
 ### Dependencies
 
@@ -99,6 +99,9 @@ Two apps in one repo:
 | expo-constants | ~18.0.13 | App constants |
 | expo-status-bar | ~3.0.9 | Status bar styling |
 | expo-crypto | ~15.0.9 | Crypto utilities |
+| @react-native-community/netinfo | 11.4.1 | Online/offline detection for the meal queue |
+| expo-print | ~15.0.8 | HTML → PDF doctor report |
+| expo-sharing | ~14.0.8 | Share the PDF report |
 
 **Dev dependencies**: TypeScript ~5.9.2, @types/react ~19.1.0
 
@@ -114,7 +117,9 @@ Two apps in one repo:
 | python-multipart | >=0.0.9 | File upload handling |
 | PyJWT[crypto] | >=2.8.0 | JWT decode + RS256 verification |
 | httpx | >=0.27.0 | HTTP client (fetch Supabase JWKS) |
-| inference-sdk | >=1.3.0 | Roboflow inference API client |
+| inference-sdk | >=1.3.0 | Roboflow inference API client (lazy import, SCAN_PROVIDER=roboflow only) |
+| ai-edge-litert | >=2.0.0 | Runs food_detect.tflite server-side (detector.py) |
+| numpy, pillow | — | detector.py preprocessing |
 
 #### Build tools
 
@@ -122,7 +127,7 @@ Two apps in one repo:
 |------|---------|---------|
 | eas-cli | 20.3.0 | Expo Application Services (cloud builds) |
 | Node.js | 24.x | JavaScript runtime |
-| Python | 3.8+ | Backend runtime |
+| Python | 3.13 | Backend runtime (not 3.14: `inference-sdk` has no wheels) |
 
 ### Directory overview
 
@@ -130,6 +135,13 @@ Two apps in one repo:
 app/                          # Expo Router screens (file-based routing)
   _layout.tsx                 # Root navigator + AuthGate (redirects based on auth state)
   alerts.tsx                  # Nutrient alerts full page (exceeded limits + swap suggestions)
+  streak.tsx                  # Logging streak calendar
+  achievements.tsx            # Level, XP and badges (derived from meals — lib/gamification.ts)
+  tips.tsx                    # Personalised diet tips + references (lib/recommendations.ts)
+  recipes.tsx                 # CKD-friendly recipe list (data/recipes.ts)
+  recipe/[id].tsx             # Recipe detail (read-only)
+  settings.tsx                # Tabbed settings (?tab=health|diet|display|data|account) — health form, theme, text size, sign out
+  meal-plan.tsx               # Day meal plan the patient can swap (lib/mealPlan.ts, AsyncStorage)
   (auth)/                     # Unauthenticated screens
     _layout.tsx               # Stack navigator, headerShown: false
     login.tsx                 # Email/password + Google OAuth
@@ -141,9 +153,8 @@ app/                          # Expo Router screens (file-based routing)
     index.tsx                 # Dashboard — calorie gauge, nutrient progress bars, today's meals
     scan.tsx                  # Meal logging — Scan (camera + YOLO) and Manual (search) modes
     history.tsx               # Meal history grouped by date, daily totals, expandable cards, pull-to-refresh
-    lab-reports.tsx            # Lab report OCR flow (pick → scan → review → save) — MOCK backend
     chat.tsx                  # CKD diet assistant chat — MOCK backend
-    profile.tsx               # User profile, CKD stage, health flags, weight chart
+    profile.tsx               # Search bar (lib/appSearch.ts), hero + XP, body stats, weight chart, plan, settings links
 
 lib/                          # Shared utilities (imported via @/lib/*)
   AuthContext.tsx              # AuthProvider + useAuth() — Supabase session, OAuth, profile
@@ -157,17 +168,42 @@ lib/                          # Shared utilities (imported via @/lib/*)
   mealsRepo.ts                # Direct Supabase client for meal CRUD (createMeal, deleteMeal)
   riskEngine.js               # getRiskLevel() — safe/caution/danger based on % of limits
   dummyData.ts                # Test meal data (dummy meals for UI development)
+  streak.ts                   # Streak stats + month grid (pure)
+  mealTargets.ts              # Per-meal targets: 30/30/30% meals + 10% snack, slot from time, advice
+  cookingSwaps.ts             # Herbs-instead-of-salt (−30% Na) / leached veg (−20% K) estimates, saved in meal notes
+  gamification.ts             # Kidney Score (0–100), daily quests, XP/levels, badges — all derived from meals
+  fluids.ts                   # useFluids(): daily fluid log + goal (AsyncStorage per user/day)
+  egfr.ts                     # stageFromEgfr(): CKD stage from the eGFR entered in Settings
+  recommendations.ts          # Rule-based personalised tips (stage, Settings eGFR, comorbidities, today's intake) + REFERENCES
+  mealPlan.ts                 # suggestPlan / useMealPlan
+  references.ts               # All cited sources (RefKey → citation + URL); recommendations re-exports REFERENCES
+  appSearch.ts                # Profile search index (features + settings) and SETTINGS_TABS
+  estimate.ts                 # "~" formatting for estimated portions and nutrients
+
+data/
+  recipes.ts                  # Malaysian-adapted CKD recipes; nutrients summed from ASEAN FCD 2014 (Malaysian-named entries), USDA only where ASEAN lacks the ingredient
 
 components/                   # Reusable UI components
   AuthLayout.tsx              # Auth screen template (icon, title, form area, footer)
   Button.tsx                  # Variants: primary/outline/ghost/destructive-outline
   TextField.tsx               # Label + icon + optional right slot text input
   ScrollPicker.tsx            # Numeric picker — tap-to-unlock, snap scroll to select
-  NutrientProgressBar.tsx     # Color-coded progress bar per nutrient (K/P/Na/protein)
+  NutrientGrid.tsx            # Home: one ring row per nutrient Na/K/P/protein (status icon + word)
+  NutrientProgressBar.tsx     # Bar per nutrient (now unused on Home; exports NutrientKey type)
   NutrientAlert.tsx           # Red alert card (excess amount, offending food, swap suggestion)
+  MedicalDisclaimer.tsx       # Collapsible "This is an assistant, not medical advice" — top of every screen
+  MealImpact.tsx              # Review: meal slot, cooking swaps, this meal vs slot target, meal Kidney Score, advice
+  KidneyScoreHero.tsx         # Home hero: gradient score ring + streak pill (on HeroCard)
+  ProfileHero.tsx             # Profile hero: avatar, stage, level/XP bar → achievements
+  HeroCard.tsx                # Normal card + gradient top strip + soft hero-colour wash
+  References.tsx              # Collapsible "Sources (n)" card with links — bottom of every screen that shows sourced numbers
+  SectionDivider.tsx          # Labelled rule between card groups (Home, Profile)
+  BodyStats.tsx / RulerSlider.tsx # Profile: weight/height/age tiles (no BMI); tap → horizontal snap ruler (`step` prop; fluid goal uses 100 mL)
+  SearchBar.tsx               # Pill search input with clear button
+  QuestList.tsx / FluidCard.tsx # Home: quests (collapsed to next quest, "+N more"), fluid tracker
+  KidneyPlanSummary.tsx       # Profile: limits per day/meal/snack, fluid goal, today's plan, links
   MealCard.tsx                # Compact meal summary (time, method icon, items, risk badge)
   MealHistoryItem.tsx         # Expandable meal row (nutrient breakdown, photo thumbnail, delete)
-  NumberStepper.tsx            # +/− increment with long-press repeat (weight entry)
   GoogleIcon.tsx              # Google brand SVG logo
 
 backend/                      # FastAPI service
@@ -176,10 +212,24 @@ backend/                      # FastAPI service
     auth.py                   # JWT validation via Supabase JWKS (get_current_user dependency)
     food.py                   # POST /food/lookup, /food/parse — fuzzy match + portion parsing
     logs.py                   # POST/GET/DELETE /logs/meals — Supabase meal_logs + meal_items
-    scan.py                   # POST /scan/detect — Roboflow API fallback for image detection
-    ocr.py                    # POST /ocr/extract — Phase 3 placeholder
+    scan.py                   # POST /scan/detect — local TFLite via detector.py (default) or Roboflow (SCAN_PROVIDER=roboflow)
+    chat.py                   # POST /chat — guardrails → hybrid retrieval → JSON answer → citation validator
+    rag.py                    # POST /rag/query (eval/debug retrieval), GET /rag/status
+    recipes.py                # POST /recipes/import — schema.org Recipe JSON-LD from a URL (SSRF-guarded)
+  detector.py                 # Server copy of the lib/yolo.ts pipeline (LiteRT) — keep constants in sync
+  rag/guardrails.py           # Pre-LLM classifier: emergency / injection / dosing / diagnosis / off-topic
+  rag/answer.py               # Structured-output prompt + validator ("no citation → no claim")
+  rag/retrieval.py            # BM25 + pgvector fusion, fastembed cross-encoder rerank
+  rag/ingest_foods.py         # One kb chunk per food_db.json entry
+  rag/migrations/002_metadata.sql  # kb_chunks doc_id/section/verification_note
+  migrations/                 # 002 user_fluids + user_settings — run in Supabase SQL editor
+  tests/                      # unittest suites (no pytest)
+  eval/redteam/               # 43 guardrail prompts; `python -m eval.redteam`
+  eval/portion_methods.py     # compares portion methods on ECUSTFD (weighed food, not in repo)
+  eval/detection.py           # mAP/P/R/latency of the shipped .tflite on a YOLO split → eval/results/
+  docker-compose.yml          # local run of the root Dockerfile image
   data/
-    food_db.json              # Malaysian food database (17 entries, MyFCD-sourced nutrients)
+    food_db.json              # Malaysian food database (37 entries = the 37 model classes; per-field `sources`)
 
 assets/
   models/
@@ -231,16 +281,19 @@ This generates `eas.json` with three build profiles:
 ### Building a preview APK
 
 ```bash
-npx expo prebuild               # generate native android/ directory from app.json plugins
-eas build --platform android --profile preview
+eas env:create --environment preview --name EXPO_PUBLIC_SUPABASE_URL --value "<url>" --visibility plaintext
+# repeat for EXPO_PUBLIC_SUPABASE_ANON_KEY (sensitive) and EXPO_PUBLIC_API_URL (plaintext)
 ```
+`eas.json` `build.preview` must include `"environment": "preview"` so those vars reach the build.
 
 What happens:
-1. `expo prebuild` generates the native Android project from `app.json` config (plugins like camera, image-picker, fast-tflite get wired into native code)
+1. EAS runs `expo prebuild` server-side — `android/` and `ios/` are in `.easignore`, so a local `npx expo prebuild` is optional and never uploaded
 2. EAS compresses and uploads the project (~153 MB) to Expo's build servers
 3. Cloud builds the APK (handles Android SDK, Gradle, keystore generation)
 4. Build link appears in terminal + at https://expo.dev — download the `.apk` from there
 5. Install on Android device: transfer APK and open, or use `adb install <path>.apk`
+
+**Env trap:** `.easignore` excludes `.env`, and `EXPO_PUBLIC_*` is inlined at build time, so a preview APK built without the EAS env vars gets `undefined` and crashes in `createClient()`. Also set `EXPO_PUBLIC_API_URL` to the machine's LAN IP (not `localhost`) and run the backend with `--host 0.0.0.0` when testing against a physical phone.
 
 First build generates an Android Keystore automatically (stored on EAS servers). Subsequent builds reuse it.
 
@@ -275,10 +328,12 @@ Rebuild needed when:
 
 ```
 cd backend
-python -m venv venv && venv\Scripts\activate    # PowerShell
-pip install -r requirements.txt
-uvicorn main:app --reload --port 8000
+uv venv --python 3.13 venv && uv pip install --python venv/bin/python -r requirements.txt
+venv/bin/uvicorn main:app --reload --port 8000
+docker compose up --build                       # same image as deploy (root Dockerfile)
 ```
+
+**Deploy:** root `Dockerfile` → Hugging Face Spaces via `deploy/huggingface/push.sh <hf-user>/<space>` (D18; optional per PLAN.md §2). Secrets go in Space settings, never in the upload. CI: `.github/workflows/ci.yml`.
 
 `backend/venv/` and `backend/__pycache__/` are blocked from Metro's resolver in `metro.config.js`; don't move venv elsewhere without updating that block list.
 
@@ -308,19 +363,21 @@ Supabase is the auth source of truth. Backend does **not** issue tokens.
 expo-router file-based routing with **typed routes** enabled (`app.json`). Two route groups:
 
 - `(auth)/` — login, register, forgot/reset password
-- `(tabs)/` — index (dashboard), scan, history, lab-reports, chat, profile
+- `(tabs)/` — index (dashboard), scan, history, chat, profile
 
 Group folders don't appear in URLs; `AuthGate` checks `segments[0]` to know which side a user is on.
 
-Tab navigator has 5 visible tabs (Home, History, Log Meal, Chat, Profile) + 1 hidden (Lab Reports). Center "Log Meal" tab uses a custom `CenterTabButton` with elevated styling.
+Tab navigator has 5 tabs (Home, History, Log Meal, Chat, Profile). Center "Log Meal" tab uses a custom `CenterTabButton` with elevated styling.
 
 ### Styling
 
 NativeWind 4 with `jsxImportSource: "nativewind"` (set in `babel.config.js`). `global.css` imported at top of `app/_layout.tsx`.
 
+- **Playful hues**: palettes include per-topic colours `sodium`, `potassium`, `phosphorus`, `protein`, `fluid`, `gold` (+ `*Soft`), all ≥ 4.5:1 for text — use them for nutrient bars, tiles and XP.
+- **Hero wash**: `heroFrom/heroVia/heroTo` tokens tint HeroCard; text on it is normal `text-foreground`.
 - **Tokens**: `theme/tokens.js` is the single source of truth (light + dark palettes, 4-size type scale, radii, 48pt touch size). Designed for elderly users — every text pair is WCAG AA+ and nothing is below 15px.
 - `tailwind.config.js` turns palettes into CSS variables (`:root` / `.dark:root`, `darkMode: "class"`), so semantic classes (`bg-card`, `text-foreground`, `bg-danger-soft`, `text-body`, `rounded-md`) switch theme automatically — never write `dark:` variants or hex in screens. `fontSize`/`fontWeight` are replaced, not extended: only `text-caption|body|title|display` and `font-normal|bold` exist.
-- Where className can't reach (icon `color`, SVG, navigation options) use `const { colors } = useTheme()` from `lib/theme.tsx`. It also exposes `preference`/`setPreference` (System/Light/Dark toggle in Profile, persisted in AsyncStorage), `shadow`, and `reduceMotion`.
+- Where className can't reach (icon `color`, SVG, navigation options) use `const { colors } = useTheme()` from `lib/theme.tsx`. It also exposes `preference`/`setPreference` (System/Light/Dark toggle in Settings → Display, persisted in AsyncStorage), `shadow`, and `reduceMotion`.
 - Shared UI: `Screen`, `ScreenHeader`, `Card`, `Button`, `TextField`, `Chip`, `SegmentedControl`, `StatusBadge` (safe/caution/danger = icon + word + colour), `Banner`, `EmptyState`/`ErrorState`/`LoadingState`, `useToast()`.
 
 ### On-device food detection (scan flow)
@@ -335,7 +392,7 @@ End-to-end: Camera → YOLO26 → Food DB match → Portion estimation → Revie
 
 4. **Inference** (`lib/yolo.ts` → `detectFood`): Runs TFLite model synchronously via `model.runSync()`. Output tensor shape: `[1, max_dets, 6]` — NMS output format `[x1, y1, x2, y2, score, class_idx]`, coordinates normalized to [0,1].
 
-5. **Post-processing** (`lib/yolo.ts` → `postProcess`): Iterates detections, applies confidence threshold (0.2), maps coordinates from normalized [0,1] space to original image dimensions, runs Non-Maximum Suppression (IoU threshold 0.3). `CLASS_NAMES` array (17 Malaysian foods, alphabetical) must match model's training class order.
+5. **Post-processing** (`lib/yolo.ts` → `postProcess`): Reads the exported model's input/output shapes at load time (NCHW or NHWC, 640 or 800 input, NMS `[1, N, 6]` or raw `[1, 4+C, anchors]`). Applies confidence threshold (0.25), reverses the letterbox, and runs Non-Maximum Suppression (IoU threshold 0.3). `CLASS_NAMES` array (37 Malaysian foods, model order) must match the model's training class order and `food_db.json` `class_label` values.
 
 6. **Food DB cross-reference** (`lib/foodDb.ts` → `matchFood`): Each detection's `className` is matched against `food_db.json` via Levenshtein similarity. Exact match on `class_label` or name → confidence 1.0. Fuzzy match on aliases with substring bonus. Threshold 0.4.
 
@@ -353,7 +410,7 @@ End-to-end: Camera → YOLO26 → Food DB match → Portion estimation → Revie
 
 10. **Logging**: Cart submitted via `createMeal()` in `lib/mealsRepo.ts` (direct Supabase client, bypasses FastAPI). Scan photo URI persisted to AsyncStorage keyed by `meal_photo_${mealId}`.
 
-**API fallback**: If TFLite model not loaded, scan falls back to `POST /scan/detect` (Roboflow serverless inference via `backend/routers/scan.py`). Shown as amber warning in UI.
+**API fallback**: If TFLite model not loaded, scan falls back to `POST /scan/detect`, which runs the same `.tflite` server-side via `backend/detector.py` (or Roboflow with `SCAN_PROVIDER=roboflow`). Shown as amber warning in UI.
 
 ### Manual search flow
 
@@ -365,7 +422,7 @@ End-to-end: Camera → YOLO26 → Food DB match → Portion estimation → Revie
 - **Frontend**: imported directly in `lib/foodDb.ts` (bundled into JS at build time)
 - **Backend**: loaded by `routers/food.py` at startup
 
-17 entries, nutrient values sourced from MyFCD (Malaysian Food Composition Database). Each entry: `{ name, class_label, aliases[], portion_g, calories, potassium_mg, phosphorus_mg, sodium_mg, protein_g, carbs_g, fat_g, source }`. Nutrient values are per `portion_g` grams. `class_label` maps to YOLO detection classes.
+37 entries, exactly one per model class (enforced by `backend/tests/test_food_scope.py`): the app is a proof of concept that covers only trained dishes. Typed names go through `match_dish` in `routers/food.py`, which returns nothing for other foods. Recipes and the meal plan are read-only and cannot be logged. Each entry has `sources` (field → `MyFCD` / `Haron 2022` / `Yeo 2021` / `Estimate`, keys match `lib/references.ts`) and `references` (key → URL). Existing values are sourced from MyFCD (Malaysian Food Composition Database); newer entries are typical Malaysian serving estimates and are labelled `Estimate` in `source`. Sodium (and, where the study weighed the same serving, portion_g) for nasi lemak, chicken rice, nasi kerabu, mee goreng, satay, ang ku kueh, apam balik, cendol, chee cheong fun, pisang goreng and roti jala come from Haron et al. 2022 (Foods 11:3791, lab-measured); their K/P/protein stay estimates scaled to the portion. Chicken rice, mee goreng, wantan mee, nasi briyani and pisang goreng take energy/macros (and, for wantan mee and briyani, portion + sodium) from Yeo et al. 2021 (Foods 10:1659, Singapore hawker meals). Source priority for any new data: Malaysian → South-East Asian → international guidelines → US → European; `lib/references.ts` is ordered the same way. After changing values, re-run `rag/ingest_foods.py` so the chatbot sees them. Each entry: `{ name, class_label, aliases[], portion_g, calories, potassium_mg, phosphorus_mg, sodium_mg, protein_g, carbs_g, fat_g, source, sources, references }`. Nutrient values are per `portion_g` grams. `class_label` must match the model's class name exactly (normalised for case/underscores/hyphens).
 
 ### CKD nutrient limits
 
@@ -374,10 +431,12 @@ End-to-end: Camera → YOLO26 → Food DB match → Portion estimation → Revie
 ### Backend data model
 
 - `food/lookup` and `food/parse` are **stateless** — they only read the in-memory `FOOD_DB` (JSON file loaded once). Nutrient scaling via `scale_food` is linear from the DB portion.
-- `food/parse` uses a regex ladder (`PORTION_PATTERNS`) for portion units (plate/bowl/cup/piece/etc.) → grams, then `SequenceMatcher` fuzzy match on name+aliases (threshold 0.4). Unknown foods return with zero nutrients and `confidence=0.1`.
+- `food/parse` uses a regex ladder (`PORTION_PATTERNS`) for portion units (plate/bowl/cup/piece/etc.) → grams, then `match_dish` (every word of a dish name or alias must be present). Foods outside the 37 dishes return zero nutrients and `confidence=0.1`; the app does not log them.
 - `logs/meals` writes to Supabase tables `meal_logs` (parent) + `meal_items` (children) using the service-role client. All endpoints use `get_current_user` dependency — `user_id` derived from verified JWT.
-- `scan/detect` sends image to Roboflow inference API (`malaysian-food-recognition-ourez/5` model), cross-references detections with food DB. Used as fallback when on-device model unavailable.
-- `ocr/extract` is a Phase-3 placeholder; only validates content-type and returns empty results.
+- `scan/detect` runs `backend/detector.py` (LiteRT, same model + pipeline as `lib/yolo.ts`) by default; `SCAN_PROVIDER=roboflow` uses the Roboflow API (`malaysian-food-recognition-ourez/5`). `GET /health` reports `model_version` (SHA-256 prefix).
+- Profile weight saves to `weight_history` with an **upsert on `user_id,recorded_at`** — the table is unique per user per day, so a plain insert fails on the second change that day.
+- `food/parse`, `rag/query`, `recipes/import`, `scan/detect` require auth (they spend quota/CPU on a public host).
+- CORS reads `CORS_ORIGINS` (comma-separated); default allows local Expo dev origins only. Native app requests send no Origin.
 
 ### YOLO26 model training
 
@@ -396,6 +455,8 @@ yolo export model=runs/detect/train/weights/best.pt format=tflite half=True
 # Place in project
 cp best_float16.tflite assets/models/food_detect.tflite
 ```
+
+Newer exports keep weights outside the flatbuffer, which fails on Android only ("Failed to run TFLite Model"). Always repack: `cd backend && venv/bin/python inline_weights.py <export>.tflite ../assets/models/food_detect.tflite`.
 
 After replacing the model, verify class order matches `CLASS_NAMES` in `lib/yolo.ts`:
 ```python
@@ -424,15 +485,32 @@ All health/lifestyle data stored as `user_metadata` on the Supabase auth user.
 - **Custom dev client required**: `react-native-fast-tflite` has native code — cannot use Expo Go. Must build via `npx expo prebuild && npx expo run:android`.
 - Reanimated 4 requires `react-native-worklets` as a separate package (already in deps). If a bundle error says `Cannot find module 'react-native-worklets/plugin'`, run `npx expo install react-native-worklets` and restart Metro with `-c`.
 - After native dep changes, always restart with `npx expo start -c` — Metro caches Babel output aggressively.
-- CORS in `backend/main.py` is wide open (`allow_origins=["*"]`) — fine for dev, must be tightened before deploy.
+- CORS reads `CORS_ORIGINS`; leave unset in prod — the app is native-only (D19, PLAN.archive.md).
 - `tsconfig.json` intentionally omits `baseUrl` (deprecated in TS 7); `paths` resolve relative to the tsconfig directory.
 - `food_db.json` is shared between frontend (bundled at build time) and backend (loaded at runtime). Changes require both a Metro restart and backend restart to take effect.
-- `CLASS_NAMES` in `lib/yolo.ts` (17 classes): Anchovies, Boiled-Egg, Char-Kuey-Teow, Chicken-Rendang, Curry-Puff, Fried-Chicken, Fried-Egg, Fried-Rice, Hokkien-Mee, Lo-Mein, Mee-Rebus, Mee-Siam, Peanuts, Rice, Roti-Canai, Sambal, Slices-Cucumber. Must match exact training class order — mismatch = wrong food labels.
-- `ScrollPicker` in profile is tap-to-unlock — prevents accidental value changes when scrolling the page.
+- `CLASS_NAMES` in `lib/yolo.ts` (37 classes, model order): Ang Ku Kueh, Apam Balik, Bak Kut Teh, Cendol, Char Kway Teow, Chee Cheong Fun, Chicken Rice, Chicken-Rendang, Chili Pan Mee, Fish-Soup, Fried-Chicken, Fried-Rice, Hokkien-Mee, Karipap, Lo-Mein, Mee Goreng, Mee-Rebus, Mee-Siam, Murtabak, Nasi Briyani, Nasi Kerabu, Nasi Lemak, Pisang Goreng, Popiah, Porridge, Prawn-Noodle, Roti Canai, Roti Jala, Sarawak Laksa, Satay, Soto, Sweet And Sour Pork, Tepung Pelita, Tom Yum, Wantan Mee, kaya toast, ondeh-ondeh. Must match exact training class order — mismatch = wrong food labels. The model's `metadata.json` (the .tflite is a zip) holds the authoritative `names`.
+- `ScrollPicker` (register) is tap-to-unlock; Profile body stats use `RulerSlider`, which only opens after tapping a tile — both prevent accidental changes while scrolling.
+
+## Offline, sync and storage
+
+- **Meals**: always logged through `useOfflineSync().logMeal()` (`lib/offlineQueue.tsx`) — client UUID, AsyncStorage queue per user when offline, FIFO flush on reconnect/foreground with capped backoff. `createMeal` is idempotent by id. Queued meals show as "Waiting to sync".
+- **Chat** (`mocks/chat.ts`, name kept for history): real `POST /chat`; caches the last 5 answers (questions without digits only) for offline; canned replies as last resort.
+- **Fluids, meal plan, imported recipes**: phone first, mirrored to `user_fluids` / `user_settings` by `lib/cloudSync.ts` when the 002 migration has been run.
+
+## Project status
+
+PLAN.md is the to-do list; tick its boxes and add a Change Log row with every change. Final scope (from 2026-12-16, ~3 weeks): RAG chatbot end to end, its evaluation, a UI overhaul, demo build. Lab report OCR and lab scanning are removed (2026-12-16); the Supabase `lab_results` table is left in place but unused. `backend/knowledge/` holds 9 ingested documents (git-ignored except `MANIFEST.md`); no medical reviewer has checked them yet. The old full tracker, evidence log and data-source table are in `PLAN.archive.md`.
 
 ## Not yet implemented
 
-- **Offline logging**: Queue meals locally when offline, sync to Supabase on reconnect. Needs `@react-native-community/netinfo` + AsyncStorage queue.
-- **Chat**: CKD AI assistant (RAG-powered) — full UI works against `mocks/chat.ts` (`sendChatMessage`); swap for the real service.
-- **Lab report OCR**: `ocr/extract` endpoint is a stub. Phase 3. Full UI works against `mocks/labReports.ts` (`recognizeText`, `saveLabReport`, `fetchLabReports`). Set `MOCK_FAILURE_RATE` in `mocks/config.ts` to test error states.
-- **Auth hardening**: CORS is wide open (`allow_origins=["*"]`). Must restrict before deploy.
+- **Voice** — dropped from scope (D17).
+- **Lab report OCR / lab scanning** — removed 2026-12-16.
+- **Portion calibration** — needs weighed meals; out of scope.
+- **Hosted backend** and production build — optional (D20).
+
+## Backend tests
+
+```
+cd backend && venv/bin/python -m unittest discover tests
+venv/bin/python -m eval.redteam
+```

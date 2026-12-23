@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -20,7 +20,11 @@ import * as ImageManipulator from "expo-image-manipulator";
 import {
   Camera,
   Check,
+  ChevronDown,
+  ChevronUp,
+  HelpCircle,
   ImageIcon,
+  MessageSquareText,
   Minus,
   Plus,
   RefreshCw,
@@ -40,15 +44,24 @@ import SectionTitle from "@/components/SectionTitle";
 import SegmentedControl from "@/components/SegmentedControl";
 import IconButton from "@/components/IconButton";
 import Banner from "@/components/Banner";
+import MedicalDisclaimer from "@/components/MedicalDisclaimer";
+import SyncStatusBanner from "@/components/SyncStatusBanner";
+import MealImpact from "@/components/MealImpact";
 import StatusBadge, { toStatus } from "@/components/StatusBadge";
 import { useToast } from "@/components/Toast";
-import { detectFood, isModelLoaded } from "@/lib/yolo";
+import { CLASS_NAMES, detectFood, isModelLoaded } from "@/lib/yolo";
 import { matchFood, scaleFood, searchFoods } from "@/lib/foodDb";
-import { createMeal } from "@/lib/mealsRepo";
+import { approx, approxNumber, approxPortion } from "@/lib/estimate";
+import { api, apiUpload } from "@/lib/api";
+import { useOfflineSync } from "@/lib/offlineQueue";
 import { useAuth } from "@/lib/AuthContext";
 import { useMeals } from "@/lib/useMeals";
 import { getMealRiskLevel } from "@/lib/riskEngine";
+import { getLimitsForStage } from "@/lib/ckdLimits";
+import { slotForTime, SLOT_LABEL, type KidneyTotals, type MealSlot } from "@/lib/mealTargets";
+import { swapFactors, swapsToNote, type SwapKey } from "@/lib/cookingSwaps";
 import { tokens, useTheme } from "@/lib/theme";
+import References from "@/components/References";
 
 /* ── Types ──────────────────────────────────────────── */
 
@@ -82,7 +95,7 @@ const MODE_OPTIONS: { value: ModeKey; label: string; icon: LucideIcon }[] = [
 ];
 
 /** Shown before the user types, so the search screen is never blank. */
-const POPULAR_SEARCHES = ["Rice", "Roti Canai", "Fried Egg", "Chicken Rendang", "Mee Rebus"];
+const POPULAR_SEARCHES = ["Nasi Lemak", "Roti Canai", "Chicken Rice", "Chicken Rendang", "Mee Rebus"];
 
 let nextId = 0;
 function uid() {
@@ -116,6 +129,53 @@ function Stepper({
   );
 }
 
+/** Detection confidence as icon + word + percentage, never colour alone. */
+function ConfidenceChip({ value }: { value: number }) {
+  const pct = Math.round(value * 100);
+  const level = value >= 0.7 ? "safe" : value >= 0.4 ? "caution" : "danger";
+  const word = value >= 0.7 ? "High" : value >= 0.4 ? "Check" : "Low";
+  return (
+    <StatusBadge
+      level={level}
+      label={`${pct}% · ${word}`}
+      className="mt-1"
+    />
+  );
+}
+
+/** "How we estimate portions" — the method, stated in plain words (PLAN.md D23). */
+function PortionMethodNote() {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const Chevron = open ? ChevronUp : ChevronDown;
+  return (
+    <Pressable
+      onPress={() => setOpen((o) => !o)}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      className="bg-muted rounded-md p-4 mb-4 active:opacity-80"
+    >
+      <View className="flex-row items-center">
+        <HelpCircle size={18} color={colors.mutedForeground} />
+        <Text className="flex-1 ml-2 text-caption font-bold text-foreground">
+          How we estimate portions
+        </Text>
+        <Chevron size={18} color={colors.mutedForeground} />
+      </View>
+      {open ? (
+        <Text className="text-caption text-foreground mt-2">
+          We measure how much of the photo each food's box covers. A food
+          covering about 12% of the photo counts as one standard serving from
+          our Malaysian food database. Bigger or smaller boxes scale the
+          portion between half and double a serving. Nutrients then scale with
+          the portion. Camera distance and plate size change the result, so
+          please adjust the portion with − and + if it looks wrong.
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
 /* ── Component ──────────────────────────────────────── */
 
 export default function ScanMeal() {
@@ -129,6 +189,7 @@ export default function ScanMeal() {
   const ckdStage = user?.ckd_stage ?? null;
   const weightKg = user?.weight_kg ?? null;
   const { meals } = useMeals();
+  const { logMeal } = useOfflineSync();
 
   // Camera
   const cameraRef = useRef<CameraView>(null);
@@ -151,9 +212,49 @@ export default function ScanMeal() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<FoodResult[]>([]);
 
+  // Describe in words (backend /food/parse: LLM, regex fallback)
+  const [describeText, setDescribeText] = useState("");
+  const [parsing, setParsing] = useState(false);
+
   // Cart + submit
   const [cart, setCart] = useState<CartItem[]>([]);
   const [submitting, setSubmitting] = useState(false);
+
+  // Meal slot (per-meal targets) + cooking swaps
+  const [slot, setSlot] = useState<MealSlot>(() => slotForTime());
+  const [swaps, setSwaps] = useState<SwapKey[]>([]);
+  const limits = getLimitsForStage(ckdStage, weightKg);
+
+  const todayTotals = useMemo<KidneyTotals>(() => {
+    const todayStr = new Date().toDateString();
+    return meals
+      .filter((m) => new Date(m.logged_at).toDateString() === todayStr)
+      .reduce(
+        (acc, m) => ({
+          potassium: acc.potassium + (m.total_potassium || 0),
+          phosphorus: acc.phosphorus + (m.total_phosphorus || 0),
+          sodium: acc.sodium + (m.total_sodium || 0),
+          protein: acc.protein + (m.total_protein || 0),
+        }),
+        { potassium: 0, phosphorus: 0, sodium: 0, protein: 0 }
+      );
+  }, [meals]);
+
+  // Cart totals before swaps (MealImpact applies swaps for display).
+  const rawCartTotals = useMemo<KidneyTotals>(
+    () =>
+      cart.reduce(
+        (a, c) => ({
+          sodium: a.sodium + c.sodium_mg * c.quantity,
+          potassium: a.potassium + c.potassium_mg * c.quantity,
+          phosphorus: a.phosphorus + c.phosphorus_mg * c.quantity,
+          protein: a.protein + c.protein_g * c.quantity,
+        }),
+        { sodium: 0, potassium: 0, phosphorus: 0, protein: 0 }
+      ),
+    [cart]
+  );
+  const factors = swapFactors(swaps);
 
   // Model preloaded at root layout — just track ready state
   useEffect(() => {
@@ -357,24 +458,24 @@ export default function ScanMeal() {
       } else {
         setScanSource("api");
         // ─── API fallback ────────────────────────
-        const formData = new FormData();
-        formData.append("file", {
+        const data = await apiUpload<{ items?: (FoodResult & { bbox?: BBox | null })[] }>("/scan/detect", {
           uri: capturedUri,
           type: "image/jpeg",
           name: "meal.jpg",
-        } as any);
-
-        const res = await fetch(
-          `${process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000"}/scan/detect`,
-          { method: "POST", body: formData }
+        });
+        const size = await new Promise<{ w: number; h: number }>((resolve) =>
+          Image.getSize(capturedUri, (w, h) => resolve({ w, h }), () => resolve({ w: 0, h: 0 }))
         );
-
-        if (!res.ok) throw new Error(`Detection failed (${res.status})`);
-        const data = await res.json();
-        newItems = (data.items || []).map((item: FoodResult) => ({
+        imgW = size.w;
+        imgH = size.h;
+        // Server boxes are fractions of the image; the overlay works in pixels.
+        newItems = (data.items || []).map(({ bbox, ...item }) => ({
           ...item,
           id: uid(),
           quantity: 1,
+          bbox: bbox
+            ? { x: bbox.x * imgW, y: bbox.y * imgH, w: bbox.w * imgW, h: bbox.h * imgH }
+            : undefined,
         }));
       }
 
@@ -387,7 +488,7 @@ export default function ScanMeal() {
       if (newItems.length === 0) {
         Alert.alert(
           "No foods detected",
-          "Try a clearer photo or use manual entry."
+          `Try a clearer photo. The app covers ${CLASS_NAMES.length} Malaysian dishes for now.`
         );
       } else {
         setShowReview(true);
@@ -431,56 +532,78 @@ export default function ScanMeal() {
     );
   }, []);
 
+  const describeMeal = useCallback(async () => {
+    const text = describeText.trim();
+    if (text.length < 3) return;
+    setParsing(true);
+    try {
+      const res = await api.post<{ items: FoodResult[] }>("/food/parse", { text });
+      const found = res.items.filter((i) => i.calories > 0);
+      const unknown = res.items.length - found.length;
+      setCart((prev) => [...prev, ...found.map((i) => ({ ...i, id: uid(), quantity: 1 }))]);
+      setDescribeText("");
+      if (found.length === 0) {
+        Alert.alert("No foods recognised", `The app covers ${CLASS_NAMES.length} Malaysian dishes for now. Search above to see if your dish is one of them.`);
+      } else {
+        toast(
+          `Added ${found.length} food${found.length > 1 ? "s" : ""} — check the portions` +
+            (unknown ? ` (${unknown} not covered yet)` : ""),
+          "info"
+        );
+      }
+    } catch {
+      Alert.alert(
+        "Couldn't read your description",
+        "This needs an internet connection. You can still search for each food above."
+      );
+    } finally {
+      setParsing(false);
+    }
+  }, [describeText, toast]);
+
   /* ── Submit ───────────────────────────────────────── */
 
   const submitMeal = useCallback(async () => {
     if (cart.length === 0) return;
     setSubmitting(true);
     try {
-      const todayStr = new Date().toDateString();
-      const todayTotals = meals
-        .filter((m) => new Date(m.logged_at).toDateString() === todayStr)
-        .reduce(
-          (acc, m) => ({
-            potassium: acc.potassium + (m.total_potassium || 0),
-            phosphorus: acc.phosphorus + (m.total_phosphorus || 0),
-            sodium: acc.sodium + (m.total_sodium || 0),
-            protein: acc.protein + (m.total_protein || 0),
-          }),
-          { potassium: 0, phosphorus: 0, sodium: 0, protein: 0 }
-        );
-      const risk = getMealRiskLevel(cart, ckdStage, weightKg, todayTotals);
-      const mealId = await createMeal({
+      const items = cart.map((c) => ({
+        food_name: c.quantity > 1 ? `${c.name} ×${c.quantity}` : c.name,
+        portion_g: c.portion_g * c.quantity,
+        calories: c.calories * c.quantity,
+        potassium_mg: Math.round(c.potassium_mg * c.quantity * factors.potassium),
+        phosphorus_mg: c.phosphorus_mg * c.quantity,
+        sodium_mg: Math.round(c.sodium_mg * c.quantity * factors.sodium),
+        protein_g: c.protein_g * c.quantity,
+        carbs_g: c.carbs_g * c.quantity,
+        fat_g: c.fat_g * c.quantity,
+        confidence: c.confidence,
+      }));
+      const risk = getMealRiskLevel(items, ckdStage, weightKg, todayTotals);
+      const note = [`${SLOT_LABEL[slot]}`, swapsToNote(swaps)].filter(Boolean).join(" · ");
+      const { queued } = await logMeal({
         method: active,
         risk_level: ckdStage ? (risk.level as "safe" | "caution" | "danger") : null,
+        notes: note,
         photoUri: scanImageUri,
-        items: cart.map((c) => ({
-          food_name: c.quantity > 1 ? `${c.name} ×${c.quantity}` : c.name,
-          portion_g: c.portion_g * c.quantity,
-          calories: c.calories * c.quantity,
-          potassium_mg: c.potassium_mg * c.quantity,
-          phosphorus_mg: c.phosphorus_mg * c.quantity,
-          sodium_mg: c.sodium_mg * c.quantity,
-          protein_g: c.protein_g * c.quantity,
-          carbs_g: c.carbs_g * c.quantity,
-          fat_g: c.fat_g * c.quantity,
-          confidence: c.confidence,
-        })),
+        items,
       });
       setCart([]);
+      setSwaps([]);
+      setSlot(slotForTime());
       setShowReview(false);
       setScanImageUri(null);
       setScanImageSize(null);
       setQuery("");
       setResults([]);
-      toast("Meal saved — well done!");
+      toast(queued ? "Saved on your phone — it will sync when you're online" : "Meal saved — well done!");
       router.navigate("/(tabs)");
     } catch (e: any) {
       Alert.alert("Error", e?.message || "Failed to log meal");
     } finally {
       setSubmitting(false);
     }
-  }, [cart, active, router, meals, ckdStage, weightKg, scanImageUri, toast]);
+  }, [cart, active, router, ckdStage, weightKg, scanImageUri, toast, factors, todayTotals, slot, swaps, logMeal]);
 
   const logButton = (
     <Button onPress={submitMeal} loading={submitting} icon={Check}>
@@ -604,30 +727,19 @@ export default function ScanMeal() {
         : displayW * 0.75;
 
     const totalCal = cart.reduce((a, c) => a + c.calories * c.quantity, 0);
-    const totalK = cart.reduce((a, c) => a + c.potassium_mg * c.quantity, 0);
-    const totalP = cart.reduce((a, c) => a + c.phosphorus_mg * c.quantity, 0);
-    const totalNa = cart.reduce((a, c) => a + c.sodium_mg * c.quantity, 0);
-    const totalPro = cart.reduce((a, c) => a + c.protein_g * c.quantity, 0);
-
-    const todayStr = new Date().toDateString();
-    const todayTotals = meals
-      .filter((m) => new Date(m.logged_at).toDateString() === todayStr)
-      .reduce(
-        (acc, m) => ({
-          potassium: acc.potassium + (m.total_potassium || 0),
-          phosphorus: acc.phosphorus + (m.total_phosphorus || 0),
-          sodium: acc.sodium + (m.total_sodium || 0),
-          protein: acc.protein + (m.total_protein || 0),
-        }),
-        { potassium: 0, phosphorus: 0, sodium: 0, protein: 0 }
-      );
-    const scaledCart = cart.map((c) => ({
-      potassium_mg: c.potassium_mg * c.quantity,
-      phosphorus_mg: c.phosphorus_mg * c.quantity,
-      sodium_mg: c.sodium_mg * c.quantity,
-      protein_g: c.protein_g * c.quantity,
-    }));
-    const mealRisk = getMealRiskLevel(scaledCart, ckdStage, weightKg, todayTotals);
+    const totalK = rawCartTotals.potassium * factors.potassium;
+    const totalP = rawCartTotals.phosphorus;
+    const totalNa = rawCartTotals.sodium * factors.sodium;
+    const totalPro = rawCartTotals.protein;
+    const mealRisk = getMealRiskLevel(
+      [{ potassium: totalK, phosphorus: totalP, sodium: totalNa, protein: totalPro }],
+      ckdStage,
+      weightKg,
+      todayTotals
+    );
+    const avgConfidence =
+      cart.reduce((a, c) => a + c.confidence, 0) / cart.length;
+    const lowCount = cart.filter((c) => c.confidence < 0.4).length;
 
     return (
       <Screen
@@ -656,6 +768,9 @@ export default function ScanMeal() {
         }
         footer={logButton}
       >
+        <MedicalDisclaimer />
+        <SyncStatusBanner />
+
         {/* Image with bounding box overlays */}
         {scanImageUri && scanImageSize && (
           <View
@@ -704,9 +819,16 @@ export default function ScanMeal() {
         )}
 
         <Banner
-          tone="info"
-          message="Check each food and portion below. Use − and + to fix anything that looks wrong."
+          tone={lowCount > 0 ? "caution" : "info"}
+          title={`Scan confidence: ${Math.round(avgConfidence * 100)}% on average`}
+          message={
+            lowCount > 0
+              ? `${lowCount} food${lowCount > 1 ? "s are" : " is"} uncertain — please confirm or remove ${lowCount > 1 ? "them" : "it"}. Use − and + to fix portions.`
+              : "Check each food and portion below. Use − and + to fix anything that looks wrong."
+          }
         />
+
+        <PortionMethodNote />
 
         {/* Detected items */}
         {cart.map((item, idx) => (
@@ -724,11 +846,11 @@ export default function ScanMeal() {
               />
               <View className="flex-1 ml-2">
                 <Text className="text-body font-bold text-foreground">{item.name}</Text>
-                {item.confidence > 0 && (
-                  <Text className="text-caption text-muted-foreground">
-                    {Math.round(item.confidence * 100)}% sure
-                  </Text>
-                )}
+                <ConfidenceChip value={item.confidence} />
+                <Text className="text-caption text-muted-foreground mt-1">
+                  {item.bbox ? "Portion estimated from photo size" : "Standard portion"}
+                  {item.confidence < 0.4 ? " · Is this right? Remove it if not." : ""}
+                </Text>
               </View>
               <IconButton
                 icon={Trash2}
@@ -750,7 +872,7 @@ export default function ScanMeal() {
               <View className="flex-1 mr-2">
                 <Stepper
                   label="Portion"
-                  value={`${Math.round(item.portion_g)} g`}
+                  value={approx(item.portion_g, "g")}
                   onMinus={() => adjustPortion(item.id, -5)}
                   onPlus={() => adjustPortion(item.id, 5)}
                 />
@@ -768,19 +890,19 @@ export default function ScanMeal() {
             {/* Nutrient grid (scaled by quantity) */}
             <View className="flex-row flex-wrap -mx-1">
               {[
-                { label: "Calories", val: `${Math.round(item.calories * item.quantity)}`, u: "kcal" },
-                { label: "Potassium", val: `${Math.round(item.potassium_mg * item.quantity)}`, u: "mg" },
-                { label: "Phosphorus", val: `${Math.round(item.phosphorus_mg * item.quantity)}`, u: "mg" },
-                { label: "Sodium", val: `${Math.round(item.sodium_mg * item.quantity)}`, u: "mg" },
-                { label: "Protein", val: (item.protein_g * item.quantity).toFixed(1), u: "g" },
-                { label: "Carbs", val: (item.carbs_g * item.quantity).toFixed(1), u: "g" },
-                { label: "Fat", val: (item.fat_g * item.quantity).toFixed(1), u: "g" },
+                { label: "Calories", val: approx(item.calories * item.quantity, "kcal") },
+                { label: "Potassium", val: approx(item.potassium_mg * item.quantity, "mg") },
+                { label: "Phosphorus", val: approx(item.phosphorus_mg * item.quantity, "mg") },
+                { label: "Sodium", val: approx(item.sodium_mg * item.quantity, "mg") },
+                { label: "Protein", val: approx(item.protein_g * item.quantity, "g") },
+                { label: "Carbs", val: approx(item.carbs_g * item.quantity, "g") },
+                { label: "Fat", val: approx(item.fat_g * item.quantity, "g") },
               ].map((n) => (
                 <View key={n.label} className="w-1/2 px-1 mb-2">
                   <View className="bg-muted rounded-sm px-3 py-2">
                     <Text className="text-caption text-muted-foreground">{n.label}</Text>
                     <Text className="text-body font-bold text-foreground">
-                      {n.val} {n.u}
+                      {n.val}
                     </Text>
                   </View>
                 </View>
@@ -789,6 +911,17 @@ export default function ScanMeal() {
           </Card>
         ))}
 
+        <MealImpact
+          rawTotals={rawCartTotals}
+          todayTotals={todayTotals}
+          limits={limits}
+          hasStage={!!ckdStage}
+          slot={slot}
+          onSlotChange={setSlot}
+          swaps={swaps}
+          onSwapsChange={setSwaps}
+        />
+
         {/* Meal totals */}
         <Card>
           <SectionTitle
@@ -796,15 +929,15 @@ export default function ScanMeal() {
             action={ckdStage ? <StatusBadge level={toStatus(mealRisk.level)} /> : undefined}
           />
           <Text className="text-display font-bold text-foreground">
-            {Math.round(totalCal)}
+            {approxNumber(totalCal, "kcal")}
             <Text className="text-body font-normal text-muted-foreground"> kcal</Text>
           </Text>
           <View className="flex-row flex-wrap mt-2">
             {[
-              { l: "Potassium", v: `${Math.round(totalK)} mg` },
-              { l: "Phosphorus", v: `${Math.round(totalP)} mg` },
-              { l: "Sodium", v: `${Math.round(totalNa)} mg` },
-              { l: "Protein", v: `${totalPro.toFixed(1)} g` },
+              { l: "Potassium", v: approx(totalK, "mg") },
+              { l: "Phosphorus", v: approx(totalP, "mg") },
+              { l: "Sodium", v: approx(totalNa, "mg") },
+              { l: "Protein", v: approx(totalPro, "g") },
             ].map(({ l, v }) => (
               <View key={l} className="w-1/2 py-1">
                 <Text className="text-caption text-muted-foreground">{l}</Text>
@@ -813,6 +946,7 @@ export default function ScanMeal() {
             ))}
           </View>
         </Card>
+        <References keys={["Haron 2022", "MyFCD", "Yeo 2021"]} note="Portions and nutrients are estimates based on Malaysian and Singapore food data." />
       </Screen>
     );
   }
@@ -831,24 +965,27 @@ export default function ScanMeal() {
       }
       footer={cart.length > 0 ? logButton : undefined}
     >
+      <MedicalDisclaimer />
+      <SyncStatusBanner />
+
       <SegmentedControl
         options={MODE_OPTIONS}
         value={active}
         onChange={setActive}
-        className="mb-4"
+        className="mb-3"
       />
 
       {/* ── Scan mode ──────────────────────────────── */}
       {active === "scan" && (
         <Card>
-          <View className="items-center mb-6">
-            <View className="h-16 w-16 rounded-full bg-primary-soft items-center justify-center mb-4">
-              <Camera size={28} color={colors.primary} />
+          <View className="items-center mb-5">
+            <View className="h-14 w-14 rounded-full bg-accent-soft items-center justify-center mb-3">
+              <Camera size={24} color={colors.primary} />
             </View>
             <Text className="text-title font-bold text-foreground text-center">
               Scan your plate
             </Text>
-            <Text className="text-body text-muted-foreground text-center mt-2">
+            <Text className="text-body text-muted-foreground text-center mt-1">
               Take a photo and we'll find each food and check it against your limits.
             </Text>
           </View>
@@ -859,15 +996,15 @@ export default function ScanMeal() {
               message="The offline food scanner isn't available on this device, so photos will be checked online instead."
             />
           )}
-          <Button onPress={openCamera} icon={Camera} className="mb-4">
+          <Button onPress={openCamera} icon={Camera} className="mb-3">
             Take a photo
           </Button>
           <Button variant="outline" onPress={pickFromGallery} icon={ImageIcon}>
             Choose from gallery
           </Button>
-          <View className="flex-row items-center mt-6">
+          <View className="flex-row items-center mt-4">
             <Sun size={20} color={colors.mutedForeground} />
-            <Text className="flex-1 text-caption text-muted-foreground ml-2">
+            <Text className="flex-1 text-caption text-muted-foreground ml-1">
               Tip: good light and a photo from above give the best results.
             </Text>
           </View>
@@ -935,13 +1072,13 @@ export default function ScanMeal() {
                     toast(`Added ${item.name}`, "info");
                   }}
                   accessibilityRole="button"
-                  accessibilityLabel={`Add ${item.name}, ${Math.round(item.portion_g)} grams, ${Math.round(item.calories)} calories`}
+                  accessibilityLabel={`Add ${item.name}, ${approxPortion(item.portion_g)}, ${approx(item.calories, "kcal")}`}
                   className="flex-row items-center bg-muted rounded-sm px-4 py-3 mb-2 active:opacity-70"
                 >
                   <View className="flex-1">
                     <Text className="text-body font-bold text-foreground">{item.name}</Text>
                     <Text className="text-caption text-muted-foreground">
-                      {Math.round(item.portion_g)} g · {Math.round(item.calories)} kcal
+                      {approxPortion(item.portion_g)} · {approx(item.calories, "kcal")}
                     </Text>
                   </View>
                   <View className="h-12 px-4 rounded-full bg-primary flex-row items-center">
@@ -955,6 +1092,41 @@ export default function ScanMeal() {
             </View>
           )}
 
+          {query.trim().length < 2 && (
+            <View className="mt-4 border-t border-border pt-4">
+              <View className="flex-row items-center mb-2">
+                <MessageSquareText size={18} color={colors.primary} />
+                <Text className="text-body font-bold text-foreground ml-2">
+                  Or describe your meal
+                </Text>
+              </View>
+              <TextInput
+                value={describeText}
+                onChangeText={setDescribeText}
+                placeholder="e.g. one plate of nasi lemak and a curry puff"
+                placeholderTextColor={colors.mutedForeground}
+                selectionColor={colors.primary}
+                accessibilityLabel="Describe your meal in words"
+                multiline
+                maxLength={500}
+                className="min-h-[80px] rounded-sm border border-input px-4 py-3 text-body text-foreground mb-3"
+                style={{ textAlignVertical: "top" }}
+              />
+              <Button
+                variant="outline"
+                icon={MessageSquareText}
+                onPress={describeMeal}
+                loading={parsing}
+                disabled={describeText.trim().length < 3}
+              >
+                Find these foods
+              </Button>
+              <Text className="text-caption text-muted-foreground mt-2">
+                Uses AI online to pick out each food and portion. Always check the result.
+              </Text>
+            </View>
+          )}
+
           {query.trim().length >= 2 && results.length === 0 && (
             <View className="items-center py-6">
               <SearchX size={28} color={colors.mutedForeground} />
@@ -962,7 +1134,7 @@ export default function ScanMeal() {
                 No foods found for "{query}"
               </Text>
               <Text className="text-caption text-muted-foreground mt-1 text-center">
-                Try a shorter or different name, like "rice" or "egg".
+                The app covers {CLASS_NAMES.length} Malaysian dishes for now. Try a dish name, like "nasi" or "mee".
               </Text>
             </View>
           )}
@@ -977,7 +1149,7 @@ export default function ScanMeal() {
             title="Your meal"
             action={
               <Text className="text-body font-bold text-foreground">
-                {Math.round(cartTotal)} kcal
+                {approx(cartTotal, "kcal")}
               </Text>
             }
           />
@@ -988,7 +1160,7 @@ export default function ScanMeal() {
                 <View className="flex-1">
                   <Text className="text-body font-bold text-foreground">{item.name}</Text>
                   <Text className="text-caption text-muted-foreground">
-                    {Math.round(item.calories * item.quantity)} kcal
+                    {approx(item.calories * item.quantity, "kcal")}
                   </Text>
                 </View>
                 <IconButton
@@ -1002,7 +1174,7 @@ export default function ScanMeal() {
                 <View className="flex-1 mr-2">
                   <Stepper
                     label="Portion"
-                    value={`${Math.round(item.portion_g)} g`}
+                    value={approx(item.portion_g, "g")}
                     onMinus={() => adjustPortion(item.id, -5)}
                     onPlus={() => adjustPortion(item.id, 5)}
                   />
@@ -1020,6 +1192,22 @@ export default function ScanMeal() {
           ))}
         </Card>
       )}
+
+      {cart.length > 0 && (
+        <View className="mt-4">
+          <MealImpact
+            rawTotals={rawCartTotals}
+            todayTotals={todayTotals}
+            limits={limits}
+            hasStage={!!ckdStage}
+            slot={slot}
+            onSlotChange={setSlot}
+            swaps={swaps}
+            onSwapsChange={setSwaps}
+          />
+        </View>
+      )}
+      <References keys={["Haron 2022", "MyFCD", "Yeo 2021"]} note="Portions and nutrients are estimates based on Malaysian and Singapore food data." />
     </Screen>
   );
 }

@@ -5,13 +5,14 @@ import { ActivityIndicator, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useEffect } from "react";
 import { AuthProvider, useAuth } from "@/lib/AuthContext";
-import { ThemeProvider, tokens, useTheme } from "@/lib/theme";
+import { ThemeProvider, useTheme } from "@/lib/theme";
 import { ToastProvider } from "@/components/Toast";
+import { OfflineSyncProvider } from "@/lib/offlineQueue";
 import { loadModel } from "@/lib/yolo";
 
 function AuthGate() {
   const { isAuthenticated, isLoadingAuth } = useAuth();
-  const { colors, textScale } = useTheme();
+  const { colors } = useTheme();
   const segments = useSegments();
   const router = useRouter();
 
@@ -41,38 +42,8 @@ function AuthGate() {
     >
       <Stack.Screen name="(auth)" />
       <Stack.Screen name="(tabs)" />
-      <Stack.Screen
-        name="streak"
-        options={{
-          headerShown: true,
-          title: "Streak",
-          headerBackTitle: "Back",
-          headerTintColor: colors.primary,
-          headerShadowVisible: false,
-          headerStyle: { backgroundColor: colors.background },
-          headerTitleStyle: {
-            color: colors.foreground,
-            fontWeight: tokens.fontWeight.bold,
-            fontSize: tokens.fontSize.title[0] * textScale,
-          },
-        }}
-      />
-      <Stack.Screen
-        name="alerts"
-        options={{
-          headerShown: true,
-          title: "Nutrient Alerts",
-          headerBackTitle: "Back",
-          headerTintColor: colors.primary,
-          headerShadowVisible: false,
-          headerStyle: { backgroundColor: colors.background },
-          headerTitleStyle: {
-            color: colors.foreground,
-            fontWeight: tokens.fontWeight.bold,
-            fontSize: tokens.fontSize.title[0] * textScale,
-          },
-        }}
-      />
+      <Stack.Screen name="streak" />
+      <Stack.Screen name="alerts" />
     </Stack>
   );
 }
@@ -95,10 +66,12 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider>
         <AuthProvider>
-          <ToastProvider>
-            <ThemedStatusBar />
-            <AuthGate />
-          </ToastProvider>
+          <OfflineSyncProvider>
+            <ToastProvider>
+              <ThemedStatusBar />
+              <AuthGate />
+            </ToastProvider>
+          </OfflineSyncProvider>
         </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>

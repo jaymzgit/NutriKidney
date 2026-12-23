@@ -25,6 +25,11 @@ HEADING_RE = re.compile(r"^(#{1,4}\s+.+|[A-Z0-9][A-Z0-9 .:,'()/&-]{5,})$", re.M)
 SENTENCE_RE = re.compile(r"(?<=[.!?])\s+")
 
 
+def approx_tokens(text: str) -> int:
+    """Cheap token estimate (~4 chars/token for English/Malay) — no tokenizer download."""
+    return max(1, round(len(text) / 4))
+
+
 @dataclass
 class Chunk:
     text: str

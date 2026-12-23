@@ -1,33 +1,86 @@
 import { useCallback, useMemo, useState } from "react";
-import { RefreshControl, Text, View } from "react-native";
+import { Pressable, RefreshControl, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import Svg, { Circle } from "react-native-svg";
-import { Activity, Camera, Flame, FlaskConical, Utensils } from "lucide-react-native";
+import {
+  Activity,
+  BookOpen,
+  Camera,
+  CalendarDays,
+  ChefHat,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  FileText,
+  Flame,
+  Lightbulb,
+  ScanText,
+  Trophy,
+  Utensils,
+} from "lucide-react-native";
+import type { LucideIcon } from "lucide-react-native";
 import { useAuth } from "@/lib/AuthContext";
-import { getLimitsForStage } from "@/lib/ckdLimits";
+import { getLimitsForStage, isTreatmentStage, stageLabel, stageShort } from "@/lib/ckdLimits";
 import { getRiskLevel } from "@/lib/riskEngine";
 import { useTheme } from "@/lib/theme";
-import NutrientProgressBar from "@/components/NutrientProgressBar";
+import NutrientGrid from "@/components/NutrientGrid";
 import MealCard from "@/components/MealCard";
 import { NutrientAlertData } from "@/components/NutrientAlert";
 import { useMeals } from "@/lib/useMeals";
 import { computeStreaks } from "@/lib/streak";
+import { useFluids } from "@/lib/fluids";
+import { dailyQuests, kidneyScore, scoreVerdict } from "@/lib/gamification";
+import { getRecommendations, tipOfTheDay } from "@/lib/recommendations";
+import KidneyScoreHero from "@/components/KidneyScoreHero";
+import QuestList from "@/components/QuestList";
+import FluidCard from "@/components/FluidCard";
 import Screen from "@/components/Screen";
 import Card from "@/components/Card";
 import SectionTitle from "@/components/SectionTitle";
-import StatusBadge, { STATUS, toStatus } from "@/components/StatusBadge";
+import SectionDivider from "@/components/SectionDivider";
 import Banner from "@/components/Banner";
-import ListRow from "@/components/ListRow";
+import MedicalDisclaimer from "@/components/MedicalDisclaimer";
+import SyncStatusBanner from "@/components/SyncStatusBanner";
+import { approxNumber } from "@/lib/estimate";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
 import LoadingState from "@/components/LoadingState";
+import References from "@/components/References";
 
-const RISK_LABEL: Record<string, string> = {
-  safe: "On track",
-  caution: "Caution",
-  danger: "Exceeded",
-  unknown: "No stage",
-};
+/** Colourful shortcut — half width, icon beside a label that can wrap. */
+function Tile({
+  icon: Icon,
+  label,
+  bg,
+  fg,
+  onPress,
+}: {
+  icon: LucideIcon;
+  label: string;
+  bg: string;
+  fg: string;
+  onPress: () => void;
+}) {
+  return (
+    <View className="w-1/2 p-1">
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        className={`flex-row items-center rounded-md px-3 min-h-[64px] overflow-hidden active:opacity-80 ${bg}`}
+      >
+        <View
+          pointerEvents="none"
+          className="absolute -right-5 -bottom-5 h-14 w-14 rounded-full"
+          style={{ backgroundColor: fg, opacity: 0.12 }}
+        />
+        <View className="h-10 w-10 rounded-full bg-card items-center justify-center">
+          <Icon size={20} color={fg} strokeWidth={2.25} />
+        </View>
+        <Text className="flex-1 text-body font-bold text-foreground ml-3">{label}</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export default function Home() {
   const { user } = useAuth();
@@ -35,6 +88,7 @@ export default function Home() {
   const { colors } = useTheme();
   const { meals, loading, error, refetch } = useMeals();
   const [refreshing, setRefreshing] = useState(false);
+  const [tipOpen, setTipOpen] = useState(false);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -110,16 +164,38 @@ export default function Home() {
     month: "long",
   });
 
-  const calPct = Math.min(
-    limits.calories > 0 ? (totals.calories / limits.calories) * 100 : 0,
-    100
+  const fluids = useFluids(user?.id);
+  const hasStage = !!ckdStage;
+
+  const todayScore = todayMeals.length > 0 ? kidneyScore(totals, limits) : null;
+  const verdict =
+    todayScore == null
+      ? "Ready when you are"
+      : hasStage
+      ? scoreVerdict(todayScore).label
+      : "Set your stage";
+  const heroMessage =
+    todayScore == null
+      ? "Log your first meal today to get a score."
+      : !hasStage
+      ? "Add your CKD stage in Settings for a personal score."
+      : risk.message;
+
+  const quests = dailyQuests(todayMeals, limits, fluids.entries.length, hasStage);
+
+  const tip = useMemo(
+    () =>
+      tipOfTheDay(
+        getRecommendations({
+          stage: ckdStage,
+          hasDiabetes: user?.has_diabetes,
+          hasHypertension: user?.has_hypertension,
+          today: totals,
+          limits,
+        })
+      ),
+    [ckdStage, user?.has_diabetes, user?.has_hypertension, totals, limits]
   );
-
-  const level = toStatus(risk.level);
-  const status = STATUS[level];
-
-  const radius = 40;
-  const circ = 2 * Math.PI * radius;
 
   const initialLoad = loading && meals.length === 0 && !refreshing;
 
@@ -136,22 +212,28 @@ export default function Home() {
       }
     >
       {/* Greeting */}
-      <View className="flex-row items-start pt-4 pb-6">
+      <View className="flex-row items-start pt-3 pb-4">
         <View className="flex-1">
           <Text className="text-title font-bold text-foreground" accessibilityRole="header">
             {greeting}, {firstName}
           </Text>
           <Text className="text-body text-muted-foreground mt-1">{todayDate}</Text>
         </View>
-        <View
-          className="bg-primary-soft rounded-sm px-4 py-2 items-center ml-2"
-          accessible
-          accessibilityLabel={ckdStage ? `CKD stage ${ckdStage}` : "CKD stage not set"}
+        <Pressable
+          onPress={() => router.navigate("/(tabs)/profile")}
+          accessibilityRole="button"
+          accessibilityLabel={`${stageLabel(ckdStage)}. Open profile`}
+          className="bg-primary-soft rounded-sm px-4 py-2 items-center ml-2 active:opacity-80"
         >
-          <Text className="text-caption font-bold text-primary">CKD stage</Text>
-          <Text className="text-title font-bold text-primary">{ckdStage ?? "—"}</Text>
-        </View>
+          <Text className="text-caption font-bold text-primary">
+            {isTreatmentStage(ckdStage) ? "Treatment" : "CKD stage"}
+          </Text>
+          <Text className="text-title font-bold text-primary">{stageShort(ckdStage)}</Text>
+        </Pressable>
       </View>
+
+      <MedicalDisclaimer />
+      <SyncStatusBanner />
 
       {initialLoad ? (
         <LoadingState label="Loading today's meals…" />
@@ -165,56 +247,13 @@ export default function Home() {
         </Card>
       ) : (
         <>
-          {/* Today's status — the one thing to notice first */}
-          <View className={`rounded-lg p-5 mb-4 ${status.bgClass}`}>
-            <StatusBadge level={level} label={RISK_LABEL[risk.level] ?? RISK_LABEL.unknown} />
-            <Text className="text-title font-bold text-foreground mt-4">
-              {risk.message}
-            </Text>
-
-            <View className="flex-row items-center mt-6">
-              <View
-                className="items-center justify-center"
-                accessible
-                accessibilityLabel={`${Math.round(calPct)} percent of daily calories`}
-              >
-                <Svg
-                  width={96}
-                  height={96}
-                  viewBox="0 0 96 96"
-                  style={{ transform: [{ rotate: "-90deg" }] }}
-                >
-                  <Circle cx={48} cy={48} r={radius} fill="none" stroke={colors.card} strokeWidth={10} />
-                  <Circle
-                    cx={48}
-                    cy={48}
-                    r={radius}
-                    fill="none"
-                    stroke={colors[status.fg]}
-                    strokeWidth={10}
-                    strokeLinecap="round"
-                    strokeDasharray={`${(calPct / 100) * circ} ${circ}`}
-                  />
-                </Svg>
-                <View className="absolute inset-0 items-center justify-center">
-                  <Text className="text-body font-bold text-foreground">
-                    {Math.round(calPct)}%
-                  </Text>
-                </View>
-              </View>
-              <View className="flex-1 ml-4">
-                <Text className="text-caption font-bold text-muted-foreground">
-                  Calories today
-                </Text>
-                <Text className="text-display font-bold text-foreground">
-                  {Math.round(totals.calories)}
-                </Text>
-                <Text className="text-body text-muted-foreground">
-                  of {limits.calories} kcal
-                </Text>
-              </View>
-            </View>
-          </View>
+          <KidneyScoreHero
+            score={todayScore}
+            verdict={verdict}
+            message={heroMessage}
+            streak={streak}
+            onPressStreak={() => router.navigate("/streak")}
+          />
 
           {nutrientAlerts.length > 0 ? (
             <Banner
@@ -227,13 +266,22 @@ export default function Home() {
 
           {/* Nutrients */}
           <Card className="mb-4">
-            <SectionTitle icon={Activity} title="Today's nutrients" />
+            <SectionTitle
+              icon={Activity}
+              tone="sodium"
+              title="Today's nutrients"
+              action={
+                <Text className="text-caption font-bold text-muted-foreground">
+                  {approxNumber(totals.calories, "kcal")} / {limits.calories} kcal
+                </Text>
+              }
+            />
             {!ckdStage ? (
               <Banner
                 tone="info"
                 title="Set your CKD stage"
-                message="Get limits made for you in Profile"
-                onPress={() => router.navigate("/(tabs)/profile")}
+                message="Get limits made for you in Settings"
+                onPress={() => router.navigate("/settings?tab=health")}
               />
             ) : !weightKg ? (
               <Banner
@@ -243,74 +291,79 @@ export default function Home() {
                 onPress={() => router.navigate("/(tabs)/profile")}
               />
             ) : null}
-            <NutrientProgressBar
-              label="Potassium"
-              nutrientKey="potassium"
-              current={totals.potassium}
-              limit={limits.potassium}
-              unit="mg"
+            <NutrientGrid
               isUnknown={!ckdStage}
-            />
-            <NutrientProgressBar
-              label="Phosphorus"
-              nutrientKey="phosphorus"
-              current={totals.phosphorus}
-              limit={limits.phosphorus}
-              unit="mg"
-              isUnknown={!ckdStage}
-            />
-            <NutrientProgressBar
-              label="Sodium"
-              nutrientKey="sodium"
-              current={totals.sodium}
-              limit={limits.sodium}
-              unit="mg"
-              isUnknown={!ckdStage}
-            />
-            <NutrientProgressBar
-              label="Protein"
-              nutrientKey="protein"
-              current={totals.protein}
-              limit={limits.protein}
-              unit="g"
-              isUnknown={!ckdStage}
+              items={[
+                { key: "sodium", label: "Sodium", current: totals.sodium, limit: limits.sodium, unit: "mg" },
+                { key: "potassium", label: "Potassium", current: totals.potassium, limit: limits.potassium, unit: "mg" },
+                { key: "phosphorus", label: "Phosphorus", current: totals.phosphorus, limit: limits.phosphorus, unit: "mg" },
+                { key: "protein", label: "Protein", current: totals.protein, limit: limits.protein, unit: "g" },
+              ]}
             />
           </Card>
 
-          {/* Quick stats */}
-          <View className="flex-row mb-4">
-            <Card className="flex-1 mr-2">
-              <Utensils size={20} color={colors.info} />
-              <Text className="text-display font-bold text-foreground mt-2">
-                {todayMeals.length}
-              </Text>
-              <Text className="text-caption text-muted-foreground">
-                meal{todayMeals.length !== 1 ? "s" : ""} today
-              </Text>
-            </Card>
-            <Card
-              className="flex-1 ml-2"
-              onPress={() => router.navigate("/streak")}
-              accessibilityLabel={`${streak} day streak. Open streak dashboard`}
-              accessibilityHint="Shows which days you logged meals"
-            >
-              <Flame size={20} color={streak > 0 ? colors.caution : colors.mutedForeground} />
-              <Text className="text-display font-bold text-foreground mt-2">{streak}</Text>
-              <Text className="text-caption text-muted-foreground">
-                day{streak !== 1 ? "s" : ""} in a row
-              </Text>
-            </Card>
-          </View>
+          <SectionDivider label="Track today" tone="gold" />
+          <QuestList quests={quests} />
 
-          <ListRow
-            icon={FlaskConical}
-            title="Lab reports"
-            subtitle="Scan and keep your blood test results"
-            onPress={() => router.navigate("/(tabs)/lab-reports")}
-            className="mb-4"
+          <FluidCard
+            total={fluids.total}
+            goal={fluids.goal}
+            count={fluids.entries.length}
+            onAdd={fluids.add}
+            onUndo={fluids.undo}
           />
 
+          <SectionDivider label="Explore" tone="phosphorus" />
+          {tip ? (
+            <View className="bg-gold-soft border-l-4 border-gold rounded-md mb-4">
+              <Pressable
+                onPress={() => setTipOpen((o) => !o)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: tipOpen }}
+                accessibilityHint={tipOpen ? "Hides the tip" : "Shows the tip"}
+                className="p-4 active:opacity-80"
+              >
+                <View className="flex-row items-center mb-1">
+                  <Lightbulb size={20} color={colors.gold} />
+                  <Text className="flex-1 text-caption font-bold text-gold ml-2">Tip of the day</Text>
+                  {tipOpen ? <ChevronUp size={20} color={colors.gold} /> : <ChevronDown size={20} color={colors.gold} />}
+                </View>
+                <Text className="text-body font-bold text-foreground">{tip.title}</Text>
+                {tipOpen ? (
+                  <>
+                    <Text className="text-caption text-foreground mt-1">{tip.body}</Text>
+                    {tip.reason ? (
+                      <Text className="text-caption font-bold text-muted-foreground mt-2">Why: {tip.reason}</Text>
+                    ) : null}
+                  </>
+                ) : null}
+              </Pressable>
+              {tipOpen ? (
+                <Pressable
+                  onPress={() => router.navigate("/tips")}
+                  accessibilityRole="link"
+                  className="flex-row items-center min-h-touch px-4 border-t border-gold/20 active:opacity-80"
+                >
+                  <Text className="flex-1 text-caption font-bold text-gold">All tips for you</Text>
+                  <ChevronRight size={18} color={colors.gold} />
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+
+          {/* Shortcuts */}
+          <View className="flex-row flex-wrap -mx-1 mb-4">
+            <Tile icon={ChefHat} label="Recipes" bg="bg-phosphorus-soft" fg={colors.phosphorus} onPress={() => router.navigate("/recipes")} />
+            <Tile icon={CalendarDays} label="Meal plan" bg="bg-sodium-soft" fg={colors.sodium} onPress={() => router.navigate("/meal-plan")} />
+            <Tile icon={Trophy} label="Achievements" bg="bg-gold-soft" fg={colors.gold} onPress={() => router.navigate("/achievements")} />
+            <Tile icon={BookOpen} label="Diet tips" bg="bg-protein-soft" fg={colors.protein} onPress={() => router.navigate("/tips")} />
+            <Tile icon={ScanText} label="Label check" bg="bg-caution-soft" fg={colors.caution} onPress={() => router.navigate("/label-check")} />
+            <Tile icon={Flame} label="Streak calendar" bg="bg-info-soft" fg={colors.info} onPress={() => router.navigate("/streak")} />
+            <Tile icon={FileText} label="Doctor report" bg="bg-fluid-soft" fg={colors.fluid} onPress={() => router.navigate("/report")} />
+          </View>
+
           {/* Today's meals */}
+          <SectionDivider label="Logged today" tone="primary" />
           <Card>
             <SectionTitle
               icon={Utensils}
@@ -340,12 +393,7 @@ export default function Home() {
           </Card>
         </>
       )}
-
-      <Text className="text-caption text-muted-foreground text-center mt-8 px-2">
-        NutriKidney is for informational purposes only and is not a substitute
-        for professional medical advice, diagnosis, or treatment. Always consult
-        your nephrologist or dietitian before making dietary changes.
-      </Text>
+      <References keys={["Haron 2022", "MyFCD", "Yeo 2021", "KDIGO 2024", "KDOQI 2020"]} note="Food values come from Malaysian and Singapore food data; daily limits follow kidney nutrition guidelines." />
     </Screen>
   );
 }

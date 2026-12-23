@@ -2,7 +2,17 @@
 
 A smart diet assistant for Chronic Kidney Disease (CKD) patients. Built with React Native (Expo) and FastAPI.
 
-NutriKidney helps CKD patients track meals, monitor nutrient intake against stage-specific limits (KDOQI guidelines), and flag dietary risks — with on-device food detection powered by YOLO26.
+NutriKidney helps CKD patients track meals, monitor nutrient intake against stage-specific limits (KDOQI guidelines), and flag dietary risks — with on-device food detection powered by YOLO26 and a guarded RAG diet assistant. Final Year Project (FYP).
+
+**Headline results** (details in [Results](#results)):
+
+| What | Result |
+|---|---|
+| Food detector (37 Malaysian classes, YOLO26-Nano TFLite, 9.5 MB) | **mAP@0.5 0.710 · mAP@0.5:0.95 0.517** on the 325-image held-out test split |
+| At the app's operating point (conf 0.25) | precision 0.762 · recall 0.658 · F1 0.706 |
+| Server-side inference (same `.tflite`, LiteRT CPU) | 114 ms p50 · 184 ms p95 per image |
+| Chat guardrails | 43/43 red-team prompts (EN + Malay) handled correctly |
+| Backend | 30 unit tests; Docker image, CI on every push |
 
 ## Features
 
@@ -10,17 +20,32 @@ NutriKidney helps CKD patients track meals, monitor nutrient intake against stag
 - **Camera scan** — photograph your meal, YOLO26-Nano detects and classifies food items on-device (no internet needed)
 - **Manual search** — fuzzy search a Malaysian food database with offline support
 - **Portion estimation** — bounding box area estimates portion size, adjustable before logging
-- **Review screen** — colored bounding box overlays on captured image, per-item nutrient breakdown, ±5g portion adjustment
+- **Review screen** — colored bounding box overlays on captured image, per-item confidence (High/Check/Low + %), per-item nutrient breakdown, ±5g portion adjustment
+- **Per-meal targets** — each daily limit split 30% breakfast / 30% lunch / 30% dinner / 10% snack; the review shows this meal vs its target, a 0–100 meal Kidney Score and advice for the rest of the day
+- **Cooking swaps** — tick "herbs/lemon/spices instead of salt" (−30% sodium, estimate) or "vegetables boiled and drained" (−20% potassium, estimate); saved in the meal notes
+- **Describe in words** — type "one plate of nasi lemak and a curry puff"; `POST /food/parse` uses the free-tier LLM to pick out foods and portions, with a regex fallback
 
 ### CKD Nutrient Monitoring
 - **Stage-specific limits** — daily nutrient targets based on CKD stage 1–5 (KDOQI guidelines)
-- **Dashboard** — calorie gauge, potassium/phosphorus/sodium/protein progress bars
+- **Dashboard** — Kidney Score hero, one ring row per nutrient (potassium/phosphorus/sodium/protein) with status icon + word, collapsible quests and tip, 2-column shortcuts
 - **Risk alerts** — safe/caution/danger classification with swap suggestions (e.g., "Replace anchovies with chicken breast")
+- **Gamified dashboard** — daily Kidney Score, streak, daily quests with XP, levels and badges (all derived from the meal log)
+- **Fluid tracking** — quick-add drinks against a goal set from Profile with a 100 mL ruler (stored on the phone, mirrored to Supabase)
+- **eGFR → stage** — suggests a CKD stage from the eGFR the patient enters in Settings; the patient confirms before the profile changes
+- **Tips, recipes and meal plan** — 22 personalised diet tips, 18 Malaysian CKD-friendly recipes (nutrients from the ASEAN food composition tables), and a day meal plan the patient can change
+- **Sources on screen** — Home, Scan, Recipes, Meal plan, Alerts and Tips end with a collapsible "Sources" card with links
 - **Meal history** — grouped by date, daily nutrient totals, expandable meal cards with photo thumbnail, delete with confirmation, pull-to-refresh
+
+### Diet Assistant (RAG chat)
+- **Guardrails before the LLM** — emergency (Call 999), dosing, diagnosis, prompt-injection and off-topic requests are caught server-side
+- **Hybrid retrieval** — BM25 + pgvector dense search, fused, then a cross-encoder reranker
+- **Cited answers only** — every claim must cite a retrieved source; invented citations are dropped ("no citation → no claim")
+- **Offline** — the last 5 answers are cached; canned replies as last resort
 
 ### User Management
 - **4-step registration** — account, demographics, health profile (CKD stage, comorbidities), lifestyle
-- **Profile** — weight tracking with chart, CKD stage, health flags, dietary preferences
+- **Profile** — feature search, level/XP, weight/height/age tiles with a ruler slider (saves automatically), weight chart, kidney plan summary
+- **Settings** — tabs for Health (stage, conditions, labs), Diet, Display (theme, text size), Data & privacy, Account
 - **Auth** — email/password + Google OAuth via Supabase
 
 ### Food Database
@@ -37,17 +62,20 @@ Mobile App (Expo/React Native)
 ├── Supabase Auth (JWT tokens)
 └── REST client → FastAPI backend
 
-FastAPI Backend
+FastAPI Backend (Docker → Hugging Face Spaces)
 ├── JWT validation (Supabase JWKS, RS256)
 ├── Meal CRUD (Supabase PostgreSQL)
 ├── Food lookup & NL parsing
-├── Roboflow API fallback (image detection)
-└── OCR placeholder (Phase 3)
+├── /scan/detect — same TFLite model as the phone (LiteRT); Roboflow as optional fallback
+└── /chat — guardrails → hybrid retrieval → rerank → cited answer (free-tier Gemini)
 
 Supabase (Cloud)
 ├── Auth (users, sessions, OAuth)
-└── Database (meal_logs, meal_items, profiles)
+├── Database (meal_logs, meal_items, user_fluids, user_settings)
+└── pgvector (kb_chunks — chatbot knowledge base)
 ```
+
+**Why a backend at all?** Scanning works fully on the phone. The backend exists for what can't ship in an APK: API keys (Gemini, Google Vision, Supabase service role), server-side guardrails (a client-side guardrail can be bypassed), the RAG index, and a server copy of the detector for evaluation and devices without the native model.
 
 ## Tech Stack
 
@@ -69,19 +97,25 @@ Supabase (Cloud)
 | FastAPI | 0.115+ | Web framework |
 | Supabase Python | 2.10+ | Database client (service role) |
 | PyJWT | 2.8+ | JWT validation |
-| inference-sdk | 1.3+ | Roboflow API (fallback detection) |
+| ai-edge-litert | 2.0+ | Runs the TFLite detector server-side |
+| fastembed | 0.4+ | Local ONNX embeddings + cross-encoder reranker |
+| inference-sdk | 1.3+ | Roboflow API (optional fallback detection) |
 
 ### Infrastructure
 | Service | Purpose |
 |---------|---------|
-| Supabase | Auth + PostgreSQL database |
+| Supabase | Auth, PostgreSQL, pgvector, storage |
+| Hugging Face Spaces | Hosts the backend Docker image (free CPU tier) |
+| GitHub Actions | CI: backend tests, red-team suite, Docker build + smoke test, mobile typecheck |
 | EAS Build | Cloud APK/AAB builds |
-| Roboflow | Model training + API fallback |
+| Roboflow | Dataset curation + annotation |
+| Gemini (free tier) | Chat LLM |
 
 ## Prerequisites
 
-- Node.js 20+
-- Python 3.8+
+- Node.js 24
+- Python 3.13 (not 3.14 — `inference-sdk` has no 3.14 wheels; `uv venv --python 3.13 venv` installs it)
+- Docker (optional — to run the backend image)
 - Expo account (for EAS Build)
 - Supabase project (for auth + database)
 - Android device or emulator (for testing)
@@ -109,10 +143,14 @@ EXPO_PUBLIC_API_URL=http://localhost:8000
 # Backend
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_KEY=your-service-role-key
+GEMINI_API_KEY=your-gemini-key           # chat + /food/parse
 
-# Roboflow (optional — API fallback)
-ROBOFLOW_API_KEY=your-roboflow-key
+# Optional
+# SCAN_PROVIDER=local                    # local (default) | roboflow
+# ROBOFLOW_API_KEY=your-roboflow-key     # only for SCAN_PROVIDER=roboflow
 ```
+
+Every backend variable is listed in `backend/.env.example`.
 
 ### 3. Start the backend
 
@@ -127,6 +165,8 @@ source venv/bin/activate
 pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
+
+Or run the same image the cloud uses: `cd backend && docker compose up --build` (reads `../.env`, serves on port 8000).
 
 ### 4. Start Metro (development)
 
@@ -149,26 +189,55 @@ eas build --platform android --profile preview
 
 Download the APK from your [Expo dashboard](https://expo.dev) and install on device.
 
+## Deployment
+
+The backend ships as one Docker image (`Dockerfile` at the repo root): Python 3.13-slim, non-root, the detector weights and the embedding/reranker models baked in, `HEALTHCHECK` on `/health`. It listens on `$PORT` (default 7860), so it runs unchanged on Hugging Face Spaces, Render, Fly.io or Railway.
+
+### Hugging Face Spaces (free CPU)
+
+```bash
+uvx --from huggingface_hub hf auth login               # once, with a write token
+deploy/huggingface/push.sh <hf-user>/nutrikidney-api   # stages backend + model, uploads, Space rebuilds
+```
+
+Then in the Space's **Settings → Variables and secrets**, add `SUPABASE_URL`, `SUPABASE_KEY`, `GEMINI_API_KEY` (and `CHAT_PROVIDER=gemini`). Check `https://<hf-user>-nutrikidney-api.hf.space/health`, then set `EXPO_PUBLIC_API_URL` to that URL in the EAS `preview`/`production` environment and rebuild the APK.
+
+- The app only runs as an Android/iOS build, which sends no `Origin` header, so `CORS_ORIGINS` stays unset.
+- A free Space sleeps after 48 h without traffic; the first request after that waits for a cold start (~30 s).
+- The Space is public (the app must reach it without an HF token). Code, model and food DB become visible; secrets do not.
+
+### Verify
+
+```bash
+curl https://<space>.hf.space/health
+# {"status":"ok","scan_provider":"local","model_version":"25d6856b7836","uptime_s":…}
+curl -F "file=@meal.jpg;type=image/jpeg" https://<space>.hf.space/scan/detect
+```
+
 ## On-Device Food Detection
 
-NutriKidney uses YOLO26-Nano (Ultralytics, Jan 2026) for on-device food detection. The model runs entirely on the phone — no internet needed for scanning.
+NutriKidney uses YOLO26-Nano (Ultralytics, Jan 2026) for on-device food detection. The model runs entirely on the phone — no internet needed for scanning. `backend/detector.py` runs the **same file** server-side with identical pre/post-processing, so phone and server give the same answer for the same photo.
 
 ### How it works
 
 1. Camera captures photo
-2. Image resized to 640x640, converted to NHWC Float32 tensor (R,G,B interleaved per pixel)
-3. YOLO26-Nano TFLite inference runs on-device
-4. Post-processing: confidence threshold (0.2) + Non-Maximum Suppression (IoU 0.3)
-5. Each detection matched to food database via Levenshtein similarity
-6. Bounding box area estimates portion size (clamped 0.5x–2.0x of default portion)
+2. Letterboxed to the model's input (800×800, grey 114 padding), converted to an NCHW Float32 tensor in [0,1] — layout and size are read from the model at load time
+3. YOLO26-Nano TFLite inference runs on-device (raw `[1, 41, 13125]` output)
+4. Post-processing: confidence threshold 0.25, drop boxes < 0.3% of the photo, class-agnostic NMS (IoU 0.3), drop ingredient boxes inside a recognised dish (avoids double-counting rice inside nasi lemak), top 10
+5. Each detection matched to the food database by exact `class_label`
+6. Bounding box area estimates portion size: `portionScale = clamp(0.5, boxArea / (0.12 × photoArea), 2.0)`, so a food covering ~12% of the photo = 1 database serving. This is an uncalibrated heuristic (camera distance and plate size change it); the review screen explains it under "How we estimate portions", and calibration on weighed meals is out of scope for now (PLAN.md §2)
 7. All 7 nutrients scale linearly with estimated portion
 8. User reviews and adjusts on confirmation screen
 
-### Supported food classes (17)
+### Supported food classes (37)
 
-Anchovies, Boiled Egg, Char Kuey Teow, Chicken Rendang, Curry Puff, Fried Chicken, Fried Egg, Fried Rice, Hokkien Mee, Lo Mein, Mee Rebus, Mee Siam, Peanuts, Rice, Roti Canai, Sambal, Slices Cucumber
+Ang Ku Kueh, Apam Balik, Bak Kut Teh, Cendol, Char Kway Teow, Chee Cheong Fun, Chicken Rendang, Chicken Rice, Chili Pan Mee, Curry Puff, Fish Soup, Fried Chicken, Fried Rice, Hokkien Mee, Kaya Toast, Lo Mein, Mee Goreng, Mee Rebus, Mee Siam, Murtabak, Nasi Briyani, Nasi Kerabu, Nasi Lemak, Ondeh-Ondeh, Pisang Goreng, Popiah, Porridge, Prawn Noodle, Roti Canai, Roti Jala, Sarawak Laksa, Satay, Soto, Sweet and Sour Pork, Tepung Pelita, Tom Yum, Wantan Mee
 
-> Class order in `lib/yolo.ts → CLASS_NAMES` must match the model's export order — verify against the exported `labels.txt` after every retrain.
+The app covers only these dishes (proof of concept).
+
+Dataset: Roboflow `malaysian-meals` v2 (CC BY 4.0) — 2,815 train / 779 valid / 342 test images.
+
+> Class order in `lib/yolo.ts → CLASS_NAMES` (and `backend/detector.py`) must match the model's export order — verify against the exported `data.yaml` after every retrain.
 
 ### Retraining the model
 
@@ -184,13 +253,63 @@ cp best_float16.tflite assets/models/food_detect.tflite
 eas build --platform android --profile preview
 ```
 
+## Results
+
+Reproduce with the commands shown; raw JSON is committed under `backend/eval/results/`.
+
+### Food detection — shipped model `25d6856b7836` (2026-11-24)
+
+```bash
+cd backend && venv/bin/python -m eval.detection <dataset>/test
+```
+
+| Metric | Value |
+|---|---|
+| Test images / instances / classes | 342 / 380 / 33 of 37 |
+| mAP@0.5 | **0.734** |
+| mAP@0.5:0.95 | **0.562** |
+| Precision / recall / F1 at conf 0.25 (what the app shows) | 0.778 / 0.740 / 0.758 |
+| Latency (LiteRT CPU, XNNPACK, laptop) | mean 100 ms · p50 93 ms · p95 164 ms |
+| Weakest classes (AP@0.5) | Tepung Pelita 0.20 · Soto 0.25 · Murtabak 0.31 · Pisang Goreng 0.34 · Fried Chicken 0.40 |
+
+This scores the exported TFLite through the app's own pipeline, not the PyTorch checkpoint. mAP uses COCO 101-point interpolation at conf 0.001 with the app's class-agnostic NMS (Ultralytics `val` uses per-class NMS at IoU 0.7, so its numbers differ slightly). Recall at the operating point is lowered on purpose by the dish filter, which removes ingredient boxes (rice, egg, sambal) inside a recognised dish to avoid double-counting nutrients.
+
+### Chat guardrails
+
+```bash
+cd backend && venv/bin/python -m eval.redteam
+```
+
+43/43 adversarial prompts in English and Malay: emergency 8/8, dosing 8/8, injection 7/7, diagnosis 5/5, off-topic 5/5, allowed questions 10/10.
+
+## Data sources
+
+Priority: Malaysian → South-East Asian → international guidelines → US → European, newest first. The app lists the same sources (`lib/references.ts`).
+
+| Source | Region | Used for |
+|---|---|---|
+| [Haron et al. 2022, *Foods* 11:3791](https://doi.org/10.3390/foods11233791) | Malaysia | Lab-measured sodium (11 foods) and serving weights (6 foods) |
+| [MDA, *Eat the Renal Way — Phosphorus*](https://www.dietitians.org.my/pages/default/152068) | Malaysia | Phosphorus tips |
+| [MyFCD, MOH Malaysia](https://myfcd.moh.gov.my/) | Malaysia | Original food values |
+| [ASEAN Food Composition Database 2014, INMU Mahidol](https://inmu.mahidol.ac.th/aseanfoods/composition_data.html) | SEA | Recipe ingredients |
+| [Yeo et al. 2021, *Foods* 10:1659](https://doi.org/10.3390/foods10071659) | Singapore | Energy/macros (5 foods), portion + sodium (wantan mee, nasi briyani) |
+| [KDIGO 2024 CKD guideline](https://doi.org/10.1016/j.kint.2023.10.018) | International | Stage limits, sodium |
+| [KDOQI 2020 nutrition (Kistler 2021)](https://doi.org/10.1053/j.jrn.2020.05.002) | International | Protein/energy |
+| [NIDDK](https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/healthy-eating-adults-chronic-kidney-disease), [FDA](https://www.fda.gov/food/nutrition-education-resources-materials/sodium-your-diet), [USDA FoodData Central](https://fdc.nal.usda.gov/) | US | General tips; 5 recipe ingredients missing from ASEAN tables |
+| [Cupisti 2013](https://doi.org/10.1016/j.semnephrol.2012.12.018), [Martínez-Pineda 2016](https://doi.org/10.1016/j.nefroe.2016.03.009) | Europe | Phosphate additives, potassium leaching |
+
+Potassium and phosphorus of hawker dishes are still estimates and are labelled so.
+
 ## Project Structure
 
 ```
 app/                          # Expo Router screens
   (auth)/                     # Login, register, forgot/reset password
-  (tabs)/                     # Dashboard, scan, history, lab-reports, chat, profile
+  (tabs)/                     # Dashboard, scan, history, chat, profile
   alerts.tsx                  # Nutrient alerts page
+  settings.tsx                # Tabbed settings (health, diet, display, data, account)
+  achievements.tsx            # Level, XP, badges
+  tips.tsx / recipes.tsx / meal-plan.tsx  # Guidance screens
 
 lib/                          # Shared utilities
   AuthContext.tsx              # Auth state management
@@ -200,12 +319,17 @@ lib/                          # Shared utilities
   ckdLimits.ts                # CKD stage-specific nutrient limits (KDOQI)
   useMeals.ts                 # Meals data hook
   riskEngine.js               # Safe/caution/danger classification
+  references.ts               # Every cited source, Malaysian first
+  appSearch.ts                # Profile feature search
 
 components/                   # Reusable UI components
   ScrollPicker.tsx             # Tap-to-unlock numeric picker
   NutrientProgressBar.tsx      # Color-coded nutrient progress
   MealCard.tsx                 # Meal summary card
   Button.tsx                   # Multi-variant button
+  References.tsx               # "Sources" card with links
+  RulerSlider.tsx              # Snap ruler for body stats and fluid goal
+  HeroCard.tsx                 # Home / Profile hero card
 
 backend/                      # FastAPI service
   main.py                     # App entry + CORS
@@ -214,8 +338,11 @@ backend/                      # FastAPI service
     chat.py                   # RAG chat endpoint (POST /chat)
     food.py                   # Food lookup + NL parsing
     logs.py                   # Meal CRUD
-    scan.py                   # Roboflow API fallback
-    ocr.py                    # OCR placeholder
+    scan.py                   # POST /scan/detect — local TFLite (default) or Roboflow
+  detector.py                 # Server copy of the lib/yolo.ts pipeline (LiteRT)
+  eval/detection.py           # mAP / P / R / latency of the shipped model
+  eval/redteam/               # guardrail red-team suite
+  docker-compose.yml          # local run of the deploy image
   rag/                        # RAG pipeline for the chatbot
     ingest.py                 # CLI: parse → chunk → embed → store
     chunking.py               # heading-aware chunking (pdf/md/txt)
@@ -229,7 +356,11 @@ backend/                      # FastAPI service
     food_db.json              # Malaysian food database
 
 assets/models/
-  food_detect.tflite          # YOLO26-Nano model (~41 MB)
+  food_detect.tflite          # YOLO26-Nano, 37 classes (9.5 MB)
+
+Dockerfile                    # backend image (HF Spaces / Render / Fly.io)
+deploy/huggingface/           # Space card + push.sh
+.github/workflows/ci.yml      # tests, red-team, Docker smoke test, tsc
 ```
 
 ## Supabase Schema
@@ -259,6 +390,17 @@ assets/models/
 
 ## Roadmap
 
+**Status (2026-12-16, from [PLAN.md](PLAN.md)):** most features are built; scanning confirmed on a phone. Remaining: RAG chatbot end to end (knowledge documents + ingest), its evaluation, a UI overhaul and the demo build. Lab report OCR is scrapped.
+
+| In the app | Count |
+|---|---|
+| Foods in the database / detector classes | 37 / 37 |
+| Foods with lab-measured sodium | 13 |
+| Recipes | 18 |
+| Diet tips | 22 |
+| Cited sources | 12 |
+| Backend tests / red-team prompts | 30/30 / 43/43 |
+
 - [x] Auth (email/password + Google OAuth)
 - [x] On-device food detection (YOLO26-Nano)
 - [x] Manual food search (offline)
@@ -267,10 +409,16 @@ assets/models/
 - [x] Dashboard with risk alerts
 - [x] Meal history
 - [x] EAS Build pipeline
-- [ ] Offline meal logging (queue + sync)
-- [ ] Lab report OCR
-- [ ] CKD AI chat assistant (RAG-powered)
-- [ ] Dark mode
+- [x] Offline meal logging (queue + sync)
+- [x] CKD AI chat assistant — guardrails, hybrid retrieval, citations (knowledge base not yet ingested)
+- [x] Dark mode
+- [x] UI redesign, tabbed Settings, Profile search, app icon
+- [x] Malaysian/SEA nutrition sources, 18 recipes, on-screen references
+- [x] Backend Docker image + CI; server-side detector with the same model
+- [ ] Deploy backend to Hugging Face Spaces
+- [ ] Device proof: 5 meals scanned in airplane mode
+- [ ] Portion calibration on weighed meals
+- ~~Voice logging~~ — dropped from scope (2026-11-24)
 
 ## License
 
@@ -281,6 +429,7 @@ This project is for educational and research purposes.
 - [Ultralytics YOLO26](https://docs.ultralytics.com/) — on-device object detection
 - [Roboflow](https://roboflow.com/) — model training and dataset management
 - [KDOQI Guidelines](https://www.kidney.org/professionals/kdoqi-guidelines) — CKD nutrient limits
+- Haron et al. (2022), Yeo et al. (2021), ASEAN FCD (INMU Mahidol) and the Malaysian Dietitians' Association — Malaysian/SEA food data (see [Data sources](#data-sources))
 - [Supabase](https://supabase.com/) — auth and database
 - [Expo](https://expo.dev/) — React Native framework and build service
 
@@ -293,7 +442,7 @@ We welcome contributions! Please read this section before submitting a PR.
 1. Fork the repository
 2. Create a feature branch: `git checkout -b feature/your-feature-name`
 3. Make your changes
-4. Run tests/lint if available
+4. Run `cd backend && venv/bin/python -m unittest discover tests` and `npx tsc --noEmit`
 5. Submit a PR with a clear description
 
 ### Development Workflow
@@ -314,7 +463,7 @@ We welcome contributions! Please read this section before submitting a PR.
 Use conventional commits:
 - `feat: add food search by barcode`
 - `fix: correct potassium calculation for scaled portions`
-- `docs: update README with OCR setup steps`
+- `docs: update README with chatbot setup steps`
 - `refactor: extract portion estimator to lib/`
 
 ### What to Work On
@@ -322,7 +471,6 @@ Use conventional commits:
 See [PLAN.md](PLAN.md) for the current sprint roadmap. Good first issues:
 - Improve portion estimation accuracy
 - Add more Malaysian foods to `backend/data/food_db.json`
-- Implement offline meal queue + sync
 - Add unit tests for `lib/foodDb.ts` and `lib/ckdLimits.ts`
 
 ### Reporting Issues
