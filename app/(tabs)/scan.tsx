@@ -407,8 +407,9 @@ export default function ScanMeal() {
         imgW = imageWidth;
         imgH = imageHeight;
 
-        newItems = detections.map((det) => {
-          const match = matchFood(det.className);
+        newItems = detections.flatMap((det) => {
+          const food = matchFood(det.className);
+          if (!food) return [];
 
           // Portion estimation from bbox area
           const areaFraction =
@@ -418,40 +419,21 @@ export default function ScanMeal() {
             Math.min(2.0, areaFraction / 0.12)
           );
 
-          if (match) {
-            const portion = Math.round(match.food.portion_g * portionScale);
-            const scaled = scaleFood(match.food, portion);
-            return {
-              id: uid(),
-              quantity: 1,
-              name: scaled.name,
-              portion_g: scaled.portion_g,
-              calories: scaled.calories,
-              potassium_mg: scaled.potassium_mg,
-              phosphorus_mg: scaled.phosphorus_mg,
-              sodium_mg: scaled.sodium_mg,
-              protein_g: scaled.protein_g,
-              carbs_g: scaled.carbs_g,
-              fat_g: scaled.fat_g,
-              confidence:
-                Math.round(det.confidence * match.confidence * 100) / 100,
-              bbox: { x: det.x, y: det.y, w: det.width, h: det.height },
-            };
-          }
-
+          const portion = Math.round(food.portion_g * portionScale);
+          const scaled = scaleFood(food, portion);
           return {
             id: uid(),
             quantity: 1,
-            name: det.className.replace(/-/g, " "),
-            portion_g: Math.round(150 * portionScale),
-            calories: 0,
-            potassium_mg: 0,
-            phosphorus_mg: 0,
-            sodium_mg: 0,
-            protein_g: 0,
-            carbs_g: 0,
-            fat_g: 0,
-            confidence: Math.round(det.confidence * 0.3 * 100) / 100,
+            name: scaled.name,
+            portion_g: scaled.portion_g,
+            calories: scaled.calories,
+            potassium_mg: scaled.potassium_mg,
+            phosphorus_mg: scaled.phosphorus_mg,
+            sodium_mg: scaled.sodium_mg,
+            protein_g: scaled.protein_g,
+            carbs_g: scaled.carbs_g,
+            fat_g: scaled.fat_g,
+            confidence: Math.round(det.confidence * 100) / 100,
             bbox: { x: det.x, y: det.y, w: det.width, h: det.height },
           };
         });
@@ -823,8 +805,8 @@ export default function ScanMeal() {
           title={`Scan confidence: ${Math.round(avgConfidence * 100)}% on average`}
           message={
             lowCount > 0
-              ? `${lowCount} food${lowCount > 1 ? "s are" : " is"} uncertain — please confirm or remove ${lowCount > 1 ? "them" : "it"}. Use − and + to fix portions.`
-              : "Check each food and portion below. Use − and + to fix anything that looks wrong."
+              ? `${lowCount} food${lowCount > 1 ? "s are" : " is"} uncertain — please confirm or remove ${lowCount > 1 ? "them" : "it"}. Use − and + to fix portions. The app knows only ${CLASS_NAMES.length} dishes, so another food can get a wrong name.`
+              : `Check each name and portion below. The app knows only ${CLASS_NAMES.length} dishes, so another food can get a wrong name.`
           }
         />
 

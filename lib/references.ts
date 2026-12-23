@@ -26,7 +26,7 @@ export const REFERENCES: Reference[] = [
   // Malaysia
   { short: "Haron 2022", full: "Haron H, Zainal Arifen ZN, Shahar S, et al. Street Food in Malaysia: What Are the Sodium Levels? Foods. 2022;11(23):3791. Lab-measured sodium and serving weights of Malaysian street food.", url: "https://doi.org/10.3390/foods11233791" },
   { short: "MDA Renal", full: "Malaysian Dietitians' Association. Eat the Renal Way — Controlling Phosphorus Intake (food table adapted from Tilakavati et al., 2001).", url: "https://www.dietitians.org.my/pages/default/152068" },
-  { short: "MyFCD", full: "Ministry of Health Malaysia. Malaysian Food Composition Database (MyFCD).", url: "https://myfcd.moh.gov.my/" },
+  { short: "MyFCD", full: "Institute for Medical Research, Ministry of Health Malaysia. Malaysian Food Composition Database (MyFCD), 1997 dataset. The site is under maintenance until March 2027; values were read from archived official pages.", url: "https://myfcd.moh.gov.my/" },
   // South-East Asia
   { short: "ASEAN FCD 2014", full: "Institute of Nutrition, Mahidol University. ASEAN Food Composition Database, electronic version 1 (2014), compiled from Malaysian and other ASEAN national tables. Ingredient values for recipes.", url: "https://inmu.mahidol.ac.th/aseanfoods/composition_data.html" },
   { short: "Yeo 2021", full: "Yeo PLQ, Bi X, Yeo MTY, Henry CJ, Gutiérrez Fernández ÁJ. Energy Content and Nutrient Profiles of Frequently Consumed Meals in Singapore. Foods. 2021;10(7):1659. Lab-measured portions, energy, macronutrients and sodium of Malay, Chinese and Indian hawker meals.", url: "https://doi.org/10.3390/foods10071659" },

@@ -1,5 +1,5 @@
 /**
- * Local food database with fuzzy matching.
+ * Local food database.
  * Used for on-device food detection cross-referencing and manual search.
  * Works fully offline — no backend needed.
  */
@@ -22,74 +22,15 @@ export type FoodEntry = {
 
 const db = FOOD_DB as FoodEntry[];
 
-/** Levenshtein-based similarity ratio (0–1). */
-function similarity(a: string, b: string): number {
-  if (a === b) return 1;
-  const la = a.length;
-  const lb = b.length;
-  if (!la || !lb) return 0;
-
-  const prev = new Array(lb + 1);
-  const curr = new Array(lb + 1);
-  for (let j = 0; j <= lb; j++) prev[j] = j;
-
-  for (let i = 1; i <= la; i++) {
-    curr[0] = i;
-    for (let j = 1; j <= lb; j++) {
-      curr[j] =
-        a[i - 1] === b[j - 1]
-          ? prev[j - 1]
-          : 1 + Math.min(prev[j - 1], curr[j - 1], prev[j]);
-    }
-    for (let j = 0; j <= lb; j++) prev[j] = curr[j];
-  }
-
-  return 1 - prev[lb] / Math.max(la, lb);
-}
+const labelKey = (s: string) => s.toLowerCase().replace(/[_-]/g, " ").trim();
 
 /**
- * Match a YOLO class name against the food database.
- * Tries exact class_label match first, then fuzzy on name + aliases.
+ * The dish for a detector class name, or null. Exact only: a scanned dish must
+ * never take the nutrients of another dish with a similar name.
  */
-export function matchFood(
-  className: string,
-  threshold = 0.4
-): { food: FoodEntry; confidence: number } | null {
-  const query = className
-    .toLowerCase()
-    .replace(/-/g, " ")
-    .replace(/_/g, " ")
-    .trim();
-
-  let bestFood: FoodEntry | null = null;
-  let bestScore = 0;
-
-  for (const food of db) {
-    const label = food.class_label.toLowerCase().replace(/[_-]/g, " ").trim();
-    if (query === label) return { food, confidence: 1.0 };
-    if (query === food.name.toLowerCase()) return { food, confidence: 1.0 };
-
-    let score = similarity(query, food.name.toLowerCase());
-
-    for (const alias of food.aliases ?? []) {
-      const al = alias.toLowerCase();
-      if (query === al) return { food, confidence: 1.0 };
-      const sim = similarity(query, al);
-      const bonus =
-        query.includes(al) || al.includes(query) ? 0.2 : 0;
-      score = Math.max(score, Math.min(sim + bonus, 1.0));
-    }
-
-    if (score > bestScore) {
-      bestScore = score;
-      bestFood = food;
-    }
-  }
-
-  if (bestFood && bestScore >= threshold) {
-    return { food: bestFood, confidence: Math.round(bestScore * 100) / 100 };
-  }
-  return null;
+export function matchFood(className: string): FoodEntry | null {
+  const key = labelKey(className);
+  return db.find((f) => labelKey(f.class_label) === key) ?? null;
 }
 
 /** Scale nutrient values from a food's base portion to a target portion. */
