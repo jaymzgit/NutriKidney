@@ -123,7 +123,6 @@ export default function TabsLayout() {
           ),
         }}
       />
-      <Tabs.Screen name="lab-reports" options={{ href: null, title: "Lab Reports" }} />
     </Tabs>
   );
 }

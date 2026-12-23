@@ -27,3 +27,12 @@ skills-lock.json
 *.swo
 *~
 .env
+# Template with no secrets
+!backend/.env.example
+
+# Full old tracker, kept locally only
+PLAN.archive.md
+
+# Third-party documents for the RAG corpus (URLs are in MANIFEST.md)
+backend/knowledge/*
+!backend/knowledge/MANIFEST.md
