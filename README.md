@@ -49,9 +49,7 @@ NutriKidney helps CKD patients track meals, monitor nutrient intake against stag
 - **Auth** — email/password + Google OAuth via Supabase
 
 ### Food Database
-- 37 Malaysian foods matching the retrained detector's classes, with CKD-relevant nutrients (potassium, phosphorus, sodium, protein, calories, carbs, fat)
-- **Malaysian and South-East Asian sources first**, then international guidelines, then US, then European (see [Data sources](#data-sources))
-- 13 foods use lab-measured sodium and serving weights (Haron 2022, Malaysia; Yeo 2021, Singapore); others use MyFCD or labelled estimates
+- 37 Malaysian foods with CKD-relevant nutrients (potassium, phosphorus, sodium, protein, calories, carbs, fat), values sourced from MyFCD
 - Portion-specific values with linear scaling
 - Fuzzy matching via Levenshtein similarity (name + aliases)
 
