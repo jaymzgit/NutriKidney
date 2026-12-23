@@ -38,9 +38,9 @@ People with CKD have to watch their potassium, phosphorus, sodium and protein, b
 
 <table align="center">
   <tr>
-    <td align="center" width="33%"><img alt="Home screen with a Kidney Score of 100 and a progress ring for sodium, potassium, phosphorus and protein" src="docs/screenshots/home.jpg" /></td>
-    <td align="center" width="33%"><img alt="Review screen with a box around a detected roti canai, 95% confidence, and buttons to change the portion" src="docs/screenshots/review.jpg" /></td>
-    <td align="center" width="33%"><img alt="Home screen warning that sodium is at 106% of the daily limit" src="docs/screenshots/limits.jpg" /></td>
+    <td align="center" width="33%"><img alt="Home screen with a Kidney Score of 100 and a plate ring and bars for sodium, potassium, phosphorus and protein" src="docs/screenshots/home.jpg" /></td>
+    <td align="center" width="33%"><img alt="Review screen with a box around a detected roti canai, 95% confidence, and a button to log the meal" src="docs/screenshots/review.jpg" /></td>
+    <td align="center" width="33%"><img alt="Home screen warning that sodium is at 113% of the daily limit" src="docs/screenshots/limits.jpg" /></td>
   </tr>
   <tr>
     <td align="center"><sub><b>Home</b><br />today against your limits</sub></td>
@@ -48,7 +48,7 @@ People with CKD have to watch their potassium, phosphorus, sodium and protein, b
     <td align="center"><sub><b>Warning</b><br />when a limit is passed</sub></td>
   </tr>
   <tr>
-    <td align="center"><img alt="Nutrient alert showing sodium 130 mg over the limit, the food that caused it, and a suggested swap" src="docs/screenshots/alerts.jpg" /></td>
+    <td align="center"><img alt="Nutrient alert showing sodium about 300 mg over the limit, the food that caused it, and a suggested swap" src="docs/screenshots/alerts.jpg" /></td>
     <td align="center"><img alt="Chatbot explaining how to lower potassium in vegetables, with numbered sources" src="docs/screenshots/chat.jpg" /></td>
     <td align="center"><img alt="Meal history grouped by day, with daily nutrient totals" src="docs/screenshots/history.jpg" /></td>
   </tr>
