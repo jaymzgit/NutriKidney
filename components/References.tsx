@@ -33,9 +33,7 @@ export default function References({
         accessibilityLabel={`Sources, ${refs.length}`}
         className="flex-row items-center min-h-touch -my-2 active:opacity-70"
       >
-        <View className="h-8 w-8 rounded-full bg-info items-center justify-center">
-          <BookOpen size={16} color={colors.card} strokeWidth={2.5} />
-        </View>
+        <BookOpen size={20} color={colors.mutedForeground} />
         <Text className="flex-1 ml-2 text-body font-bold text-foreground">Sources ({refs.length})</Text>
         {open ? <ChevronUp size={20} color={colors.mutedForeground} /> : <ChevronDown size={20} color={colors.mutedForeground} />}
       </Pressable>

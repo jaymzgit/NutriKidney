@@ -25,7 +25,7 @@ type ThemeCtx = {
   /** The scheme actually on screen. */
   scheme: "light" | "dark";
   colors: Palette;
-  /** Soft, diffuse card shadow (Airbnb-style) (flat in dark mode — borders carry edges). */
+  /** Barely-there card shadow (flat in dark mode — borders carry edges). */
   shadow: {
     shadowColor: string;
     shadowOpacity: number;
@@ -110,10 +110,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       colors,
       shadow: {
         shadowColor: colors.shadow,
-        shadowOpacity: scheme === "dark" ? 0 : 0.08,
-        shadowRadius: 16,
-        shadowOffset: { width: 0, height: 6 },
-        elevation: scheme === "dark" ? 0 : 2,
+        shadowOpacity: scheme === "dark" ? 0 : 0.04,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: scheme === "dark" ? 0 : 1,
       },
       textScale,
       setTextScale,

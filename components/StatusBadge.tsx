@@ -9,12 +9,12 @@ export type StatusLevel = "safe" | "caution" | "danger" | "unknown";
 /** Shared status vocabulary — icon + word + colour, never colour alone. */
 export const STATUS: Record<
   StatusLevel,
-  { label: string; icon: LucideIcon; fg: keyof Palette; bgClass: string; textClass: string }
+  { label: string; icon: LucideIcon; fg: keyof Palette; textClass: string }
 > = {
-  safe: { label: "Safe", icon: CheckCircle2, fg: "primary", bgClass: "bg-primary-soft", textClass: "text-primary" },
-  caution: { label: "Caution", icon: AlertTriangle, fg: "caution", bgClass: "bg-caution-soft", textClass: "text-caution" },
-  danger: { label: "Danger", icon: AlertOctagon, fg: "danger", bgClass: "bg-danger-soft", textClass: "text-danger" },
-  unknown: { label: "Unknown", icon: HelpCircle, fg: "mutedForeground", bgClass: "bg-muted", textClass: "text-muted-foreground" },
+  safe: { label: "Safe", icon: CheckCircle2, fg: "primary", textClass: "text-primary" },
+  caution: { label: "Caution", icon: AlertTriangle, fg: "caution", textClass: "text-caution" },
+  danger: { label: "Danger", icon: AlertOctagon, fg: "danger", textClass: "text-danger" },
+  unknown: { label: "Unknown", icon: HelpCircle, fg: "mutedForeground", textClass: "text-muted-foreground" },
 };
 
 export function toStatus(level: string | null | undefined): StatusLevel {
@@ -36,11 +36,11 @@ export default function StatusBadge({
   const text = label ?? s.label;
   return (
     <View
-      className={`flex-row items-center self-start rounded-full px-3 py-1 ${s.bgClass} ${className}`}
+      className={`flex-row items-center self-start ${className}`}
       accessible
       accessibilityLabel={`Status: ${text}`}
     >
-      <Icon size={16} color={colors[s.fg]} strokeWidth={2.5} />
+      <Icon size={16} color={colors[s.fg]} />
       <Text className={`text-caption font-bold ml-1 ${s.textClass}`}>{text}</Text>
     </View>
   );

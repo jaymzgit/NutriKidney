@@ -27,7 +27,6 @@ export default function EmptyState({
         <Icon
           size={28}
           color={tone === "danger" ? colors.danger : colors.primary}
-          strokeWidth={2}
         />
       </View>
       <Text className="text-title font-bold text-foreground text-center">{title}</Text>

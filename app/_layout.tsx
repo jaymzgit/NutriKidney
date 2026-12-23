@@ -4,6 +4,9 @@ import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useEffect } from "react";
+import { useFonts } from "expo-font";
+import { Figtree_400Regular } from "@expo-google-fonts/figtree/400Regular";
+import { Figtree_600SemiBold } from "@expo-google-fonts/figtree/600SemiBold";
 import { AuthProvider, useAuth } from "@/lib/AuthContext";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { ToastProvider } from "@/components/Toast";
@@ -54,6 +57,8 @@ function ThemedStatusBar() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({ Figtree_400Regular, Figtree_600SemiBold });
+
   useEffect(() => {
     loadModel()
       .then(() => console.log("[YOLO] Model loaded OK (root)"))
@@ -61,6 +66,9 @@ export default function RootLayout() {
         console.log("[YOLO] Model load FAILED (root):", err?.message ?? err)
       );
   }, []);
+
+  // A failed font load still opens the app, in the system font.
+  if (!fontsLoaded && !fontError) return null;
 
   return (
     <SafeAreaProvider>

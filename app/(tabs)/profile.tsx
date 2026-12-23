@@ -9,7 +9,7 @@ import Svg, {
   Path,
   Text as SvgText,
 } from "react-native-svg";
-import { ChevronRight, Scale, Search, Settings as SettingsIcon, TrendingUp } from "lucide-react-native";
+import { ChevronRight, Scale, Search, Settings as SettingsIcon } from "lucide-react-native";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
@@ -106,14 +106,14 @@ function WeightChart({
         return (
           <G key={`g${i}`}>
             <SvgLine x1={PAD.left} y1={y} x2={width - PAD.right} y2={y} stroke={colors.border} strokeWidth={1} />
-            <SvgText x={PAD.left - 8} y={y + 4} fontSize={LABEL} fill={colors.mutedForeground} textAnchor="end">
+            <SvgText x={PAD.left - 8} y={y + 4} fontSize={LABEL} fill={colors.mutedForeground} textAnchor="end" fontFamily={tokens.font.normal}>
               {val}
             </SvgText>
           </G>
         );
       })}
       {/* Area fill */}
-      <Path d={areaPath} fill={colors.primary} fillOpacity={0.12} />
+      <Path d={areaPath} fill={colors.primary} fillOpacity={0.08} />
       {/* Line */}
       <Path d={linePath} fill="none" stroke={colors.primary} strokeWidth={3} strokeLinejoin="round" />
       {/* Dots — wide transparent hit area + visible inner dot */}
@@ -133,13 +133,15 @@ function WeightChart({
       ))}
       {/* X labels */}
       {data.map((d, i) => {
-        if (i % xInterval !== 0 && i !== data.length - 1) return null;
+        const last = i === data.length - 1;
+        // The newest date always shows; drop a regular one that would collide with it.
+        if (!last && (i % xInterval !== 0 || data.length - 1 - i < xInterval)) return null;
         const label = new Date(d.recorded_at).toLocaleDateString("en-GB", {
           day: "numeric",
           month: "short",
         });
         return (
-          <SvgText key={`x${i}`} x={points[i].x} y={H - 6} fontSize={LABEL} fill={colors.mutedForeground} textAnchor="middle">
+          <SvgText key={`x${i}`} x={last ? width : points[i].x} y={H - 6} fontSize={LABEL} fill={colors.mutedForeground} textAnchor={last ? "end" : "middle"} fontFamily={tokens.font.normal}>
             {label}
           </SvgText>
         );
@@ -397,7 +399,7 @@ export default function Profile() {
             onPressLevel={() => router.navigate("/achievements")}
           />
 
-          <SectionDivider label="Body" tone="sodium" />
+          <SectionDivider label="Body" />
           <BodyStats
             values={{ weight, height, age }}
             onChange={(k, v) => (k === "weight" ? setWeight(v) : k === "height" ? setHeight(v) : setAge(v))}
@@ -406,19 +408,17 @@ export default function Profile() {
 
           {/* Weight History Graph */}
           <Card className="mb-4">
-            <SectionTitle icon={TrendingUp} title="Weight history" />
+            <SectionTitle title="Weight history" />
             {weight ? (
               <View className="flex-row items-baseline mb-2">
                 <Text className="text-display font-bold text-foreground">{weight}</Text>
                 <Text className="text-body text-muted-foreground ml-1">kg</Text>
                 {weightDelta != null && weightDelta !== 0 && (
                   <Text
-                    className={`text-body font-bold ml-4 ${
-                      weightDelta > 0 ? "text-caution" : "text-primary"
-                    }`}
+                    className="text-caption text-muted-foreground ml-3"
                   >
-                    {weightDelta > 0 ? "▲ +" : "▼ "}
-                    {weightDelta.toFixed(1)} kg
+                    {weightDelta > 0 ? "+" : "−"}
+                    {Math.abs(weightDelta).toFixed(1)} kg since last entry
                   </Text>
                 )}
               </View>
@@ -441,10 +441,10 @@ export default function Profile() {
             </View>
           </Card>
 
-          <SectionDivider label="My plan" tone="primary" />
+          <SectionDivider label="My plan" />
           <KidneyPlanSummary />
 
-          <SectionDivider label="Settings" tone="potassium" />
+          <SectionDivider label="Settings" />
           <Card padded={false} className="mb-4 overflow-hidden">
             {SETTINGS_TABS.map(({ key, label, subtitle, icon: Icon }, i) => (
               <Pressable
@@ -454,9 +454,7 @@ export default function Profile() {
                 accessibilityLabel={`${label}. ${subtitle}`}
                 className={`flex-row items-center px-4 py-3 active:bg-muted ${i > 0 ? "border-t border-border" : ""}`}
               >
-                <View className="h-10 w-10 rounded-full bg-primary-soft items-center justify-center">
-                  <Icon size={20} color={colors.primary} strokeWidth={2.25} />
-                </View>
+                <Icon size={20} color={colors.primary} />
                 <View className="flex-1 ml-3">
                   <Text className="text-body font-bold text-foreground">{label}</Text>
                   <Text className="text-caption text-muted-foreground">{subtitle}</Text>

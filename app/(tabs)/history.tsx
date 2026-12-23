@@ -6,7 +6,7 @@ import MealHistoryItem from "@/components/MealHistoryItem";
 import type { Meal } from "@/components/MealCard";
 import { useAuth } from "@/lib/AuthContext";
 import { getLimitsForStage } from "@/lib/ckdLimits";
-import type { NutrientKey } from "@/components/NutrientProgressBar";
+import type { KidneyNutrient } from "@/lib/mealTargets";
 import { useMeals } from "@/lib/useMeals";
 import { deleteMeal } from "@/lib/mealsRepo";
 import { useOfflineSync } from "@/lib/offlineQueue";
@@ -16,7 +16,7 @@ import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
 import { STATUS } from "@/components/StatusBadge";
-import type { StatusLevel } from "@/components/StatusBadge";
+import { levelForRatio } from "@/components/Plate";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
 import LoadingState from "@/components/LoadingState";
@@ -44,7 +44,7 @@ function sumDay(dayMeals: Meal[]): DayTotals {
   );
 }
 
-const nutrientInfo: { key: NutrientKey; limitKey: keyof DayTotals; label: string; unit: string }[] = [
+const nutrientInfo: { key: KidneyNutrient; limitKey: keyof DayTotals; label: string; unit: string }[] = [
   { key: "potassium", limitKey: "potassium", label: "Potassium", unit: "mg" },
   { key: "phosphorus", limitKey: "phosphorus", label: "Phosphorus", unit: "mg" },
   { key: "sodium", limitKey: "sodium", label: "Sodium", unit: "mg" },
@@ -134,7 +134,7 @@ export default function MealHistory() {
       header={
         <ScreenHeader
           title="Meal history"
-          subtitle={meals.length > 0 ? `${meals.length} meals logged · pull down to refresh` : undefined}
+          subtitle={meals.length > 0 ? `${meals.length} meal${meals.length > 1 ? "s" : ""} logged` : undefined}
         />
       }
       refreshControl={
@@ -185,39 +185,33 @@ export default function MealHistory() {
                   <Text className="text-muted-foreground"> / {limits.calories} kcal</Text>
                 </Text>
               </View>
-              <View className="flex-row flex-wrap -mx-1">
+              <View className="flex-row flex-wrap -mx-2 -mb-2">
                 {nutrientInfo.map(({ key, limitKey, label, unit }) => {
                   const val = totals[limitKey];
                   const lim = limits[key as keyof typeof limits] as number;
                   const ratio = lim > 0 ? val / lim : 0;
                   const pct = Math.min(ratio * 100, 100);
-                  const level: StatusLevel = !ckdStage
-                    ? "unknown"
-                    : ratio > 1
-                    ? "danger"
-                    : ratio >= 0.8
-                    ? "caution"
-                    : "safe";
+                  const level = levelForRatio(ratio, !ckdStage);
                   const s = STATUS[level];
                   const Icon = s.icon;
                   return (
                     <View
                       key={key}
-                      className="w-1/2 px-1 mb-2"
+                      className="w-1/2 px-2 py-2"
                       accessible
                       accessibilityLabel={`${label}: ${approxNumber(val, unit)} of ${lim} ${unit}. ${s.label}`}
                     >
-                      <View className="bg-muted rounded-sm p-3">
+                      <View>
                         <View className="flex-row items-center">
-                          <Icon size={16} color={colors[s.fg]} strokeWidth={2.5} />
+                          <Icon size={16} color={colors[s.fg]} />
                           <Text className="text-caption text-muted-foreground ml-1" numberOfLines={1}>
                             {label}
                           </Text>
                         </View>
-                        <Text className="text-body font-bold text-foreground mt-1">
+                        <Text className="text-body font-bold text-foreground">
                           {approx(val, unit)}
                         </Text>
-                        <View className="h-2 bg-card rounded-full overflow-hidden mt-2">
+                        <View className="h-2 bg-muted rounded-full overflow-hidden mt-2">
                           <View
                             className="h-full rounded-full"
                             style={{ width: `${pct}%`, backgroundColor: colors[s.fg] }}

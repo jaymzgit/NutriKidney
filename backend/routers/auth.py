@@ -27,15 +27,15 @@ def _fetch_jwks() -> dict:
     return resp.json()
 
 
-def _get_signing_key(token: str) -> jwt.algorithms.RSAAlgorithm:
-    """Match the token's kid to a key in the JWKS."""
+def _get_signing_key(token: str) -> jwt.PyJWK:
+    """Match the token's kid to a key in the JWKS (ES256 or RS256, per project)."""
     jwks = _fetch_jwks()
     unverified_header = jwt.get_unverified_header(token)
     kid = unverified_header.get("kid")
 
     for key_data in jwks.get("keys", []):
         if key_data["kid"] == kid:
-            return jwt.algorithms.RSAAlgorithm.from_jwk(key_data)
+            return jwt.PyJWK.from_dict(key_data)
 
     raise HTTPException(status_code=401, detail="Signing key not found")
 
@@ -56,11 +56,12 @@ async def get_current_user(authorization: str = Header(...)) -> str:
     token = authorization[7:]
 
     try:
-        public_key = _get_signing_key(token)
+        signing_key = _get_signing_key(token)
         payload = jwt.decode(
             token,
-            public_key,
-            algorithms=["RS256"],
+            signing_key.key,
+            # From the published key, never from the token header.
+            algorithms=[signing_key.algorithm_name],
             audience="authenticated",
         )
     except jwt.ExpiredSignatureError:

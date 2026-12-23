@@ -26,19 +26,9 @@ module.exports = {
     "./components/**/*.{js,jsx,ts,tsx}",
   ],
   presets: [require("nativewind/preset")],
+  // Replaced by the utilities below, so only the token scale is available.
+  corePlugins: { fontSize: false, fontWeight: false },
   theme: {
-    // Replaced (not extended) so only the token scale is available.
-    fontSize: Object.fromEntries(
-      // In rem (not px) so the Text size setting can scale them at runtime.
-      Object.entries(tokens.fontSize).map(([k, [size, lh, ls]]) => [
-        k,
-        [
-          `${size / tokens.remBase}rem`,
-          { lineHeight: `${lh / tokens.remBase}rem`, letterSpacing: `${ls}px` },
-        ],
-      ])
-    ),
-    fontWeight: tokens.fontWeight,
     extend: {
       colors,
       borderRadius: Object.fromEntries(
@@ -49,10 +39,30 @@ module.exports = {
     },
   },
   plugins: [
-    ({ addBase }) =>
+    ({ addBase, addUtilities }) => {
       addBase({
         ":root": colorVars(tokens.palettes.light),
         ".dark:root": colorVars(tokens.palettes.dark),
-      }),
+      });
+      // In rem (not px) so the Text size setting can scale them at runtime.
+      addUtilities(
+        Object.fromEntries(
+          Object.entries(tokens.fontSize).map(([k, [size, lh, ls]]) => [
+            `.text-${k}`,
+            {
+              fontFamily: tokens.font.normal,
+              fontSize: `${size / tokens.remBase}rem`,
+              lineHeight: `${lh / tokens.remBase}rem`,
+              letterSpacing: `${ls}px`,
+            },
+          ])
+        )
+      );
+      // After the sizes, so `text-body font-bold` ends up bold.
+      addUtilities({
+        ".font-normal": { fontFamily: tokens.font.normal },
+        ".font-bold": { fontFamily: tokens.font.bold },
+      });
+    },
   ],
 };

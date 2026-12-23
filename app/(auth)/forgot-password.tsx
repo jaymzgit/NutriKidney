@@ -29,7 +29,6 @@ export default function ForgotPassword() {
 
   return (
     <AuthLayout
-      icon={Mail}
       title="Reset password"
       subtitle="We'll email you a link to set a new password"
       footer={

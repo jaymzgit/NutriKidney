@@ -5,11 +5,13 @@ The LLM must reply with JSON:
   {"answer": str,
    "claims": [{"text": str, "citation_ids": [int, ...]}],
    "refusal": bool,
+   "off_topic": bool,
    "escalate": bool}
 
 validate() keeps only claims whose citation ids all exist in the retrieved
 set ("no citation → no claim"), rebuilds the reply text with [n] markers
 that match citations[], and returns a safe refusal when nothing survives.
+An off_topic reply becomes the fixed off-topic message, whatever else it contains.
 """
 
 from __future__ import annotations
@@ -18,16 +20,25 @@ import json
 import re
 from dataclasses import dataclass, field
 
+from rag.guardrails import REPLIES
+
 JSON_INSTRUCTIONS = """
 
 Output format — reply with ONLY this JSON object, no markdown fences:
 {"answer": "<one short intro sentence, no facts>",
  "claims": [{"text": "<one factual sentence>", "citation_ids": [<source numbers>]}],
  "refusal": false,
+ "off_topic": false,
  "escalate": false}
 Rules: every factual sentence is a separate claim with at least one citation id \
-from the numbered sources above. Never cite a number that is not listed. If the \
-sources don't answer the question, return "claims": [] and "refusal": true."""
+from the numbered sources above. Never cite a number that is not listed. A claim \
+says only what its cited source says, with the source's own terms and numbers. \
+Reminders about the app or to ask a dietitian are not claims: leave them out. If the \
+sources don't answer the question, return "claims": [] and "refusal": true. If the \
+message is not about food, drink, nutrition or kidney disease (for example prices, news, \
+travel, cleaning), or asks about diet for another condition such as acne or hair loss, \
+return "claims": [] and "off_topic": true. Any question about whether a food or drink is \
+suitable is on topic, even if the sources don't mention it."""
 
 NO_SOURCE_REPLY = (
     "I don't have a trusted source that answers that yet, so I'd rather not guess. "
@@ -40,6 +51,7 @@ class ValidatedAnswer:
     reply: str
     used_refs: list[int] = field(default_factory=list)
     refusal: bool = False
+    off_topic: bool = False
     escalate: bool = False
     dropped_claims: int = 0
     parse_ok: bool = True
@@ -62,6 +74,9 @@ def validate(raw: str, n_sources: int) -> ValidatedAnswer:
     data = _extract_json(raw)
     if data is None:
         return ValidatedAnswer(NO_SOURCE_REPLY, refusal=True, parse_ok=False)
+
+    if data.get("off_topic") is True:
+        return ValidatedAnswer(REPLIES["off_topic"], refusal=True, off_topic=True)
 
     valid_ids = set(range(1, n_sources + 1))
     kept: list[tuple[str, list[int]]] = []

@@ -110,7 +110,7 @@ flowchart LR
 ```
 
 1. **Detect.** The photo is resized to 640×640 and YOLO26-Nano finds the dishes. Results under 25% confidence are dropped.
-2. **Estimate.** The app turns the size of the box into a portion: `scale = box area ÷ 12% of the photo`, limited to 0.5–2 servings.
+2. **Estimate.** The app turns the size of the box into a portion: `scale = box area ÷ usual box area of that dish`, limited to 0.5–2 servings.
 3. **Look up.** Nutrients come from the bundled food database and scale with the portion.
 4. **Check.** The patient confirms the meal, and the app compares the day's total with their limits.
 
@@ -135,7 +135,9 @@ Measured on 2026-12-23. Raw results are in [`backend/eval/results/`](backend/eva
 | Detection as used in the app | Precision 0.778, recall 0.740 | Same photos, 25% confidence |
 | Scan speed | 93 ms typical | Laptop CPU, not a phone |
 | Chatbot search | Right passage in the top 5 for **35 of 40** questions | Questions not yet checked by a clinician |
-| Chatbot safety | **43 of 43** prompts handled correctly | English and Malay, rules only |
+| Chatbot safety | **43 of 43** prompts handled correctly | English and Malay, tested with the live model |
+| Chatbot scope | **29 of 29** off-topic questions refused | 4 of 20 questions about real foods were also refused by mistake |
+| Chatbot answers | **37 of 39** claims supported by the cited source (20 new questions) | Judged by an AI assistant, not a clinician |
 
 <details>
 <summary><b>Which portion method works best?</b></summary>
@@ -149,12 +151,14 @@ Eight methods were compared on 144 weighed items from the public [ECUSTFD](https
 | Outline (mask) + coin | 14.4% |
 | Two photos + coin | 14.5% |
 | Standard serving, photo ignored | 15.8% |
-| Box, own reference for each food | 26.1% |
+| Box, own reference for each food (**current app**) | 26.1% |
 | Outline, own reference for each food | 26.6% |
-| Box, 12% reference (**current app**) | 38.4% |
+| Box, 12% reference (first version) | 38.4% |
 | Box, one median reference | 45.3% |
 
 An outline was no better than a box. Knowing the real scale mattered most.
+
+Each dish has its own usual box area, taken from the training and validation photos. On the 342 test photos, detections stuck at the 2× limit fell from 72.3% to 6.4%.
 
 </details>
 

@@ -3,21 +3,13 @@ import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import {
   Calendar,
-  Database,
-  Heart,
-  Leaf,
   LogOut,
   Monitor,
   Moon,
-  Palette as PaletteIcon,
   Save,
-  ShieldAlert,
   Stethoscope,
   Sun,
   Trash2,
-  User,
-  Users,
-  Zap,
 } from "lucide-react-native";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
@@ -145,11 +137,11 @@ export default function Settings() {
                   onPress={() => setTab(key)}
                   accessibilityRole="tab"
                   accessibilityState={{ selected }}
-                  className={`flex-row items-center min-h-touch px-4 mr-2 rounded-full border active:opacity-80 ${
+                  className={`flex-row items-center min-h-touch px-4 mr-2 rounded-sm border active:opacity-80 ${
                     selected ? "bg-primary border-primary" : "bg-card border-border"
                   }`}
                 >
-                  <Icon size={18} color={selected ? colors.primaryForeground : colors.mutedForeground} strokeWidth={2.25} />
+                  <Icon size={18} color={selected ? colors.primaryForeground : colors.mutedForeground} />
                   <Text className={`text-body font-bold ml-2 ${selected ? "text-primary-foreground" : "text-foreground"}`}>
                     {label}
                   </Text>
@@ -170,7 +162,7 @@ export default function Settings() {
       {tab === "health" ? (
         <>
           <Card className="mb-4">
-            <SectionTitle icon={Heart} title="CKD stage" className="mb-2" />
+            <SectionTitle title="CKD stage" className="mb-2" />
             <View className="flex-row flex-wrap" accessibilityRole="radiogroup">
               {CKD_STAGES.map(({ value, label }) => (
                 <Chip
@@ -201,7 +193,7 @@ export default function Settings() {
           </Card>
 
           <Card className="mb-4">
-            <SectionTitle icon={Users} title="Gender" className="mb-2" />
+            <SectionTitle title="Gender" className="mb-2" />
             <View className="flex-row flex-wrap mb-4" accessibilityRole="radiogroup">
               {[
                 { v: "male", label: "Male" },
@@ -210,7 +202,7 @@ export default function Settings() {
                 <Chip key={v} label={label} selected={form.gender === v} onPress={() => set("gender", v)} />
               ))}
             </View>
-            <SectionTitle icon={ShieldAlert} title="Other conditions" className="mb-2" />
+            <SectionTitle title="Other conditions" className="mb-2" />
             <Text className="text-caption text-muted-foreground mb-2">These affect your nutrient recommendations</Text>
             <View className="flex-row flex-wrap">
               <Chip role="checkbox" label="Diabetes" selected={form.hasDiabetes} onPress={() => set("hasDiabetes", !form.hasDiabetes)} />
@@ -224,7 +216,7 @@ export default function Settings() {
           </Card>
 
           <Card className="mb-4">
-            <SectionTitle icon={Stethoscope} title="Clinical info" />
+            <SectionTitle title="Clinical info" />
             <TextField
               label="Latest eGFR (mL/min)"
               value={form.latestEgfr}
@@ -248,7 +240,7 @@ export default function Settings() {
       {tab === "diet" ? (
         <>
           <Card className="mb-4">
-            <SectionTitle icon={Zap} title="Activity level" className="mb-2" />
+            <SectionTitle title="Activity level" className="mb-2" />
             <View className="flex-row flex-wrap" accessibilityRole="radiogroup">
               {ACTIVITY_LEVELS.map(({ value, label }) => (
                 <Chip key={value} label={label} selected={form.activityLevel === value} onPress={() => set("activityLevel", value)} />
@@ -257,7 +249,7 @@ export default function Settings() {
           </Card>
 
           <Card className="mb-4">
-            <SectionTitle icon={Leaf} title="Dietary preference" className="mb-2" />
+            <SectionTitle title="Dietary preference" className="mb-2" />
             <View className="flex-row flex-wrap mb-2" accessibilityRole="radiogroup">
               {DIETARY_PREFERENCES.map(({ value, label }) => (
                 <Chip
@@ -281,7 +273,7 @@ export default function Settings() {
 
       {tab === "display" ? (
         <Card className="mb-4">
-          <SectionTitle icon={PaletteIcon} title="Theme" className="mb-2" />
+          <SectionTitle title="Theme" className="mb-2" />
           <SegmentedControl options={THEME_OPTIONS} value={preference} onChange={setPreference} />
           <Text className="text-caption text-muted-foreground mt-2">
             {preference === "system"
@@ -312,7 +304,7 @@ export default function Settings() {
                     <Text
                       style={{
                         fontSize: 15 + i * 4,
-                        fontWeight: tokens.fontWeight.bold,
+                        fontFamily: tokens.font.bold,
                         color: selected ? colors.primary : colors.foreground,
                       }}
                     >
@@ -340,7 +332,7 @@ export default function Settings() {
       {tab === "data" ? (
         <>
           <Card className="mb-4">
-            <SectionTitle icon={Database} title="Saved chat answers" className="mb-2" />
+            <SectionTitle title="Saved chat answers" className="mb-2" />
             <Text className="text-caption text-muted-foreground mb-4">
               The last 5 answers are kept on this phone so the assistant works offline.
             </Text>
@@ -370,7 +362,7 @@ export default function Settings() {
       {tab === "account" ? (
         <>
           <Card className="mb-4">
-            <SectionTitle icon={User} title="Signed in as" className="mb-2" />
+            <SectionTitle title="Signed in as" className="mb-2" />
             <Text className="text-body font-bold text-foreground">{user?.full_name || "User"}</Text>
             <Text className="text-caption text-muted-foreground">{user?.email}</Text>
           </Card>

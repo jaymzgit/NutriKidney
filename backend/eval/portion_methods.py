@@ -29,7 +29,7 @@ import numpy as np
 
 COIN_CM = 2.5
 NO_COIN = {"mix002T(2)", "mix005S(4)"}  # listed in the dataset README
-APP_REF, LO, HI = 0.12, 0.5, 2.0  # app/(tabs)/scan.tsx
+APP_REF, LO, HI = 0.12, 0.5, 2.0  # first version of the app; it now uses one value per dish
 
 
 def weights(xls: Path) -> dict[str, float]:

@@ -1,29 +1,16 @@
 import { useState } from "react";
 import {
-  KeyboardAvoidingView,
-  Platform,
+  Image,
   ScrollView,
   Text,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Link } from "expo-router";
-import {
-  ArrowRight,
-  ChevronLeft,
-  Heart,
-  Leaf,
-  Lock,
-  LogIn,
-  Mail,
-  PartyPopper,
-  ShieldAlert,
-  User,
-  Users,
-  Zap,
-} from "lucide-react-native";
+import { ArrowRight, ChevronLeft, Lock, LogIn, Mail, User } from "lucide-react-native";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";
+import KeyboardAvoider from "@/components/KeyboardAvoider";
 import ScrollPicker from "@/components/ScrollPicker";
 import GoogleIcon from "@/components/GoogleIcon";
 import Banner from "@/components/Banner";
@@ -39,7 +26,7 @@ const STEPS = [
   { title: "Create your account", subtitle: "Sign up to get started" },
   { title: "About you", subtitle: "Help us personalise your experience" },
   { title: "Health profile", subtitle: "Tell us about your kidney health" },
-  { title: "Diet & lifestyle", subtitle: "Almost done!" },
+  { title: "Diet & lifestyle", subtitle: "Last step" },
 ];
 
 const ACTIVITY_LEVELS = [
@@ -124,7 +111,7 @@ export default function Register() {
         food_allergies: foodAllergies || null,
       });
       setInfo(
-        "Account created. Check your email to confirm before logging in."
+        "Your account is ready. Open the link we sent to confirm it, then log in."
       );
     } catch (err: any) {
       setError(err?.message || "Registration failed");
@@ -150,14 +137,16 @@ export default function Register() {
       <SafeAreaView className="flex-1 bg-background">
         <View className="flex-1 justify-center px-4 w-full max-w-md self-center">
           <Card padded={false} className="p-6 items-center">
-            <View className="h-24 w-24 rounded-full bg-primary-soft items-center justify-center mb-6">
-              <PartyPopper size={44} color={colors.primary} />
-            </View>
+            <Image
+              source={require("@/assets/icon.png")}
+              style={{ width: 80, height: 80, borderRadius: 20, marginBottom: 24 }}
+              accessibilityIgnoresInvertColors
+            />
             <Text
               className="text-display font-bold text-foreground text-center"
               accessibilityRole="header"
             >
-              You're all set{fullName.trim() ? `, ${fullName.trim().split(" ")[0]}` : ""}!
+              Check your email
             </Text>
             <Text
               className="text-body text-muted-foreground text-center mt-4"
@@ -178,10 +167,7 @@ export default function Register() {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        className="flex-1"
-      >
+      <KeyboardAvoider>
         {/* Progress header */}
         <View className="px-4 pt-2 w-full max-w-md self-center">
           <View className="flex-row items-center min-h-touch">
@@ -322,7 +308,7 @@ export default function Register() {
                     max={120}
                     onChange={(v) => setAge(String(v))}
                   />
-                  <SectionTitle icon={Users} title="Gender" className="mt-6 mb-2" />
+                  <SectionTitle title="Gender" className="mt-6 mb-2" />
                   <View className="flex-row flex-wrap" accessibilityRole="radiogroup">
                     {[
                       { v: "male", label: "Male" },
@@ -342,7 +328,7 @@ export default function Register() {
               {/* ─── Step 2: Health ─── */}
               {step === 2 && (
                 <>
-                  <SectionTitle icon={Heart} title="CKD stage" className="mb-2" />
+                  <SectionTitle title="CKD stage" className="mb-2" />
                   <View className="flex-row flex-wrap" accessibilityRole="radiogroup">
                     {CKD_STAGES.map(({ value, label }) => (
                       <Chip
@@ -364,7 +350,7 @@ export default function Register() {
                     </Text>
                   )}
 
-                  <SectionTitle icon={ShieldAlert} title="Other conditions" className="mt-6 mb-2" />
+                  <SectionTitle title="Other conditions" className="mt-6 mb-2" />
                   <View className="flex-row flex-wrap mb-4">
                     <Chip
                       role="checkbox"
@@ -395,7 +381,7 @@ export default function Register() {
               {/* ─── Step 3: Lifestyle ─── */}
               {step === 3 && (
                 <>
-                  <SectionTitle icon={Zap} title="How active are you?" className="mb-2" />
+                  <SectionTitle title="How active are you?" className="mb-2" />
                   <View className="flex-row flex-wrap mb-4" accessibilityRole="radiogroup">
                     {ACTIVITY_LEVELS.map(({ value, label }) => (
                       <Chip
@@ -407,7 +393,7 @@ export default function Register() {
                     ))}
                   </View>
 
-                  <SectionTitle icon={Leaf} title="Dietary preference" className="mb-2" />
+                  <SectionTitle title="Dietary preference" className="mb-2" />
                   <View className="flex-row flex-wrap mb-4" accessibilityRole="radiogroup">
                     {DIETARY_PREFERENCES.map(({ value, label }) => (
                       <Chip
@@ -472,7 +458,7 @@ export default function Register() {
             </View>
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </SafeAreaView>
   );
 }

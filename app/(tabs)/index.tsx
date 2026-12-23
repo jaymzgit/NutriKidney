@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from "react";
 import { Pressable, RefreshControl, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
-  Activity,
   BookOpen,
   Camera,
   CalendarDays,
@@ -23,6 +22,7 @@ import { getLimitsForStage, isTreatmentStage, stageLabel, stageShort } from "@/l
 import { getRiskLevel } from "@/lib/riskEngine";
 import { useTheme } from "@/lib/theme";
 import NutrientGrid from "@/components/NutrientGrid";
+import type { NutrientGridItem } from "@/components/NutrientGrid";
 import MealCard from "@/components/MealCard";
 import { NutrientAlertData } from "@/components/NutrientAlert";
 import { useMeals } from "@/lib/useMeals";
@@ -46,36 +46,28 @@ import ErrorState from "@/components/ErrorState";
 import LoadingState from "@/components/LoadingState";
 import References from "@/components/References";
 
-/** Colourful shortcut — half width, icon beside a label that can wrap. */
+/** Shortcut to a tool — half width, or full width for the odd one out. */
 function Tile({
   icon: Icon,
   label,
-  bg,
-  fg,
+  wide = false,
   onPress,
 }: {
   icon: LucideIcon;
   label: string;
-  bg: string;
-  fg: string;
+  wide?: boolean;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
   return (
-    <View className="w-1/2 p-1">
+    <View className={`p-1 ${wide ? "w-full" : "w-1/2"}`}>
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={label}
-        className={`flex-row items-center rounded-md px-3 min-h-[64px] overflow-hidden active:opacity-80 ${bg}`}
+        className="flex-row items-center rounded-md px-4 min-h-[60px] bg-card border border-border active:opacity-70"
       >
-        <View
-          pointerEvents="none"
-          className="absolute -right-5 -bottom-5 h-14 w-14 rounded-full"
-          style={{ backgroundColor: fg, opacity: 0.12 }}
-        />
-        <View className="h-10 w-10 rounded-full bg-card items-center justify-center">
-          <Icon size={20} color={fg} strokeWidth={2.25} />
-        </View>
+        <Icon size={20} color={colors.primary} />
         <Text className="flex-1 text-body font-bold text-foreground ml-3">{label}</Text>
       </Pressable>
     </View>
@@ -150,14 +142,6 @@ export default function Home() {
       });
   }, [totals, limits, ckdStage, todayMeals]);
 
-  const greeting = useMemo(() => {
-    const h = new Date().getHours();
-    if (h < 12) return "Good morning";
-    if (h < 17) return "Good afternoon";
-    return "Good evening";
-  }, []);
-
-  const firstName = user?.full_name?.trim().split(" ")[0] || "User";
   const todayDate = new Date().toLocaleDateString("en-GB", {
     weekday: "long",
     day: "numeric",
@@ -168,18 +152,30 @@ export default function Home() {
   const hasStage = !!ckdStage;
 
   const todayScore = todayMeals.length > 0 ? kidneyScore(totals, limits) : null;
-  const verdict =
+  const over = nutrientAlerts.length;
+  // An exceeded limit always leads, even when the overall score is still high.
+  const heroTitle =
     todayScore == null
-      ? "Ready when you are"
-      : hasStage
-      ? scoreVerdict(todayScore).label
-      : "Set your stage";
+      ? "Nothing logged yet today"
+      : !hasStage
+      ? "Set your CKD stage"
+      : over > 0
+      ? `Over ${over === 1 ? "1 limit" : `${over} limits`} today`
+      : scoreVerdict(todayScore).label;
   const heroMessage =
     todayScore == null
-      ? "Log your first meal today to get a score."
+      ? "Log a meal to see your score"
       : !hasStage
-      ? "Add your CKD stage in Settings for a personal score."
+      ? "Your score needs the limits for your stage"
       : risk.message;
+
+  // Clockwise around the plate from the top right.
+  const nutrients: [NutrientGridItem, NutrientGridItem, NutrientGridItem, NutrientGridItem] = [
+    { key: "sodium", label: "Sodium", current: totals.sodium, limit: limits.sodium, unit: "mg" },
+    { key: "potassium", label: "Potassium", current: totals.potassium, limit: limits.potassium, unit: "mg" },
+    { key: "phosphorus", label: "Phosphorus", current: totals.phosphorus, limit: limits.phosphorus, unit: "mg" },
+    { key: "protein", label: "Protein", current: totals.protein, limit: limits.protein, unit: "g" },
+  ];
 
   const quests = dailyQuests(todayMeals, limits, fluids.entries.length, hasStage);
 
@@ -211,24 +207,32 @@ export default function Home() {
         />
       }
     >
-      {/* Greeting */}
-      <View className="flex-row items-start pt-3 pb-4">
+      <View className="flex-row items-center pt-4 pb-2">
         <View className="flex-1">
-          <Text className="text-title font-bold text-foreground" accessibilityRole="header">
-            {greeting}, {firstName}
+          <Text className="text-display font-bold text-foreground" accessibilityRole="header">
+            Today
           </Text>
-          <Text className="text-body text-muted-foreground mt-1">{todayDate}</Text>
+          <Text className="text-caption text-muted-foreground">{todayDate}</Text>
         </View>
+        <Pressable
+          onPress={() => router.navigate("/streak")}
+          accessibilityRole="button"
+          accessibilityLabel={`${streak} day streak. Open streak calendar`}
+          className="flex-row items-center min-h-touch px-3 active:opacity-70"
+        >
+          <Flame size={20} color={streak > 0 ? colors.primary : colors.mutedForeground} />
+          <Text className="text-body font-bold text-foreground ml-1">{streak}</Text>
+        </Pressable>
         <Pressable
           onPress={() => router.navigate("/(tabs)/profile")}
           accessibilityRole="button"
           accessibilityLabel={`${stageLabel(ckdStage)}. Open profile`}
-          className="bg-primary-soft rounded-sm px-4 py-2 items-center ml-2 active:opacity-80"
+          className="min-h-touch justify-center rounded-sm bg-card border border-border px-3 active:opacity-70"
         >
-          <Text className="text-caption font-bold text-primary">
-            {isTreatmentStage(ckdStage) ? "Treatment" : "CKD stage"}
+          <Text className="text-body font-bold text-foreground">
+            {isTreatmentStage(ckdStage) ? "" : "Stage "}
+            {stageShort(ckdStage)}
           </Text>
-          <Text className="text-title font-bold text-primary">{stageShort(ckdStage)}</Text>
         </Pressable>
       </View>
 
@@ -249,17 +253,17 @@ export default function Home() {
         <>
           <KidneyScoreHero
             score={todayScore}
-            verdict={verdict}
+            title={heroTitle}
             message={heroMessage}
-            streak={streak}
-            onPressStreak={() => router.navigate("/streak")}
+            items={nutrients}
+            isUnknown={!hasStage}
           />
 
           {nutrientAlerts.length > 0 ? (
             <Banner
               tone="danger"
-              title={`${nutrientAlerts.length} nutrient${nutrientAlerts.length > 1 ? "s" : ""} over your limit`}
-              message="Tap to see which foods and what to swap"
+              title={`Over your limit: ${nutrientAlerts.map((n) => n.label.toLowerCase()).join(", ")}`}
+              message="See which foods and what to swap"
               onPress={() => router.push("/alerts")}
             />
           ) : null}
@@ -267,8 +271,6 @@ export default function Home() {
           {/* Nutrients */}
           <Card className="mb-4">
             <SectionTitle
-              icon={Activity}
-              tone="sodium"
               title="Today's nutrients"
               action={
                 <Text className="text-caption font-bold text-muted-foreground">
@@ -291,18 +293,10 @@ export default function Home() {
                 onPress={() => router.navigate("/(tabs)/profile")}
               />
             ) : null}
-            <NutrientGrid
-              isUnknown={!ckdStage}
-              items={[
-                { key: "sodium", label: "Sodium", current: totals.sodium, limit: limits.sodium, unit: "mg" },
-                { key: "potassium", label: "Potassium", current: totals.potassium, limit: limits.potassium, unit: "mg" },
-                { key: "phosphorus", label: "Phosphorus", current: totals.phosphorus, limit: limits.phosphorus, unit: "mg" },
-                { key: "protein", label: "Protein", current: totals.protein, limit: limits.protein, unit: "g" },
-              ]}
-            />
+            <NutrientGrid isUnknown={!ckdStage} items={nutrients} />
           </Card>
 
-          <SectionDivider label="Track today" tone="gold" />
+          <SectionDivider label="Track today" />
           <QuestList quests={quests} />
 
           <FluidCard
@@ -313,9 +307,9 @@ export default function Home() {
             onUndo={fluids.undo}
           />
 
-          <SectionDivider label="Explore" tone="phosphorus" />
+          <SectionDivider label="Explore" />
           {tip ? (
-            <View className="bg-gold-soft border-l-4 border-gold rounded-md mb-4">
+            <Card padded={false} className="mb-4">
               <Pressable
                 onPress={() => setTipOpen((o) => !o)}
                 accessibilityRole="button"
@@ -324,9 +318,9 @@ export default function Home() {
                 className="p-4 active:opacity-80"
               >
                 <View className="flex-row items-center mb-1">
-                  <Lightbulb size={20} color={colors.gold} />
-                  <Text className="flex-1 text-caption font-bold text-gold ml-2">Tip of the day</Text>
-                  {tipOpen ? <ChevronUp size={20} color={colors.gold} /> : <ChevronDown size={20} color={colors.gold} />}
+                  <Lightbulb size={20} color={colors.primary} />
+                  <Text className="flex-1 text-caption text-muted-foreground ml-2">Tip of the day</Text>
+                  {tipOpen ? <ChevronUp size={20} color={colors.mutedForeground} /> : <ChevronDown size={20} color={colors.mutedForeground} />}
                 </View>
                 <Text className="text-body font-bold text-foreground">{tip.title}</Text>
                 {tipOpen ? (
@@ -342,31 +336,30 @@ export default function Home() {
                 <Pressable
                   onPress={() => router.navigate("/tips")}
                   accessibilityRole="link"
-                  className="flex-row items-center min-h-touch px-4 border-t border-gold/20 active:opacity-80"
+                  className="flex-row items-center min-h-touch px-4 border-t border-border active:opacity-80"
                 >
-                  <Text className="flex-1 text-caption font-bold text-gold">All tips for you</Text>
-                  <ChevronRight size={18} color={colors.gold} />
+                  <Text className="flex-1 text-caption font-bold text-primary">All tips for you</Text>
+                  <ChevronRight size={18} color={colors.primary} />
                 </Pressable>
               ) : null}
-            </View>
+            </Card>
           ) : null}
 
           {/* Shortcuts */}
           <View className="flex-row flex-wrap -mx-1 mb-4">
-            <Tile icon={ChefHat} label="Recipes" bg="bg-phosphorus-soft" fg={colors.phosphorus} onPress={() => router.navigate("/recipes")} />
-            <Tile icon={CalendarDays} label="Meal plan" bg="bg-sodium-soft" fg={colors.sodium} onPress={() => router.navigate("/meal-plan")} />
-            <Tile icon={Trophy} label="Achievements" bg="bg-gold-soft" fg={colors.gold} onPress={() => router.navigate("/achievements")} />
-            <Tile icon={BookOpen} label="Diet tips" bg="bg-protein-soft" fg={colors.protein} onPress={() => router.navigate("/tips")} />
-            <Tile icon={ScanText} label="Label check" bg="bg-caution-soft" fg={colors.caution} onPress={() => router.navigate("/label-check")} />
-            <Tile icon={Flame} label="Streak calendar" bg="bg-info-soft" fg={colors.info} onPress={() => router.navigate("/streak")} />
-            <Tile icon={FileText} label="Doctor report" bg="bg-fluid-soft" fg={colors.fluid} onPress={() => router.navigate("/report")} />
+            <Tile icon={ChefHat} label="Recipes" onPress={() => router.navigate("/recipes")} />
+            <Tile icon={CalendarDays} label="Meal plan" onPress={() => router.navigate("/meal-plan")} />
+            <Tile icon={Trophy} label="Achievements" onPress={() => router.navigate("/achievements")} />
+            <Tile icon={BookOpen} label="Diet tips" onPress={() => router.navigate("/tips")} />
+            <Tile icon={ScanText} label="Label check" onPress={() => router.navigate("/label-check")} />
+            <Tile icon={Flame} label="Streak calendar" onPress={() => router.navigate("/streak")} />
+            <Tile icon={FileText} label="Doctor report" wide onPress={() => router.navigate("/report")} />
           </View>
 
           {/* Today's meals */}
-          <SectionDivider label="Logged today" tone="primary" />
+          <SectionDivider label="Logged today" />
           <Card>
             <SectionTitle
-              icon={Utensils}
               title="Today's meals"
               action={
                 todayMeals.length > 0 ? (
@@ -388,7 +381,11 @@ export default function Home() {
                 }}
               />
             ) : (
-              todayMeals.map((meal) => <MealCard key={meal.id} meal={meal} />)
+              todayMeals.map((meal, i) => (
+                <View key={meal.id} className={i > 0 ? "border-t border-border" : ""}>
+                  <MealCard meal={meal} />
+                </View>
+              ))
             )}
           </Card>
         </>

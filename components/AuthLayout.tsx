@@ -1,18 +1,15 @@
 import React from "react";
 import {
-  KeyboardAvoidingView,
-  Platform,
+  Image,
   ScrollView,
   Text,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import type { LucideIcon } from "lucide-react-native";
-import { useTheme } from "@/lib/theme";
 import Card from "./Card";
+import KeyboardAvoider from "./KeyboardAvoider";
 
 type Props = {
-  icon: LucideIcon;
   title: string;
   subtitle?: string;
   footer?: React.ReactNode;
@@ -20,40 +17,37 @@ type Props = {
 };
 
 export default function AuthLayout({
-  icon: Icon,
   title,
   subtitle,
   footer,
   children,
 }: Props) {
-  const { colors } = useTheme();
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        className="flex-1"
-      >
+      <KeyboardAvoider>
         <ScrollView
           contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingVertical: 32 }}
           keyboardShouldPersistTaps="handled"
           className="px-4"
         >
           <View className="w-full max-w-md self-center">
-            <View className="items-center mb-8">
-              <Text className="text-caption font-bold text-primary mb-4">
-                NutriKidney
-              </Text>
-              <View className="h-16 w-16 rounded-full bg-primary-soft items-center justify-center mb-4">
-                <Icon size={28} color={colors.primary} strokeWidth={2} />
+            <View className="mb-6">
+              <View className="flex-row items-center mb-8">
+                <Image
+                  source={require("@/assets/icon.png")}
+                  style={{ width: 48, height: 48, borderRadius: 12 }}
+                  accessibilityIgnoresInvertColors
+                />
+                <Text className="text-title font-bold text-foreground ml-3">NutriKidney</Text>
               </View>
               <Text
-                className="text-display font-bold text-foreground text-center"
+                className="text-display font-bold text-foreground"
                 accessibilityRole="header"
               >
                 {title}
               </Text>
               {subtitle ? (
-                <Text className="text-body text-muted-foreground mt-2 text-center">
+                <Text className="text-body text-muted-foreground mt-1">
                   {subtitle}
                 </Text>
               ) : null}
@@ -62,7 +56,7 @@ export default function AuthLayout({
             {footer ? <View className="items-center mt-6">{footer}</View> : null}
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </SafeAreaView>
   );
 }

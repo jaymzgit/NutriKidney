@@ -6,7 +6,7 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { AccessibilityInfo, Animated, Pressable, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, Easing, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AlertOctagon, CheckCircle2, Info } from "lucide-react-native";
 import { useTheme } from "@/lib/theme";
@@ -55,7 +55,7 @@ function ToastView({ toast, onDone }: { toast: ToastData; onDone: () => void }) 
 
   useEffect(() => {
     if (!reduceMotion) {
-      Animated.spring(anim, { toValue: 1, useNativeDriver: true, bounciness: 6 }).start();
+      Animated.timing(anim, { toValue: 1, duration: 300, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start();
     }
     const t = setTimeout(hide, DURATION_MS);
     return () => clearTimeout(t);
@@ -75,7 +75,7 @@ function ToastView({ toast, onDone }: { toast: ToastData; onDone: () => void }) 
         style={{
           opacity: anim,
           transform: [
-            { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) },
+            { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) },
           ],
         }}
       >
@@ -92,7 +92,7 @@ function ToastView({ toast, onDone }: { toast: ToastData; onDone: () => void }) 
             elevation: 8,
           }}
         >
-          <Icon size={24} color={iconColor} strokeWidth={2.25} />
+          <Icon size={24} color={iconColor} />
           <Text className="flex-1 ml-3 text-body font-bold text-foreground">
             {toast.message}
           </Text>

@@ -1,9 +1,9 @@
 import { Text, View } from "react-native";
 import { Camera, Search } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
-import { useTheme } from "@/lib/theme";
 import { approx, approxPortion } from "@/lib/estimate";
-import StatusBadge from "./StatusBadge";
+import StatusBadge, { toStatus } from "./StatusBadge";
+import { MealPlate } from "./Plate";
 
 type MealItem = {
   food_name: string;
@@ -47,9 +47,7 @@ export function formatMealTime(iso: string) {
 }
 
 export default function MealCard({ meal }: { meal: Meal }) {
-  const { colors } = useTheme();
   const method = METHOD_META[meal.method || ""] || METHOD_META.manual;
-  const Icon = method.icon;
 
   const totalCal =
     meal.meal_items?.reduce((acc, it) => acc + Number(it.calories || 0), 0) ||
@@ -62,25 +60,17 @@ export default function MealCard({ meal }: { meal: Meal }) {
       .join(", ") || "No items recorded";
 
   return (
-    <View className="bg-muted rounded-sm p-4 mb-3">
-      <View className="flex-row items-center justify-between mb-2">
-        <View className="flex-row items-center flex-1">
-          <Icon size={20} color={colors.mutedForeground} />
-          <Text className="text-body font-bold text-foreground ml-2">
-            {formatMealTime(meal.logged_at)}
-          </Text>
-        </View>
-        {meal.risk_level ? <StatusBadge level={meal.risk_level} /> : null}
-      </View>
-      {meal.pending ? (
-        <Text className="text-caption font-bold text-caution mb-1">Waiting to sync</Text>
-      ) : null}
-      <Text className="text-body text-foreground">{itemsText}</Text>
-      <View className="flex-row items-center justify-between mt-2">
-        <Text className="text-caption text-muted-foreground">{method.label}</Text>
-        <Text className="text-body font-bold text-foreground">
-          {approx(totalCal, "kcal")}
+    <View className="flex-row items-center py-3">
+      <MealPlate photo={meal.photo_url} level={toStatus(meal.risk_level)} />
+      <View className="flex-1 ml-3">
+        <Text className="text-body font-bold text-foreground">{itemsText}</Text>
+        <Text className="text-caption text-muted-foreground">
+          {formatMealTime(meal.logged_at)} · {approx(totalCal, "kcal")} · {method.label}
         </Text>
+        {meal.pending ? (
+          <Text className="text-caption font-bold text-caution">Waiting to sync</Text>
+        ) : null}
+        {meal.risk_level ? <StatusBadge level={meal.risk_level} className="mt-1" /> : null}
       </View>
     </View>
   );

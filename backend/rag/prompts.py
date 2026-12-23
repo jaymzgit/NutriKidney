@@ -50,12 +50,10 @@ def build_stage_note(ckd_stage: str | None) -> str:
         return (
             f"The user is {treatment[ckd_stage]}. Their protein needs are higher than in "
             "pre-dialysis CKD (dialysis) or set by the transplant team; fluid, potassium "
-            "and phosphorus targets come from their unit. Remind them their daily limits "
-            "live on the Home screen."
+            "and phosphorus targets come from their unit."
         )
     return (
-        f"The user's CKD stage is {ckd_stage}. Tailor strictness to that stage "
-        "and remind them their daily limits live on the Home screen."
+        f"The user's CKD stage is {ckd_stage}. Tailor strictness to that stage."
     )
 
 

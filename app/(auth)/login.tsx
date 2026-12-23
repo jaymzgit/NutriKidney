@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Link } from "expo-router";
-import { LogIn, Mail, Lock, UserPlus } from "lucide-react-native";
+import { Mail, Lock, UserPlus } from "lucide-react-native";
 import AuthLayout from "@/components/AuthLayout";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";
@@ -39,8 +39,7 @@ export default function Login() {
 
   return (
     <AuthLayout
-      icon={LogIn}
-      title="Welcome back"
+      title="Log in"
       subtitle="Log in to track your kidney-friendly meals"
       footer={
         <View className="w-full items-center">

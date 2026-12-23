@@ -5,14 +5,13 @@ import type { LucideIcon } from "lucide-react-native";
 import Card from "./Card";
 import RulerSlider from "./RulerSlider";
 import { useTheme } from "@/lib/theme";
-import type { Palette } from "@/lib/theme";
 
 type Key = "weight" | "height" | "age";
 
-const STATS: Record<Key, { label: string; unit: string; icon: LucideIcon; tone: keyof Palette; min: number; max: number; fallback: number }> = {
-  weight: { label: "Weight", unit: "kg", icon: Scale, tone: "sodium", min: 30, max: 200, fallback: 60 },
-  height: { label: "Height", unit: "cm", icon: Ruler, tone: "potassium", min: 100, max: 220, fallback: 165 },
-  age: { label: "Age", unit: "yrs", icon: Cake, tone: "phosphorus", min: 1, max: 120, fallback: 30 },
+const STATS: Record<Key, { label: string; unit: string; icon: LucideIcon; min: number; max: number; fallback: number }> = {
+  weight: { label: "Weight", unit: "kg", icon: Scale, min: 30, max: 200, fallback: 60 },
+  height: { label: "Height", unit: "cm", icon: Ruler, min: 100, max: 220, fallback: 165 },
+  age: { label: "Age", unit: "yrs", icon: Cake, min: 1, max: 120, fallback: 30 },
 };
 
 /**
@@ -49,10 +48,10 @@ export default function BodyStats({
               className="flex-1 mx-1 active:opacity-80"
             >
               <View
-                className={`rounded-md px-3 py-3 border-2 ${selected ? "border-primary bg-primary-soft" : "border-transparent bg-muted"}`}
+                className={`rounded-md px-3 py-3 border ${selected ? "border-primary bg-primary-soft" : "border-transparent bg-muted"}`}
               >
                 <View className="flex-row items-center">
-                  <Icon size={16} color={colors[s.tone]} strokeWidth={2.5} />
+                  <Icon size={16} color={colors.mutedForeground} />
                   <Text className="text-caption font-bold text-muted-foreground ml-1">{s.label}</Text>
                 </View>
                 <Text className="text-title font-bold text-foreground mt-1" numberOfLines={1}>

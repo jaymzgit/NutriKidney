@@ -72,9 +72,9 @@ export default function Recipes() {
                 <Clock size={14} color={colors.mutedForeground} />
                 <Text className="text-caption text-muted-foreground ml-1">{r.minutes} min</Text>
               </View>
-              <Text className="text-caption font-bold text-sodium mr-3">Na ~{r.sodium_mg}</Text>
-              <Text className="text-caption font-bold text-potassium mr-3">K ~{r.potassium_mg}</Text>
-              <Text className="text-caption font-bold text-phosphorus">P ~{r.phosphorus_mg} mg</Text>
+              <Text className="text-caption text-muted-foreground mr-3">Na ~{r.sodium_mg}</Text>
+              <Text className="text-caption text-muted-foreground mr-3">K ~{r.potassium_mg}</Text>
+              <Text className="text-caption text-muted-foreground">P ~{r.phosphorus_mg} mg</Text>
             </View>
           </Card>
         );

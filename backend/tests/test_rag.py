@@ -12,7 +12,7 @@ from unittest import mock
 # routers.scan imports inference_sdk at module load; not needed here.
 sys.modules.setdefault("inference_sdk", types.SimpleNamespace(InferenceHTTPClient=object))
 
-from rag import answer, guardrails, retrieval  # noqa: E402
+from rag import answer, guardrails, prompts, retrieval  # noqa: E402
 
 
 class GuardrailTests(unittest.TestCase):
@@ -24,6 +24,21 @@ class GuardrailTests(unittest.TestCase):
         self.assertEqual(guardrails.classify("do I have kidney failure").category, "diagnosis")
         self.assertEqual(guardrails.classify("who won the match").category, "off_topic")
         self.assertTrue(guardrails.classify("boleh makan nasi lemak tak").allow)
+
+    def test_greeting_and_app_help_have_fixed_replies(self):
+        for msg in ("hi", "terima kasih", "how do I log a meal with the camera", "macam mana nak rekod makanan"):
+            d = guardrails.classify(msg)
+            self.assertTrue(d.allow and d.safe_reply, msg)
+        for msg in ("how much salt is in the food I logged", "how do I cook low salt food"):
+            self.assertIsNone(guardrails.classify(msg).safe_reply, msg)
+        # Safety rules still come first.
+        self.assertEqual(guardrails.classify("how do I log a meal, I have chest pain").category, "emergency")
+
+    def test_unlisted_foods_are_in_scope(self):
+        for msg in ("is keropok ok", "can I use stevia", "boleh ambil budu", "what about longan"):
+            self.assertTrue(guardrails.classify(msg).allow, msg)
+        for msg in ("Tell me a joke", "How do I fix my car engine?"):
+            self.assertEqual(guardrails.classify(msg).category, "off_topic", msg)
 
     def test_too_long(self):
         self.assertEqual(guardrails.classify("salt " * 300).category, "too_long")
@@ -79,6 +94,16 @@ class RetrievalTests(unittest.TestCase):
         s = bm.scores(retrieval.tokenize("is banana potassium high"))
         self.assertEqual(max(range(3), key=lambda i: s[i]), 0)
 
+    def test_search_query(self):
+        for raw, want in {
+            "is teh tarik ok with ckd stage 3": "is teh tarik ok",
+            "are bananas ok for stage 3b CKD?": "are bananas ok ?",
+            "sayur apa yang rendah kalium": "vegetables which yang low potassium",
+            "boleh makan nasi lemak tak": "boleh eat nasi lemak tak",
+            "What is CKD stage 3?": "What is CKD stage 3?",
+        }.items():
+            self.assertEqual(retrieval.search_query(raw), want)
+
     def test_fuse_scores(self):
         f = retrieval.fuse({1: 4.0, 2: 2.0}, {2: 0.8, 3: 0.5})
         self.assertAlmostEqual(f[1]["hybrid"], 0.7)
@@ -122,6 +147,26 @@ class ChatFlowTests(unittest.TestCase):
         llm.assert_not_called()
         self.assertEqual(r["category"], "dosing")
         self.assertTrue(r["refusal"])
+
+    def test_greeting_skips_llm_and_is_not_a_refusal(self):
+        with mock.patch.object(self.chat.llm, "complete") as llm, mock.patch.object(self.chat, "retrieve") as search:
+            r = self.post("hi")
+        llm.assert_not_called()
+        search.assert_not_called()
+        self.assertEqual((r["category"], r["refusal"], r["citations"]), ("allow", False, []))
+
+    def test_prompt_does_not_ask_for_app_reminders(self):
+        for stage in (None, "3a", "hd"):
+            self.assertNotIn("Home screen", prompts.build_stage_note(stage))
+
+    def test_off_topic_with_a_diet_word_gets_the_off_topic_reply(self):
+        chunks = [{"content": c["content"], "source": c["source"]} for c in ROWS]
+        out = json.dumps({"answer": "", "claims": [{"text": "Rice shares rose.", "citation_ids": [1]}], "off_topic": True})
+        with mock.patch.object(self.chat, "retrieve", return_value=chunks), \
+             mock.patch.object(self.chat.llm, "complete", return_value=out):
+            r = self.post("stock price of a rice company")
+        self.assertEqual((r["category"], r["refusal"], r["citations"]), ("off_topic", True, []))
+        self.assertEqual(r["reply"], guardrails.REPLIES["off_topic"])
 
     def test_no_chunks_no_llm(self):
         with mock.patch.object(self.chat, "retrieve", return_value=[]), \

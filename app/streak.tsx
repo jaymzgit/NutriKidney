@@ -105,7 +105,7 @@ export default function StreakScreen() {
           >
             <Icon
               size={18}
-              color={i === 0 && stats.current > 0 ? colors.caution : colors.mutedForeground}
+              color={i === 0 && stats.current > 0 ? colors.primary : colors.mutedForeground}
             />
             <Text className="text-title font-bold text-foreground mt-2">{value}</Text>
             <Text className="text-caption text-muted-foreground">{label}</Text>
@@ -117,12 +117,12 @@ export default function StreakScreen() {
       <Card className="mb-4">
         {stats.todayLogged ? (
           <Text className="text-body text-foreground">
-            ✅ Logged today — your streak is safe. That&apos;s {stats.current}{" "}
-            day{stats.current !== 1 ? "s" : ""} straight.
+            Logged today. That&apos;s {stats.current} day
+            {stats.current !== 1 ? "s" : ""} in a row.
           </Text>
         ) : stats.todayPending ? (
           <Text className="text-body text-foreground">
-            🕐 Nothing logged yet today — your {stats.current}-day streak is
+            Nothing logged yet today. Your {stats.current}-day streak is
             still alive until midnight.
           </Text>
         ) : (
@@ -170,12 +170,12 @@ export default function StreakScreen() {
               const bg = cell.logged
                 ? colors.primary
                 : cell.isToday
-                ? colors.cautionSoft
+                ? colors.card
                 : colors.muted;
               const fg = cell.logged
                 ? colors.primaryForeground
                 : cell.isToday
-                ? colors.caution
+                ? colors.foreground
                 : colors.mutedForeground;
               return (
                 <View key={cell.key} className="flex-1 items-center">
@@ -186,11 +186,11 @@ export default function StreakScreen() {
                     }`}
                     style={{
                       backgroundColor: bg,
-                      borderColor: cell.isToday ? colors.caution : "transparent",
+                      borderColor: cell.isToday ? colors.primary : "transparent",
                       borderWidth: cell.isToday ? 1.5 : 0,
                       opacity: cell.isFuture ? 0.4 : 1,
                     }}
-                    className="w-9 h-9 rounded-md items-center justify-center"
+                    className="w-9 h-9 rounded-full items-center justify-center"
                   >
                     <Text
                       style={{ color: fg }}
@@ -210,7 +210,7 @@ export default function StreakScreen() {
           {(
             [
               { c: colors.primary, label: "Logged" },
-              { c: colors.cautionSoft, border: colors.caution, label: "Today" },
+              { c: colors.card, border: colors.primary, label: "Today" },
               { c: colors.muted, label: "Missed" },
             ] as { c: string; label: string; border?: string }[]
           ).map((l) => (

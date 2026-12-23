@@ -31,16 +31,16 @@ export default function NutrientAlert({ alert }: { alert: NutrientAlertData }) {
 
   return (
     <View
-      className="bg-card border border-danger/40 rounded-md mb-4 overflow-hidden"
+      className="bg-card border border-border rounded-md mb-4 overflow-hidden"
       style={shadow}
     >
       <View className="bg-danger-soft px-5 py-4 flex-row items-center">
-        <AlertOctagon size={24} color={colors.danger} strokeWidth={2.25} />
+        <AlertOctagon size={24} color={colors.danger} />
         <Text
           className="flex-1 ml-3 text-title font-bold text-danger"
           accessibilityRole="header"
         >
-          {alert.label} too high
+          {alert.label} is over your limit
         </Text>
       </View>
 
@@ -62,7 +62,7 @@ export default function NutrientAlert({ alert }: { alert: NutrientAlertData }) {
         ) : null}
 
         <View className="flex-row bg-muted rounded-sm p-4 mt-4">
-          <Lightbulb size={20} color={colors.caution} strokeWidth={2.25} />
+          <Lightbulb size={20} color={colors.primary} />
           <View className="flex-1 ml-3">
             <Text className="text-caption font-bold text-foreground mb-1">
               Try this instead

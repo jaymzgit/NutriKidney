@@ -30,7 +30,7 @@ export default function AlertsScreen() {
         <EmptyState
           icon={CheckCircle2}
           title="All within your limits"
-          message="No nutrient limits exceeded today. Keep it up!"
+          message="No nutrient is over its limit today."
           action={{ label: "Back to Home", icon: Home, onPress: () => router.back() }}
         />
       ) : (

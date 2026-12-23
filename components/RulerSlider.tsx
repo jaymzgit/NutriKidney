@@ -102,7 +102,7 @@ export default function RulerSlider({
         accessibilityLabel={`Decrease ${label.toLowerCase()}`}
         className="h-12 w-12 rounded-full bg-primary-soft items-center justify-center active:opacity-70"
       >
-        <Minus size={20} color={colors.primary} strokeWidth={2.5} />
+        <Minus size={20} color={colors.primary} />
       </Pressable>
 
       <View className="flex-1 mx-2 h-16" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
@@ -134,7 +134,7 @@ export default function RulerSlider({
         accessibilityLabel={`Increase ${label.toLowerCase()}`}
         className="h-12 w-12 rounded-full bg-primary-soft items-center justify-center active:opacity-70"
       >
-        <Plus size={20} color={colors.primary} strokeWidth={2.5} />
+        <Plus size={20} color={colors.primary} />
       </Pressable>
     </View>
   );

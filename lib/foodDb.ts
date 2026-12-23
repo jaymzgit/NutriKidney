@@ -11,6 +11,8 @@ export type FoodEntry = {
   class_label: string;
   aliases: string[];
   portion_g: number;
+  /** Share of the photo (0–1) that one standard serving usually covers. */
+  ref_area: number;
   calories: number;
   potassium_mg: number;
   phosphorus_mg: number;

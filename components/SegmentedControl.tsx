@@ -13,7 +13,7 @@ export default function SegmentedControl<T extends string>({
   onChange: (v: T) => void;
   className?: string;
 }) {
-  const { colors, shadow } = useTheme();
+  const { colors, shadow, textScale } = useTheme();
   return (
     <View
       className={`flex-row bg-muted rounded-md p-1 ${className}`}
@@ -28,21 +28,20 @@ export default function SegmentedControl<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             className={`flex-1 min-h-touch flex-row items-center justify-center rounded-sm px-2 ${
-              selected ? "bg-primary-soft" : ""
+              selected ? "bg-card" : ""
             }`}
             style={selected ? shadow : undefined}
           >
-            {Icon ? (
+            {Icon && textScale <= 1.15 ? (
               <Icon
                 size={20}
                 color={selected ? colors.primary : colors.mutedForeground}
-                strokeWidth={2.25}
               />
             ) : null}
             <Text
               numberOfLines={1}
-              className={`text-body ${Icon ? "ml-2" : ""} ${
-                selected ? "text-primary font-bold" : "text-muted-foreground"
+              className={`text-body ${Icon && textScale <= 1.15 ? "ml-2" : ""} ${
+                selected ? "text-foreground font-bold" : "text-muted-foreground"
               }`}
             >
               {label}

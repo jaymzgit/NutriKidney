@@ -1,12 +1,11 @@
 import { Text, View } from "react-native";
-import { Lightbulb, Target } from "lucide-react-native";
+import { Lightbulb } from "lucide-react-native";
 import Card from "./Card";
 import Chip from "./Chip";
 import SectionTitle from "./SectionTitle";
 import Banner from "./Banner";
 import StatusBadge from "./StatusBadge";
 import { useTheme } from "@/lib/theme";
-import type { Palette } from "@/lib/theme";
 import { approxNumber } from "@/lib/estimate";
 import type { NutrientLimits } from "@/lib/ckdLimits";
 import {
@@ -16,20 +15,11 @@ import {
   SLOT_SHARE,
   mealAdvice,
   mealTargets,
-  type KidneyNutrient,
   type KidneyTotals,
   type MealSlot,
 } from "@/lib/mealTargets";
 import { COOKING_SWAPS, swapFactors, type SwapKey } from "@/lib/cookingSwaps";
 import { kidneyScore, scoreVerdict } from "@/lib/gamification";
-
-/** Colour per kidney nutrient — used for bars across the app. */
-export const NUTRIENT_HUE: Record<KidneyNutrient, { fg: keyof Palette; soft: string; text: string }> = {
-  sodium: { fg: "sodium", soft: "bg-sodium-soft", text: "text-sodium" },
-  potassium: { fg: "potassium", soft: "bg-potassium-soft", text: "text-potassium" },
-  phosphorus: { fg: "phosphorus", soft: "bg-phosphorus-soft", text: "text-phosphorus" },
-  protein: { fg: "protein", soft: "bg-protein-soft", text: "text-protein" },
-};
 
 /**
  * "How does this meal fit?" — meal slot, cooking swaps, this meal vs the
@@ -103,7 +93,6 @@ export default function MealImpact({
       {/* Meal target */}
       <Card className="mb-4">
         <SectionTitle
-          icon={Target}
           title="This meal vs your target"
           action={hasStage ? <StatusBadge level={verdict.level} label={`${score} · ${verdict.label}`} /> : undefined}
         />
@@ -127,7 +116,6 @@ export default function MealImpact({
               (3 meals + 1 snack).
             </Text>
             {KIDNEY_NUTRIENTS.map((n) => {
-              const hue = NUTRIENT_HUE[n.key];
               const ratio = targets[n.key] > 0 ? totals[n.key] / targets[n.key] : 0;
               const over = ratio > 1;
               return (
@@ -138,18 +126,18 @@ export default function MealImpact({
                   accessibilityLabel={`${n.label}: about ${approxNumber(totals[n.key], n.unit)} of ${targets[n.key]} ${n.unit} target${over ? ", over target" : ""}`}
                 >
                   <View className="flex-row justify-between mb-1">
-                    <Text className={`text-body font-bold ${hue.text}`}>{n.label}</Text>
+                    <Text className="text-body font-bold text-foreground">{n.label}</Text>
                     <Text className={`text-body ${over ? "text-danger font-bold" : "text-foreground"}`}>
                       {approxNumber(totals[n.key], n.unit)} / {targets[n.key]} {n.unit}
                     </Text>
                   </View>
-                  <View className={`h-3 rounded-full overflow-hidden ${hue.soft}`}>
+                  <View className="h-2 rounded-full overflow-hidden bg-muted">
                     <View
                       style={{
                         width: `${Math.min(ratio, 1) * 100}%`,
                         height: "100%",
                         borderRadius: 999,
-                        backgroundColor: over ? colors.danger : colors[hue.fg],
+                        backgroundColor: over ? colors.danger : colors.primary,
                       }}
                     />
                   </View>
@@ -163,8 +151,8 @@ export default function MealImpact({
             })}
 
             {advice.map((tip, i) => (
-              <View key={i} className="flex-row bg-gold-soft rounded-sm p-3 mb-2">
-                <Lightbulb size={18} color={colors.gold} />
+              <View key={i} className="flex-row bg-muted rounded-sm p-3 mb-2">
+                <Lightbulb size={18} color={colors.primary} />
                 <Text className="flex-1 ml-2 text-caption text-foreground">{tip}</Text>
               </View>
             ))}

@@ -91,7 +91,7 @@ export default function ScrollPicker({
           accessibilityLabel={`Done, ${value} ${unit}`}
           className="min-h-touch px-4 flex-row items-center"
         >
-          <Check size={16} color={colors.primary} strokeWidth={3} />
+          <Check size={16} color={colors.primary} />
           <Text className="text-caption font-bold text-primary ml-1">Done</Text>
         </Pressable>
       </View>

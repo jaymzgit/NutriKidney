@@ -45,7 +45,7 @@ export default function IconButton({
         disabled ? "opacity-40" : ""
       } ${className}`}
     >
-      <Icon size={20} color={color} strokeWidth={2.25} />
+      <Icon size={20} color={color} />
     </Pressable>
   );
 }
