@@ -45,6 +45,14 @@ def build_stage_note(ckd_stage: str | None) -> str:
             "The user hasn't set a CKD stage. Give general CKD dietary guidance "
             "and suggest they set their stage in Profile for tailored limits."
         )
+    treatment = {"hd": "on haemodialysis", "pd": "on peritoneal dialysis", "tx": "a kidney transplant recipient"}
+    if ckd_stage in treatment:
+        return (
+            f"The user is {treatment[ckd_stage]}. Their protein needs are higher than in "
+            "pre-dialysis CKD (dialysis) or set by the transplant team; fluid, potassium "
+            "and phosphorus targets come from their unit. Remind them their daily limits "
+            "live on the Home screen."
+        )
     return (
         f"The user's CKD stage is {ckd_stage}. Tailor strictness to that stage "
         "and remind them their daily limits live on the Home screen."

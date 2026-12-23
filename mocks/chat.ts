@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { api } from "@/lib/api";
 
 export type ChatMessage = {
@@ -7,6 +8,14 @@ export type ChatMessage = {
   createdAt: string;
   /** Source chips from the RAG backend — absent for canned/offline replies. */
   citations?: ChatCitation[];
+  /** Server guardrail refused (emergency, dosing, diagnosis, off-topic, no source). */
+  refusal?: boolean;
+  /** Emergency: show "Call 999". */
+  escalate?: boolean;
+  /** Answer came from the on-phone cache because the server was unreachable. */
+  fromCache?: boolean;
+  /** Canned keyword reply (offline, no cached answer). */
+  canned?: boolean;
 };
 
 export type ChatCitation = {
@@ -14,6 +23,7 @@ export type ChatCitation = {
   source: string;
   page?: number | null;
   heading?: string | null;
+  verification_note?: string | null;
   snippet?: string;
 };
 
@@ -73,7 +83,43 @@ type ChatApiResponse = {
   reply: string;
   citations?: ChatCitation[];
   retrieval?: string;
+  category?: string;
+  refusal?: boolean;
+  escalate?: boolean;
 };
+
+/* ── Last-5 answer cache (W6.3) ─────────────────────── */
+
+const CACHE_KEY = "chat_answer_cache";
+const CACHE_SIZE = 5;
+type CachedAnswer = { q: string; reply: string; citations?: ChatCitation[] };
+
+const normQ = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+
+/** Never cache questions with numbers — they may hold lab values or personal data. */
+function cacheable(question: string, data: ChatApiResponse) {
+  return !data.refusal && !/\d/.test(question);
+}
+
+async function readCache(): Promise<CachedAnswer[]> {
+  try {
+    const v = await AsyncStorage.getItem(CACHE_KEY);
+    return v ? JSON.parse(v) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function writeCache(question: string, data: ChatApiResponse) {
+  const q = normQ(question);
+  const next = [{ q, reply: data.reply, citations: data.citations }, ...(await readCache()).filter((c) => c.q !== q)];
+  await AsyncStorage.setItem(CACHE_KEY, JSON.stringify(next.slice(0, CACHE_SIZE))).catch(() => {});
+}
+
+/** Profile → "Clear saved chat answers". */
+export async function clearChatCache() {
+  await AsyncStorage.removeItem(CACHE_KEY);
+}
 
 /** Offline/keyword reply — the safety net when the backend is down or quota-less. */
 function cannedReply(message: string, context: ChatContext): string {
@@ -105,20 +151,36 @@ export async function sendChatMessage(
       history: history.slice(-8).map((m) => ({ role: m.role, text: m.text })),
       ckd_stage: context.ckdStage ?? null,
     });
+    if (cacheable(message, data)) writeCache(message, data);
     return {
       id: newId(),
       role: "assistant",
       text: data.reply,
       citations: data.citations?.length ? data.citations : undefined,
+      refusal: data.refusal,
+      escalate: data.escalate,
       createdAt: new Date().toISOString(),
     };
   } catch (e: any) {
-    // 429 = rate limited; other errors = offline / no key / quota. Fall back.
-    console.log("[chat] API unavailable, using canned reply:", e?.message);
+    // 429 = rate limited; other errors = offline / no key / quota.
+    // Prefer a cached real answer to the same question, else a canned reply.
+    console.log("[chat] API unavailable, using cache/canned reply");
+    const hit = (await readCache()).find((c) => c.q === normQ(message));
+    if (hit) {
+      return {
+        id: newId(),
+        role: "assistant",
+        text: hit.reply,
+        citations: hit.citations?.length ? hit.citations : undefined,
+        fromCache: true,
+        createdAt: new Date().toISOString(),
+      };
+    }
     return {
       id: newId(),
       role: "assistant",
       text: cannedReply(message, context),
+      canned: true,
       createdAt: new Date().toISOString(),
     };
   }

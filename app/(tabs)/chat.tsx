@@ -2,17 +2,33 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Animated,
+  Linking,
   Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
 } from "react-native";
-import { AlertCircle, RefreshCw, RotateCcw, Send, Sparkles } from "lucide-react-native";
+import {
+  AlertCircle,
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  CloudOff,
+  Phone,
+  RefreshCw,
+  RotateCcw,
+  Send,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react-native";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import IconButton from "@/components/IconButton";
 import Button from "@/components/Button";
+import MedicalDisclaimer from "@/components/MedicalDisclaimer";
+import Banner from "@/components/Banner";
+import { useOfflineSync } from "@/lib/offlineQueue";
 import { useAuth } from "@/lib/AuthContext";
 import { useTheme } from "@/lib/theme";
 import {
@@ -40,6 +56,47 @@ function AssistantAvatar() {
   );
 }
 
+/** Collapsed "Sources" card: snippet, heading and verification note per source (W6.2). */
+function SourcesCard({ citations }: { citations: NonNullable<ChatMessage["citations"]> }) {
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  const Chevron = open ? ChevronUp : ChevronDown;
+  return (
+    <View className="mt-2 border-t border-border pt-2">
+      <Pressable
+        onPress={() => setOpen((o) => !o)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        className="flex-row items-center min-h-touch active:opacity-70"
+      >
+        <BookOpen size={16} color={colors.primary} />
+        <Text className="flex-1 text-caption font-bold text-primary ml-1">
+          {citations.length} source{citations.length > 1 ? "s" : ""}
+        </Text>
+        <Chevron size={16} color={colors.primary} />
+      </Pressable>
+      {open
+        ? citations.map((c) => (
+            <View key={c.ref} className="bg-muted rounded-sm p-3 mb-2">
+              <Text className="text-caption font-bold text-foreground">
+                [{c.ref}] {c.source}
+                {c.page ? ` · p.${c.page}` : ""}
+              </Text>
+              {c.heading ? <Text className="text-caption text-muted-foreground">{c.heading}</Text> : null}
+              {c.snippet ? <Text className="text-caption text-foreground mt-1">"{c.snippet}…"</Text> : null}
+              {c.verification_note ? (
+                <View className="flex-row items-center mt-1">
+                  <ShieldCheck size={14} color={colors.primary} />
+                  <Text className="flex-1 text-caption text-primary ml-1">{c.verification_note}</Text>
+                </View>
+              ) : null}
+            </View>
+          ))
+        : null}
+    </View>
+  );
+}
+
 function CitationChips({ citations }: { citations: NonNullable<ChatMessage["citations"]> }) {
   return (
     <View className="flex-row flex-wrap mt-2" accessibilityLabel="Sources">
@@ -62,6 +119,7 @@ function CitationChips({ citations }: { citations: NonNullable<ChatMessage["cita
 }
 
 function Bubble({ message }: { message: ChatMessage }) {
+  const { colors } = useTheme();
   const isUser = message.role === "user";
   return (
     <View
@@ -85,7 +143,28 @@ function Bubble({ message }: { message: ChatMessage }) {
             {message.text}
           </Text>
           {!isUser && message.citations?.length ? (
-            <CitationChips citations={message.citations} />
+            <>
+              <CitationChips citations={message.citations} />
+              <SourcesCard citations={message.citations} />
+            </>
+          ) : null}
+          {!isUser && message.escalate ? (
+            <Pressable
+              onPress={() => Linking.openURL("tel:999")}
+              accessibilityRole="button"
+              accessibilityLabel="Call 999 emergency"
+              className="flex-row items-center justify-center bg-danger rounded-md min-h-touch mt-3 active:opacity-80"
+            >
+              <Phone size={18} color={colors.dangerForeground} />
+              <Text className="text-body font-bold text-danger-foreground ml-2">Call 999</Text>
+            </Pressable>
+          ) : null}
+          {!isUser && (message.fromCache || message.canned) ? (
+            <Text className="text-caption text-muted-foreground mt-2">
+              {message.fromCache
+                ? "Saved answer from earlier — you're offline."
+                : "Offline quick answer — not checked against sources."}
+            </Text>
           ) : null}
         </View>
         <Text
@@ -148,6 +227,7 @@ function TypingIndicator() {
 
 export default function Chat() {
   const { user } = useAuth();
+  const { isOnline } = useOfflineSync();
   const { colors } = useTheme();
   const scrollRef = useRef<ScrollView>(null);
 
@@ -235,6 +315,16 @@ export default function Chat() {
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
       >
+        <MedicalDisclaimer />
+        {!isOnline ? (
+          <Banner
+            tone="caution"
+            icon={CloudOff}
+            title="Offline — showing cached answers"
+            message="Questions you asked before are answered from your phone. New questions get a quick offline reply."
+          />
+        ) : null}
+
         <Bubble
           message={{
             id: "greeting",

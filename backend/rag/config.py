@@ -21,15 +21,18 @@ TOP_K = int(os.getenv("RAG_TOP_K", "6"))
 SIMILARITY_THRESHOLD = float(os.getenv("RAG_SIMILARITY_THRESHOLD", "0.25"))
 
 # ── Chunking ──────────────────────────────────────────
-CHUNK_MAX_CHARS = int(os.getenv("RAG_CHUNK_MAX_CHARS", "2200"))   # ~500-600 tokens
-CHUNK_OVERLAP_CHARS = int(os.getenv("RAG_CHUNK_OVERLAP", "250"))  # ~15%
+# all-MiniLM-L6-v2 truncates at 256 tokens, so longer chunks lose their tail in
+# vector search. 700 chars + 100 overlap keeps 96% of the corpus chunks under it
+# (measured with the model tokenizer; dense tables are the rest).
+CHUNK_MAX_CHARS = int(os.getenv("RAG_CHUNK_MAX_CHARS", "700"))
+CHUNK_OVERLAP_CHARS = int(os.getenv("RAG_CHUNK_OVERLAP", "100"))
 
 # ── LLM providers (free hosted tiers) ─────────────────
 # Order tried when CHAT_PROVIDER is unset/unknown.
 LLM_PROVIDERS = ("gemini", "groq", "openrouter")
 
 DEFAULT_MODELS = {
-    "gemini": os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+    "gemini": os.getenv("GEMINI_MODEL", "gemini-flash-lite-latest"),  # flash-latest returned 503 on 2026-12-16 and 2026-12-23
     "groq": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
     "openrouter": os.getenv("OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free"),
 }

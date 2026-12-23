@@ -2,15 +2,19 @@
 routers/chat.py — RAG chat endpoint for the CKD diet assistant.
 
 POST /chat { message, history[], ckd_stage }
-  1. embed the question (local fastembed)
-  2. pgvector top-k over kb_chunks
-  3. free-tier LLM with retrieved context + stage personalization
-  4. return { reply, citations[] }
+  0. guardrails (rag/guardrails.py) — emergency / injection / dosing /
+     diagnosis / off-topic are answered with a fixed safe reply, no LLM call
+  1. hybrid BM25 + dense retrieval, reranked top-5 (rag/retrieval.py)
+  2. no retrieved source → fixed "no source" reply, no LLM call
+     ("no citation → no claim")
+  3. free-tier LLM in JSON mode with the retrieved context
+  4. citation validator (rag/answer.py) drops uncited/invented claims
+  5. return { reply, citations[] (only the ones used), refusal, escalate, category }
 
-Degrades gracefully at every stage:
-  - knowledge base unreachable / empty → LLM answers with "no context" rule
-  - LLM quota/timeout/misconfigured     → HTTP 503 with `retryable: true`,
-    the client falls back to its canned replies
+Degrades gracefully:
+  - retrieval failure                → "no source" reply (retrieval="kb_unavailable")
+  - LLM quota/timeout/misconfigured  → HTTP 503, the client falls back to canned replies
+Logs carry decision metadata only — never the message text.
 """
 
 from __future__ import annotations
@@ -24,9 +28,13 @@ from pydantic import BaseModel, Field
 
 from routers.auth import get_current_user
 from rag import llm, store
-from rag.config import RATE_LIMIT_PER_HOUR, TOP_K
-from rag.embed import embed_query
+from rag.answer import JSON_INSTRUCTIONS, NO_SOURCE_REPLY, validate
+from rag.config import RATE_LIMIT_PER_HOUR
+from rag.guardrails import classify
 from rag.prompts import build_messages
+from rag.retrieval import retrieve
+
+RAG_TOP_K = 5
 
 router = APIRouter()
 
@@ -48,14 +56,18 @@ class Citation(BaseModel):
     source: str
     page: Optional[int] = None
     heading: Optional[str] = None
+    verification_note: Optional[str] = None
     snippet: str  # short excerpt shown in the UI chip
 
 
 class ChatResponse(BaseModel):
     reply: str
     citations: list[Citation] = []
-    retrieval: str  # "ok" | "no_context" | "kb_unavailable"
+    retrieval: str  # "ok" | "no_context" | "kb_unavailable" | "skipped"
     provider: str
+    category: str = "allow"   # guardrail category (allow | emergency | injection | dosing | diagnosis | off_topic | too_long | no_source)
+    refusal: bool = False
+    escalate: bool = False
 
 
 # ── In-process per-user rate limit ────────────────────
@@ -79,34 +91,45 @@ def _check_rate_limit(user_id: str) -> None:
 # ── POST /chat ────────────────────────────────────────
 
 @router.post("", response_model=ChatResponse)
-async def chat(
+def chat(  # sync: retrieval + LLM block, so FastAPI runs this in its thread pool
     req: ChatRequest,
     user_id: str = Depends(get_current_user),
 ):
+    # 0. Guardrails first: refused messages never reach retrieval or the LLM.
+    decision = classify(req.message)
+    if not decision.allow:
+        print(f"[chat] guardrail category={decision.category} escalate={decision.escalate}")
+        return ChatResponse(
+            reply=decision.safe_reply or "",
+            retrieval="skipped",
+            provider="guardrail",
+            category=decision.category,
+            refusal=True,
+            escalate=decision.escalate,
+        )
+
     _check_rate_limit(user_id)
 
-    # 1–2. Retrieval (embedding local, search via match_chunks RPC).
+    # 1. Hybrid retrieval + rerank.
     chunks: list[dict] = []
     retrieval = "ok"
     try:
-        hits = store.match(embed_query(req.message), top_k=TOP_K)
-        chunks = [
-            {
-                "content": h["content"],
-                "source": h["source"],
-                "page": h.get("page"),
-                "heading": h.get("heading"),
-            }
-            for h in hits
-        ]
+        chunks = retrieve(req.message, top_k=RAG_TOP_K)
         if not chunks:
             # Distinguish "kb never ingested" from "query simply matched nothing".
             retrieval = "no_context" if store.count_chunks() > 0 else "kb_unavailable"
     except Exception as e:  # schema.sql not run, DB down, embedding missing
-        print(f"[chat] retrieval failed: {e}")
+        print(f"[chat] retrieval failed: {type(e).__name__}")
         retrieval = "kb_unavailable"
 
-    # 3. Answer.
+    # 2. No citation → no claim.
+    if not chunks:
+        return ChatResponse(
+            reply=NO_SOURCE_REPLY, retrieval=retrieval, provider="none",
+            category="no_source", refusal=True,
+        )
+
+    # 3. Structured answer.
     system, messages = build_messages(
         message=req.message,
         history=[t.model_dump() for t in req.history],
@@ -114,36 +137,46 @@ async def chat(
         chunks=chunks,
     )
     try:
-        reply = llm.complete(system, messages)
-    except RuntimeError as e:
-        # Misconfiguration (no API key) or quota/provider failure.
-        print(f"[chat] LLM failed: {e}")
+        raw = llm.complete(system + JSON_INSTRUCTIONS, messages, json_mode=True)
+    except Exception as e:
+        if not (isinstance(e, RuntimeError) or llm.is_retryable(e)):
+            print(f"[chat] LLM error: {type(e).__name__}")
+            raise HTTPException(status_code=502, detail="LLM request failed.")
+        # Misconfiguration (no API key), quota (429), provider down (5xx) or timeout.
+        print(f"[chat] LLM failed: {type(e).__name__}")
         raise HTTPException(
             status_code=503,
             detail="Assistant temporarily unavailable — check backend/.env LLM key or free-tier quota.",
             headers={"Retry-After": "60"},
         )
-    except Exception as e:
-        print(f"[chat] LLM error: {e}")
-        raise HTTPException(status_code=502, detail="LLM request failed.")
 
-    # 4. Citations — numbered to match the [1] markers in the prompt/reply.
+    # 4. Validate citations; keep only the sources actually used.
+    result = validate(raw, n_sources=len(chunks))
+    print(
+        f"[chat] answered refs={result.used_refs} dropped={result.dropped_claims} "
+        f"parse_ok={result.parse_ok} refusal={result.refusal}"
+    )
     citations = []
     for i, c in enumerate(chunks, start=1):
-        snippet = " ".join(c["content"].split())[:160]
+        if i not in result.used_refs:
+            continue
         citations.append(
             Citation(
                 ref=i,
                 source=c["source"],
                 page=c.get("page"),
                 heading=c.get("heading"),
-                snippet=snippet,
+                verification_note=c.get("verification_note"),
+                snippet=" ".join(c["content"].split())[:160],
             )
         )
 
     return ChatResponse(
-        reply=reply,
+        reply=result.reply,
         citations=citations,
         retrieval=retrieval,
         provider=llm.provider_name(),
+        category="no_source" if result.refusal else "allow",
+        refusal=result.refusal,
+        escalate=result.escalate,
     )
