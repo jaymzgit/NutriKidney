@@ -19,6 +19,10 @@ export type NewMealItem = {
 };
 
 export type CreateMealInput = {
+  /** Client-generated UUID — makes retries idempotent (offline queue). */
+  id?: string;
+  /** Defaults to now; the offline queue keeps the original time. */
+  logged_at?: string;
   method: "scan" | "voice" | "manual";
   risk_level?: "safe" | "caution" | "danger" | null;
   notes?: string | null;
@@ -88,32 +92,47 @@ async function uploadMealPhoto(
   }
 }
 
+/** Signed-in user id from the local session (works offline, unlike getUser()). */
+export async function currentUserId(): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  const id = data.session?.user.id;
+  if (!id) throw new Error("Not signed in");
+  return id;
+}
+
+/**
+ * Insert a meal + items. Safe to retry with the same `id`: the meal row is
+ * upserted and its items are replaced, so a queued meal syncs exactly once.
+ */
 export async function createMeal(input: CreateMealInput): Promise<string> {
   if (input.items.length === 0) throw new Error("Meal needs at least one item");
 
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
-  if (userErr || !userData.user) throw new Error("Not signed in");
-  const user_id = userData.user.id;
+  const user_id = await currentUserId();
+  const now = input.logged_at ?? new Date().toISOString();
 
-  const now = new Date().toISOString();
-
-  const { data: meal, error: mealErr } = await supabase
-    .from("meal_logs")
-    .insert({
-      user_id,
-      method: input.method,
-      risk_level: input.risk_level ?? null,
-      notes: input.notes ?? null,
-      logged_at: now,
-    })
-    .select("id")
-    .single();
+  const row = {
+    ...(input.id ? { id: input.id } : {}),
+    user_id,
+    method: input.method,
+    risk_level: input.risk_level ?? null,
+    notes: input.notes ?? null,
+    logged_at: now,
+  };
+  const { data: meal, error: mealErr } = input.id
+    ? await supabase.from("meal_logs").upsert(row, { onConflict: "id" }).select("id").single()
+    : await supabase.from("meal_logs").insert(row).select("id").single();
 
   if (mealErr || !meal) {
     throw new Error(mealErr?.message || "Failed to create meal log");
   }
 
   const meal_id = meal.id as string;
+
+  // Replace items so a retry after a half-finished sync never duplicates them.
+  if (input.id) {
+    const { error: clearErr } = await supabase.from("meal_items").delete().eq("meal_id", meal_id);
+    if (clearErr) throw new Error(clearErr.message);
+  }
 
   const itemsRows = input.items.map((it) => ({
     meal_id,
@@ -135,7 +154,7 @@ export async function createMeal(input: CreateMealInput): Promise<string> {
     .insert(itemsRows);
 
   if (itemsErr) {
-    // Best-effort rollback
+    // Best-effort rollback (a queued retry re-creates it with the same id)
     await supabase.from("meal_logs").delete().eq("id", meal_id);
     throw new Error(itemsErr.message || "Failed to insert meal items");
   }
