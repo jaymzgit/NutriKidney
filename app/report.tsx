@@ -85,7 +85,7 @@ export default function DoctorReport() {
         {KIDNEY_NUTRIENTS.map((n) => (
           <View key={n.key} className="flex-row justify-between py-1">
             <Text className="text-body text-foreground">{n.label}</Text>
-            <Text className="text-body font-bold text-foreground">
+            <Text className="flex-1 ml-3 text-right text-body font-bold text-foreground">
               ~{Math.round(summary.avg[n.key])} / {limits[n.key]} {n.unit}
               <Text className="text-caption font-normal text-muted-foreground">
                 {"  "}over on {summary.overDays[n.key]} day{summary.overDays[n.key] === 1 ? "" : "s"}

@@ -26,9 +26,7 @@ export default function ListRow({
       className={`flex-row items-center bg-card rounded-md border border-border p-4 active:opacity-80 ${className}`}
       style={shadow}
     >
-      <View className="h-12 w-12 rounded-sm bg-primary-soft items-center justify-center">
-        <Icon size={20} color={colors.primary} strokeWidth={2.25} />
-      </View>
+      <Icon size={20} color={colors.primary} />
       <View className="flex-1 ml-4">
         <Text className="text-body font-bold text-foreground">{title}</Text>
         {subtitle ? (

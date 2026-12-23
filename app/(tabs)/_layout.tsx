@@ -1,128 +1,49 @@
+import { useEffect, useMemo, useState } from "react";
+import { Keyboard } from "react-native";
 import { Tabs } from "expo-router";
-import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Camera, Clock, Home, MessageCircle, User } from "lucide-react-native";
-import type { LucideIcon } from "lucide-react-native";
-import { tokens, useTheme } from "@/lib/theme";
-
-function TabIcon({
-  Icon,
-  color,
-  focused,
-}: {
-  Icon: LucideIcon;
-  color: string;
-  focused: boolean;
-}) {
-  return <Icon size={24} color={color} strokeWidth={focused ? 2.5 : 2} />;
-}
-
-function CenterTabButton({ onPress, accessibilityState }: any) {
-  const { colors } = useTheme();
-  const focused = accessibilityState?.selected;
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="tab"
-      accessibilityLabel="Log a meal"
-      accessibilityState={{ selected: !!focused }}
-      className="flex-1 items-center justify-center -mt-5"
-    >
-      <View
-        className="h-14 w-14 rounded-full items-center justify-center bg-primary border-4 border-card"
-        style={{
-          shadowColor: colors.shadow,
-          shadowOpacity: 0.2,
-          shadowRadius: 10,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 6,
-        }}
-      >
-        <Camera size={24} color={colors.primaryForeground} strokeWidth={2.5} />
-      </View>
-      <Text
-        allowFontScaling={false}
-        className={`text-caption font-bold ${
-          focused ? "text-primary" : "text-muted-foreground"
-        }`}
-      >
-        Log meal
-      </Text>
-    </Pressable>
-  );
-}
+import FloatingTabBar, { TAB_BAR_HEIGHT } from "@/components/FloatingTabBar";
+import { TabBarContext } from "@/lib/tabBar";
+import { useTheme } from "@/lib/theme";
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
-  const { colors, textScale } = useTheme();
+  const { colors } = useTheme();
+  const [hidden, setHidden] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    const subs = [
+      Keyboard.addListener("keyboardDidShow", () => setKeyboardOpen(true)),
+      Keyboard.addListener("keyboardDidHide", () => setKeyboardOpen(false)),
+    ];
+    return () => subs.forEach((s) => s.remove());
+  }, []);
+
+  const visible = !hidden && !keyboardOpen;
+  const bottom = Math.max(insets.bottom, 12);
+  const ctx = useMemo(
+    () => ({ space: visible ? TAB_BAR_HEIGHT + bottom : 0, setHidden }),
+    [visible, bottom]
+  );
+
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        lazy: false,
-        freezeOnBlur: false,
-        tabBarHideOnKeyboard: true,
-        // Labels are fixed-size so five tabs never overflow; they're already large.
-        tabBarAllowFontScaling: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.mutedForeground,
-        sceneStyle: { backgroundColor: colors.background },
-        tabBarStyle: {
-          height: 64 + insets.bottom,
-          paddingBottom: 8 + insets.bottom,
-          paddingTop: 6,
-          backgroundColor: colors.card,
-          borderTopColor: colors.border,
-        },
-        tabBarLabelStyle: {
-          fontSize: tokens.fontSize.caption[0] * Math.min(textScale, 1.15),
-          fontWeight: tokens.fontWeight.bold,
-        },
-      }}
-    >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: "Home",
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon Icon={Home} color={color} focused={focused} />
-          ),
+    <TabBarContext.Provider value={ctx}>
+      <Tabs
+        tabBar={(props) => (visible ? <FloatingTabBar {...props} bottom={bottom} /> : null)}
+        screenOptions={{
+          headerShown: false,
+          lazy: false,
+          freezeOnBlur: false,
+          sceneStyle: { backgroundColor: colors.background },
         }}
-      />
-      <Tabs.Screen
-        name="history"
-        options={{
-          title: "History",
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon Icon={Clock} color={color} focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="scan"
-        options={{
-          title: "Log Meal",
-          tabBarButton: (props) => <CenterTabButton {...props} />,
-        }}
-      />
-      <Tabs.Screen
-        name="chat"
-        options={{
-          title: "Chat",
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon Icon={MessageCircle} color={color} focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: "Profile",
-          tabBarIcon: ({ color, focused }) => (
-            <TabIcon Icon={User} color={color} focused={focused} />
-          ),
-        }}
-      />
-    </Tabs>
+      >
+        <Tabs.Screen name="index" options={{ title: "Home" }} />
+        <Tabs.Screen name="history" options={{ title: "History" }} />
+        <Tabs.Screen name="scan" options={{ title: "Log", tabBarAccessibilityLabel: "Log a meal" }} />
+        <Tabs.Screen name="chat" options={{ title: "Chat" }} />
+        <Tabs.Screen name="profile" options={{ title: "Profile" }} />
+      </Tabs>
+    </TabBarContext.Provider>
   );
 }

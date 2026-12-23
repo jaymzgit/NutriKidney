@@ -13,11 +13,11 @@ import type { Palette } from "@/lib/theme";
 
 type Tone = "info" | "caution" | "danger" | "success";
 
-const TONES: Record<Tone, { icon: LucideIcon; fg: keyof Palette; box: string; text: string }> = {
-  info: { icon: Info, fg: "info", box: "bg-info-soft border-info/30", text: "text-info" },
-  caution: { icon: AlertTriangle, fg: "caution", box: "bg-caution-soft border-caution/30", text: "text-caution" },
-  danger: { icon: AlertOctagon, fg: "danger", box: "bg-danger-soft border-danger/30", text: "text-danger" },
-  success: { icon: CheckCircle2, fg: "primary", box: "bg-primary-soft border-primary/30", text: "text-primary" },
+const TONES: Record<Tone, { icon: LucideIcon; fg: keyof Palette; box: string }> = {
+  info: { icon: Info, fg: "info", box: "bg-info-soft" },
+  caution: { icon: AlertTriangle, fg: "caution", box: "bg-caution-soft" },
+  danger: { icon: AlertOctagon, fg: "danger", box: "bg-danger-soft" },
+  success: { icon: CheckCircle2, fg: "primary", box: "bg-primary-soft" },
 };
 
 /** Inline message. Pass `onPress` to make the whole banner a link. */
@@ -44,10 +44,10 @@ export default function Banner({
 
   const body = (
     <>
-      <Icon size={20} color={colors[t.fg]} strokeWidth={2.25} />
+      <Icon size={20} color={colors[t.fg]} />
       <View className="flex-1 ml-3">
         {title ? (
-          <Text className={`text-body font-bold ${t.text}`}>{title}</Text>
+          <Text className="text-body font-bold text-foreground">{title}</Text>
         ) : null}
         {message ? (
           <Text className={`text-caption text-foreground ${title ? "mt-1" : ""}`}>
@@ -60,7 +60,7 @@ export default function Banner({
     </>
   );
 
-  const cls = `flex-row items-center rounded-md border p-4 ${t.box} ${className}`;
+  const cls = `flex-row items-center rounded-md p-4 ${t.box} ${className}`;
 
   return onPress ? (
     <Pressable

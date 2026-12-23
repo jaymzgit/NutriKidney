@@ -53,7 +53,8 @@
       ],
       "react-native-fast-tflite",
       "./plugins/withNoCompressTflite",
-      "expo-asset"
+      "expo-asset",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

@@ -1,10 +1,11 @@
 import { Alert, Image, Pressable, Text, View } from "react-native";
-import { ChevronDown, ChevronUp, Trash2, Utensils } from "lucide-react-native";
+import { ChevronDown, ChevronUp, Trash2 } from "lucide-react-native";
 import { useTheme } from "@/lib/theme";
 import { approx, approxNumber, approxPortion } from "@/lib/estimate";
 import type { Meal } from "./MealCard";
 import { METHOD_META, formatMealTime } from "./MealCard";
-import StatusBadge from "./StatusBadge";
+import StatusBadge, { toStatus } from "./StatusBadge";
+import { MealPlate } from "./Plate";
 import Button from "./Button";
 
 const nutrientRows: { key: "potassium" | "phosphorus" | "sodium" | "protein"; label: string; unit: string }[] = [
@@ -50,28 +51,19 @@ export default function MealHistoryItem({
         accessibilityHint={isExpanded ? "Hides meal details" : "Shows meal details"}
         className="flex-row items-center px-4 py-4 active:bg-muted"
       >
-        {photoUrl ? (
-          <Image
-            source={{ uri: photoUrl }}
-            style={{ width: 48, height: 48, borderRadius: 12 }}
-          />
-        ) : (
-          <View className="h-12 w-12 rounded-sm bg-muted items-center justify-center">
-            <Utensils size={20} color={colors.mutedForeground} />
-          </View>
-        )}
+        <MealPlate photo={photo} level={toStatus(meal.risk_level)} />
         <View className="flex-1 min-w-0 ml-4">
           <Text className="text-body font-bold text-foreground" numberOfLines={2}>
             {itemNames}
           </Text>
-          <Text className="text-caption text-muted-foreground mt-1">
+          <Text className="text-caption text-muted-foreground">
             {mealTime} · {approx(totalCal, "kcal")}
           </Text>
           {meal.pending ? (
             <Text className="text-caption font-bold text-caution mt-1">Waiting to sync</Text>
           ) : null}
           {meal.risk_level ? (
-            <StatusBadge level={meal.risk_level} className="mt-2" />
+            <StatusBadge level={meal.risk_level} className="mt-1" />
           ) : null}
         </View>
         <View className="ml-2">
@@ -95,7 +87,7 @@ export default function MealHistoryItem({
           ) : null}
 
           <Text className="text-caption text-muted-foreground mt-2">
-            Logged by {method.label.toLowerCase()}
+            {method.label}
           </Text>
 
           {meal.meal_items && meal.meal_items.length > 0 ? (
@@ -126,13 +118,11 @@ export default function MealHistoryItem({
                 meal.meal_items?.reduce((a, i) => a + ((i as any)[key] || 0), 0) ??
                 0;
               return (
-                <View key={key} className="w-1/2 px-1 mb-2">
-                  <View className="bg-muted rounded-sm px-4 py-3">
-                    <Text className="text-caption text-muted-foreground">{label}</Text>
-                    <Text className="text-body font-bold text-foreground">
-                      {approx(val, unit)}
-                    </Text>
-                  </View>
+                <View key={key} className="w-1/2 px-1 py-2">
+                  <Text className="text-caption text-muted-foreground">{label}</Text>
+                  <Text className="text-body font-bold text-foreground">
+                    {approx(val, unit)}
+                  </Text>
                 </View>
               );
             })}
@@ -150,7 +140,7 @@ export default function MealHistoryItem({
               className="mt-4"
               onPress={() =>
                 Alert.alert(
-                  "Delete Meal",
+                  "Delete meal?",
                   "Remove this meal log? This cannot be undone.",
                   [
                     { text: "Cancel", style: "cancel" },

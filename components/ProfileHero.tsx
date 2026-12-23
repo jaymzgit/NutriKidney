@@ -1,8 +1,7 @@
 import { Pressable, Text, View } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { ChevronRight, Sparkles } from "lucide-react-native";
+import { ChevronRight } from "lucide-react-native";
 import { useTheme } from "@/lib/theme";
-import HeroCard from "./HeroCard";
+import Card from "./Card";
 
 /** Profile header card: who you are, your stage, and level / XP progress. */
 export default function ProfileHero({
@@ -32,10 +31,10 @@ export default function ProfileHero({
   const pct = xpNext > xpFloor ? Math.min(1, (xp - xpFloor) / (xpNext - xpFloor)) : 0;
 
   return (
-    <HeroCard>
+    <Card className="mb-4">
       <View className="flex-row items-center">
-        <View className="h-16 w-16 rounded-full items-center justify-center bg-primary">
-          <Text className="text-display font-bold text-primary-foreground">{initial}</Text>
+        <View className="h-16 w-16 rounded-full items-center justify-center bg-hero">
+          <Text className="text-display font-bold text-hero-foreground">{initial}</Text>
         </View>
         <View className="ml-4 flex-1">
           <Text className="text-title font-bold text-foreground" numberOfLines={1}>
@@ -46,9 +45,7 @@ export default function ProfileHero({
               {email}
             </Text>
           ) : null}
-          <View className="self-start rounded-full px-3 py-1 mt-2 bg-primary-soft">
-            <Text className="text-caption font-bold text-primary">{stage}</Text>
-          </View>
+          <Text className="text-caption font-bold text-primary mt-1">{stage}</Text>
         </View>
       </View>
 
@@ -56,35 +53,21 @@ export default function ProfileHero({
         onPress={onPressLevel}
         accessibilityRole="button"
         accessibilityLabel={`Level ${level}, ${levelName}. ${xp} XP, ${xpNext - xp} to the next level. Open achievements`}
-        className="rounded-md p-4 mt-4 bg-gold-soft border border-gold/30 active:opacity-80"
+        className="border-t border-border pt-4 mt-5 active:opacity-70"
       >
         <View className="flex-row items-center">
-          <View className="h-8 w-8 rounded-full bg-gold items-center justify-center">
-            <Sparkles size={16} color={colors.card} />
-          </View>
-          <Text className="flex-1 ml-2 text-body font-bold text-foreground" numberOfLines={1}>
+          <Text className="flex-1 text-body font-bold text-foreground" numberOfLines={1}>
             Level {level} · {levelName}
           </Text>
-          <ChevronRight size={18} color={colors.gold} />
+          <ChevronRight size={20} color={colors.mutedForeground} />
         </View>
-        <View className="h-3 rounded-full overflow-hidden mt-3 bg-card">
-          <View style={{ width: `${pct * 100}%`, height: "100%" }}>
-            <Svg width="100%" height="100%">
-              <Defs>
-                <LinearGradient id="xp" x1="0" y1="0" x2="1" y2="0">
-                  <Stop offset="0" stopColor={colors.gold} />
-                  <Stop offset="0.5" stopColor={colors.phosphorus} />
-                  <Stop offset="1" stopColor={colors.potassium} />
-                </LinearGradient>
-              </Defs>
-              <Rect width="100%" height="100%" rx={6} fill="url(#xp)" />
-            </Svg>
-          </View>
+        <View className="h-2 rounded-full overflow-hidden mt-3 bg-muted">
+          <View className="h-full rounded-full bg-primary" style={{ width: `${pct * 100}%` }} />
         </View>
-        <Text className="text-caption text-foreground mt-2">
-          <Text className="font-bold">{xp} XP</Text> · {xpNext - xp} XP to level {level + 1}
+        <Text className="text-caption text-muted-foreground mt-2">
+          {xp} XP · {xpNext - xp} XP to level {level + 1}
         </Text>
       </Pressable>
-    </HeroCard>
+    </Card>
   );
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { CheckCircle2, ChevronDown, ChevronUp, Circle, Swords } from "lucide-react-native";
+import { CheckCircle2, ChevronDown, ChevronUp, Circle } from "lucide-react-native";
 import Card from "./Card";
 import SectionTitle from "./SectionTitle";
 import { useTheme } from "@/lib/theme";
@@ -25,28 +25,24 @@ export default function QuestList({ quests }: { quests: Quest[] }) {
   return (
     <Card className="mb-4">
       <SectionTitle
-        icon={Swords}
-        tone="gold"
         title="Today's quests"
         action={
-          <View className="bg-gold-soft rounded-full px-3 py-1">
-            <Text className="text-caption font-bold text-gold">
-              {earned}/{all} XP
-            </Text>
-          </View>
+          <Text className="text-caption text-muted-foreground">
+            {earned} / {all} XP
+          </Text>
         }
       />
-      <View className="h-2 bg-gold-soft rounded-full overflow-hidden mb-2">
+      <View className="h-2 bg-muted rounded-full overflow-hidden mb-2">
         <View
           style={{
             width: `${quests.length ? (done / quests.length) * 100 : 0}%`,
             height: "100%",
-            backgroundColor: colors.gold,
+            backgroundColor: colors.primary, borderRadius: 999,
           }}
         />
       </View>
       <Text className="text-caption text-muted-foreground mb-2">
-        {done === quests.length ? "All quests done today!" : `${done} of ${quests.length} done`}
+        {done === quests.length ? "All quests done today" : `${done} of ${quests.length} done`}
       </Text>
       {shown.map((q) => {
         const Icon = q.icon;
@@ -68,7 +64,7 @@ export default function QuestList({ quests }: { quests: Quest[] }) {
             >
               {q.title}
             </Text>
-            <Text className={`text-caption font-bold ${q.done ? "text-primary" : "text-gold"}`}>
+            <Text className={`text-caption font-bold ${q.done ? "text-primary" : "text-muted-foreground"}`}>
               {q.done ? "Done" : `+${q.xp} XP`}
             </Text>
           </View>
@@ -80,10 +76,10 @@ export default function QuestList({ quests }: { quests: Quest[] }) {
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
           accessibilityLabel={open ? "Show fewer quests" : `Show ${hidden} more quests`}
-          className="flex-row items-center justify-center min-h-touch mt-1 rounded-full bg-gold-soft active:opacity-80"
+          className="flex-row items-center justify-center min-h-touch mt-2 -mb-3 border-t border-border active:opacity-70"
         >
-          <Text className="text-caption font-bold text-gold mr-1">{open ? "Show less" : `+${hidden} more`}</Text>
-          {open ? <ChevronUp size={18} color={colors.gold} /> : <ChevronDown size={18} color={colors.gold} />}
+          <Text className="text-caption font-bold text-primary mr-1">{open ? "Show less" : `+${hidden} more`}</Text>
+          {open ? <ChevronUp size={18} color={colors.primary} /> : <ChevronDown size={18} color={colors.primary} />}
         </Pressable>
       ) : null}
     </Card>

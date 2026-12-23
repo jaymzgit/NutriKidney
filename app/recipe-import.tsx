@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Alert, Linking, Pressable, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
-import { Download, ExternalLink, Link2, Save } from "lucide-react-native";
+import { Download, ExternalLink, Save } from "lucide-react-native";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
@@ -56,7 +56,7 @@ export default function RecipeImport() {
 
       {!draft ? (
         <Card className="mb-4">
-          <SectionTitle icon={Link2} title="From a web page" />
+          <SectionTitle title="From a web page" />
           <TextField
             label="Recipe link"
             value={url}

@@ -34,7 +34,6 @@ export default function ResetPassword() {
 
   return (
     <AuthLayout
-      icon={Lock}
       title="New password"
       subtitle="Choose a new password for your account"
     >

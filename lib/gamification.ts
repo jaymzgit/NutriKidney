@@ -11,7 +11,6 @@ import {
   Droplets,
   Flame,
   Leaf,
-  Sparkles,
   Star,
   Trophy,
   Utensils,
@@ -195,11 +194,7 @@ export type Badge = {
   progress: number;
   target: number;
   earned: boolean;
-  /** Badge colour once unlocked. */
-  tone: BadgeTone;
 };
-
-export type BadgeTone = "gold" | "phosphorus" | "caution" | "potassium" | "sodium" | "info" | "protein" | "primary" | "fluid";
 
 export function computeBadges(
   meals: Meal[],
@@ -217,18 +212,18 @@ export function computeBadges(
   const swaps = meals.filter(hasSaltSwap).length;
 
   const defs: Omit<Badge, "earned">[] = [
-    { key: "first", title: "Makan Time!", description: "Log your first meal", icon: Sparkles, progress: meals.length, target: 1, tone: "fluid" },
-    { key: "streak3", title: "Hat-Trick Hero", description: "Log meals 3 days in a row", icon: Flame, progress: longestStreak, target: 3, tone: "phosphorus" },
-    { key: "streak7", title: "Seven-Day Sizzle", description: "Log meals 7 days in a row", icon: Flame, progress: longestStreak, target: 7, tone: "caution" },
-    { key: "streak30", title: "Kidney Legend", description: "Log meals 30 days in a row", icon: Trophy, progress: longestStreak, target: 30, tone: "potassium" },
-    { key: "scan5", title: "Snap Happy", description: "Scan 5 meals with the camera", icon: Camera, progress: scans, target: 5, tone: "sodium" },
-    { key: "meals25", title: "Food Diary Pro", description: "Log 25 meals", icon: CalendarCheck, progress: meals.length, target: 25, tone: "info" },
-    { key: "salt1", title: "Salt Rebel", description: "Cook a meal with herbs or lemon instead of salt", icon: Leaf, progress: swaps, target: 1, tone: "protein" },
-    { key: "salt10", title: "Herb Wizard", description: "Cook 10 meals with herbs instead of salt", icon: Leaf, progress: swaps, target: 10, tone: "primary" },
+    { key: "first", title: "Makan Time", description: "Log your first meal", icon: Utensils, progress: meals.length, target: 1 },
+    { key: "streak3", title: "Hat-Trick Hero", description: "Log meals 3 days in a row", icon: Flame, progress: longestStreak, target: 3 },
+    { key: "streak7", title: "Seven-Day Sizzle", description: "Log meals 7 days in a row", icon: Flame, progress: longestStreak, target: 7 },
+    { key: "streak30", title: "Kidney Legend", description: "Log meals 30 days in a row", icon: Trophy, progress: longestStreak, target: 30 },
+    { key: "scan5", title: "Snap Happy", description: "Scan 5 meals with the camera", icon: Camera, progress: scans, target: 5 },
+    { key: "meals25", title: "Food Diary Pro", description: "Log 25 meals", icon: CalendarCheck, progress: meals.length, target: 25 },
+    { key: "salt1", title: "Salt Rebel", description: "Cook a meal with herbs or lemon instead of salt", icon: Leaf, progress: swaps, target: 1 },
+    { key: "salt10", title: "Herb Wizard", description: "Cook 10 meals with herbs instead of salt", icon: Leaf, progress: swaps, target: 10 },
     ...(hasStage
       ? [
-          { key: "good1", title: "Happy Kidneys", description: "Log 3+ meals in a day and stay within all limits", icon: Star, progress: goodDays, target: 1, tone: "fluid" as const },
-          { key: "good7", title: "Bean Team Captain", description: "Have 7 kidney-friendly days", icon: Award, progress: goodDays, target: 7, tone: "gold" as const },
+          { key: "good1", title: "Happy Kidneys", description: "Log 3+ meals in a day and stay within all limits", icon: Star, progress: goodDays, target: 1 },
+          { key: "good7", title: "Bean Team Captain", description: "Have 7 kidney-friendly days", icon: Award, progress: goodDays, target: 7 },
         ]
       : []),
   ];

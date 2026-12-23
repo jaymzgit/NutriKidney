@@ -16,87 +16,58 @@
 
 const palettes = {
   light: {
-    // Cool tinted page so white cards lift off it.
-    background: "#F3F6FA",
+    // Near-neutral greys with a trace of green: the content carries the colour.
+    background: "#F6F7F6",
     card: "#FFFFFF",
-    muted: "#EDF1F6",
-    foreground: "#1F2328",
-    mutedForeground: "#56606B",
-    border: "#E1E6EE",
-    input: "#8A929C",
+    muted: "#EEF1EF",
+    foreground: "#171A18",
+    mutedForeground: "#59615C",
+    border: "#E2E6E3",
+    input: "#868E89",
+    // Pandan green — the only accent.
     primary: "#0B6E4F",
     primaryForeground: "#FFFFFF",
-    primarySoft: "#E3F3EB",
-    // Additional accent colors for splash
-    accent: "#FF6B6B", // warm accent
-    accentSoft: "#FFE8E8",
-    secondary: "#1E3A8A", // deep blue accent
-    secondarySoft: "#EFF6FF",
+    primarySoft: "#E5F1EB",
+    // Status colours: only ever mean close to / over a limit.
     caution: "#8A4B00",
-    cautionSoft: "#FFF2DB",
+    cautionSoft: "#FBF1E0",
     danger: "#B42318",
     dangerForeground: "#FFFFFF",
-    dangerSoft: "#FDEBEA",
+    dangerSoft: "#FBECEA",
     info: "#1D5FA8",
-    infoSoft: "#E6F0FB",
-    // Playful per-topic hues (text-safe ≥ 4.5:1 on white and on their soft tint).
-    potassium: "#6D28D9",
-    potassiumSoft: "#F1EBFF",
-    phosphorus: "#C2410C",
-    phosphorusSoft: "#FFEEE2",
-    sodium: "#1D4ED8",
-    sodiumSoft: "#E7EEFF",
-    protein: "#047857",
-    proteinSoft: "#E2F6EE",
-    fluid: "#0E7490",
-    fluidSoft: "#E0F4F9",
-    gold: "#935904",
-    goldSoft: "#FEF5D6",
-    // HeroCard colour wash (score + profile cards): green → indigo.
-    heroFrom: "#0B6E4F",
-    heroVia: "#0E7490",
-    heroTo: "#4338CA",
-    shadow: "#1F2A44",
+    infoSoft: "#EAF1F9",
+    // Water, on the fluid tracker only.
+    fluid: "#0E6A85",
+    fluidSoft: "#E3F1F5",
+    // Home's day plate: a white enamel plate on a banana-leaf green panel.
+    hero: "#0B5A41",
+    heroForeground: "#FFFFFF",
+    plate: "#FFFFFF",
+    shadow: "#101512",
   },
   dark: {
-    // Blue-grey rather than pure black; accents toned down so nothing glares.
-    background: "#0F1418",
-    card: "#182027",
-    muted: "#212A32",
-    foreground: "#E6EAEE",
-    mutedForeground: "#A3ADB7",
-    border: "#2A343D",
-    input: "#76818C",
-    primary: "#4DB487",
+    background: "#121413",
+    card: "#1B1E1C",
+    muted: "#262A28",
+    foreground: "#EAEDEB",
+    mutedForeground: "#A5ADA8",
+    border: "#2D322F",
+    input: "#78817C",
+    primary: "#5BBE93",
     primaryForeground: "#06140E",
-    primarySoft: "#16302A",
-    // Additional accent colors for splash
-    accent: "#E8807A",
-    accentSoft: "#3A1C1C",
-    secondary: "#6E9BE0",
-    secondarySoft: "#1A2640",
+    primarySoft: "#1B332A",
     caution: "#E2B062",
-    cautionSoft: "#33281A",
+    cautionSoft: "#33291B",
     danger: "#EC8F87",
     dangerForeground: "#2A0907",
-    dangerSoft: "#3A1E1D",
+    dangerSoft: "#3A211F",
     info: "#86B3E3",
-    infoSoft: "#182A3C",
-    potassium: "#AE9FEA",
-    potassiumSoft: "#262240",
-    phosphorus: "#E8A873",
-    phosphorusSoft: "#35261A",
-    sodium: "#8BB2E8",
-    sodiumSoft: "#1A2740",
-    protein: "#5FC49E",
-    proteinSoft: "#15302A",
+    infoSoft: "#1C2A39",
     fluid: "#62C3D3",
-    fluidSoft: "#132F37",
-    gold: "#DDB85A",
-    goldSoft: "#332B17",
-    heroFrom: "#155E47",
-    heroVia: "#14505F",
-    heroTo: "#33307A",
+    fluidSoft: "#183037",
+    hero: "#143D2F",
+    heroForeground: "#F1F6F3",
+    plate: "#1B1E1C",
     shadow: "#000000",
   },
 };
@@ -113,7 +84,7 @@ const fixed = {
 
 /**
  * Type scale — max 4 sizes, 2 weights. [fontSize, lineHeight, letterSpacing] in px.
- * Modern/Airbnb-like: compact body, big tight headlines, semibold (not heavy) emphasis.
+ * Figtree: compact body, larger headlines, semibold (not heavy) emphasis.
  * Still never below 14px for older readers.
  */
 const fontSize = {
@@ -123,7 +94,8 @@ const fontSize = {
   display: [28, 34, -0.5],
 };
 
-const fontWeight = /** @type {const} */ ({ normal: "400", bold: "600" });
+/** Figtree files, loaded in app/_layout.tsx. The file sets the weight, so never pair these with fontWeight. */
+const font = { normal: "Figtree_400Regular", bold: "Figtree_600SemiBold" };
 
 /** 8-point grid. */
 const space = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 };
@@ -147,4 +119,4 @@ const textScales = [
   { value: 1.3, label: "Largest" },
 ];
 
-module.exports = { palettes, fixed, fontSize, fontWeight, space, radius, touch, remBase, textScales };
+module.exports = { palettes, fixed, fontSize, font, space, radius, touch, remBase, textScales };

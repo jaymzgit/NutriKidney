@@ -16,7 +16,7 @@ export default function SearchBar({
   const { colors, shadow } = useTheme();
   return (
     <View
-      className={`flex-row items-center bg-card rounded-full border border-border pl-4 ${className}`}
+      className={`flex-row items-center bg-card rounded-sm border border-border pl-4 ${className}`}
       style={shadow}
     >
       <Search size={20} color={colors.mutedForeground} />

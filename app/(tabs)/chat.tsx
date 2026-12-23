@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Animated,
+  Keyboard,
   Linking,
   Pressable,
   ScrollView,
@@ -20,7 +21,6 @@ import {
   RotateCcw,
   Send,
   ShieldCheck,
-  Sparkles,
 } from "lucide-react-native";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
@@ -31,6 +31,7 @@ import Banner from "@/components/Banner";
 import { useOfflineSync } from "@/lib/offlineQueue";
 import { useAuth } from "@/lib/AuthContext";
 import { useTheme } from "@/lib/theme";
+import { useTabBar } from "@/lib/tabBar";
 import {
   ASSISTANT_GREETING,
   SUGGESTED_QUESTIONS,
@@ -45,15 +46,6 @@ function formatTime(iso: string) {
     minute: "2-digit",
     hour12: true,
   });
-}
-
-function AssistantAvatar() {
-  const { colors } = useTheme();
-  return (
-    <View className="h-10 w-10 rounded-full bg-primary-soft items-center justify-center mr-2 mt-1">
-      <Sparkles size={20} color={colors.primary} />
-    </View>
-  );
 }
 
 /** Collapsed "Sources" card: snippet, heading and verification note per source (W6.2). */
@@ -103,11 +95,11 @@ function CitationChips({ citations }: { citations: NonNullable<ChatMessage["cita
       {citations.map((c) => (
         <View
           key={c.ref}
-          className="bg-primary-soft border border-border rounded-full px-2.5 py-1 mr-1.5 mb-1"
+          className="bg-muted rounded-sm px-3 py-1 mr-2 mb-2"
           accessible
           accessibilityLabel={`Source ${c.ref}: ${c.source}${c.page ? `, page ${c.page}` : ""}`}
         >
-          <Text className="text-caption text-primary" numberOfLines={1}>
+          <Text className="text-caption text-foreground" numberOfLines={1}>
             [{c.ref}] {c.source}
             {c.page ? ` p.${c.page}` : ""}
             {c.heading ? ` · ${c.heading}` : ""}
@@ -127,8 +119,7 @@ function Bubble({ message }: { message: ChatMessage }) {
       accessible
       accessibilityLabel={`${isUser ? "You" : "Assistant"} said: ${message.text}`}
     >
-      {!isUser ? <AssistantAvatar /> : null}
-      <View className="max-w-[85%]">
+      <View className="max-w-[88%]">
         <View
           className={`px-4 py-3 rounded-lg ${
             isUser
@@ -162,8 +153,8 @@ function Bubble({ message }: { message: ChatMessage }) {
           {!isUser && (message.fromCache || message.canned) ? (
             <Text className="text-caption text-muted-foreground mt-2">
               {message.fromCache
-                ? "Saved answer from earlier — you're offline."
-                : "Offline quick answer — not checked against sources."}
+                ? "Saved answer from earlier — couldn't reach the assistant."
+                : "Couldn't reach the assistant. Quick answer, not checked against sources."}
             </Text>
           ) : null}
         </View>
@@ -205,7 +196,6 @@ function TypingIndicator() {
       accessibilityLabel="Assistant is typing"
       accessibilityLiveRegion="polite"
     >
-      <AssistantAvatar />
       <View className="flex-row items-center bg-card border border-border rounded-lg rounded-bl-sm px-4 py-4">
         {dots.map((d, i) => (
           <Animated.View
@@ -229,6 +219,7 @@ export default function Chat() {
   const { user } = useAuth();
   const { isOnline } = useOfflineSync();
   const { colors } = useTheme();
+  const { space } = useTabBar();
   const scrollRef = useRef<ScrollView>(null);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -263,6 +254,7 @@ export default function Chat() {
       const history = messages;
       setMessages((prev) => [...prev, userMsg]);
       setInput("");
+      Keyboard.dismiss();
       request(userMsg, history);
     },
     [messages, request, sending]
@@ -311,8 +303,12 @@ export default function Chat() {
       <ScrollView
         ref={scrollRef}
         className="flex-1"
-        contentContainerStyle={{ padding: 16, paddingBottom: 24 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
         keyboardShouldPersistTaps="handled"
+        onLayout={() => {
+          // The keyboard shrinks this list: keep the latest message in view.
+          if (messages.length > 0) scrollRef.current?.scrollToEnd({ animated: true });
+        }}
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
       >
         <MedicalDisclaimer />
@@ -375,7 +371,7 @@ export default function Chat() {
       </ScrollView>
 
       {/* Composer */}
-      <View className="flex-row items-end px-4 pt-2 pb-4 border-t border-border bg-background">
+      <View className="flex-row items-end px-[16px] pt-2" style={{ paddingBottom: 12 + space }}>
         <TextInput
           value={input}
           onChangeText={setInput}
@@ -384,7 +380,7 @@ export default function Chat() {
           selectionColor={colors.primary}
           accessibilityLabel="Your question"
           multiline
-          className="flex-1 min-h-[52px] rounded-md bg-card border border-input px-4 py-3 text-body text-foreground"
+          className="flex-1 min-h-[52px] rounded-lg bg-card border border-input px-4 py-3 text-body text-foreground"
           style={{ maxHeight: 128, textAlignVertical: "center" }}
         />
         <Pressable

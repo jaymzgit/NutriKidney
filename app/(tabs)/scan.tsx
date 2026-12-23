@@ -32,7 +32,6 @@ import {
   SearchX,
   Sun,
   Trash2,
-  Utensils,
   X,
 } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
@@ -61,6 +60,7 @@ import { getLimitsForStage } from "@/lib/ckdLimits";
 import { slotForTime, SLOT_LABEL, type KidneyTotals, type MealSlot } from "@/lib/mealTargets";
 import { swapFactors, swapsToNote, type SwapKey } from "@/lib/cookingSwaps";
 import { tokens, useTheme } from "@/lib/theme";
+import { useTabBar } from "@/lib/tabBar";
 import References from "@/components/References";
 
 /* ── Types ──────────────────────────────────────────── */
@@ -164,11 +164,11 @@ function PortionMethodNote() {
       </View>
       {open ? (
         <Text className="text-caption text-foreground mt-2">
-          We measure how much of the photo each food's box covers. A food
-          covering about 12% of the photo counts as one standard serving from
-          our Malaysian food database. Bigger or smaller boxes scale the
-          portion between half and double a serving. Nutrients then scale with
-          the portion. Camera distance and plate size change the result, so
+          We measure how much of the photo each food's box covers and compare it
+          with the usual size of that dish in our training photos. The usual
+          size counts as one standard serving from our Malaysian food database.
+          Bigger or smaller boxes scale the portion between half and double a
+          serving. Nutrients then scale with the portion. Camera distance and plate size change the result, so
           please adjust the portion with − and + if it looks wrong.
         </Text>
       ) : null}
@@ -181,7 +181,7 @@ function PortionMethodNote() {
 export default function ScanMeal() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { colors, textScale } = useTheme();
   const toast = useToast();
   const [active, setActive] = useState<ModeKey>("scan");
 
@@ -255,6 +255,16 @@ export default function ScanMeal() {
     [cart]
   );
   const factors = swapFactors(swaps);
+
+  // The camera and the review step use the whole screen, so the tab bar steps aside.
+  const { setHidden } = useTabBar();
+  const fullScreen = showCamera || (showReview && cart.length > 0);
+  useFocusEffect(
+    useCallback(() => {
+      setHidden(fullScreen);
+      return () => setHidden(false);
+    }, [fullScreen, setHidden])
+  );
 
   // Model preloaded at root layout — just track ready state
   useEffect(() => {
@@ -416,7 +426,7 @@ export default function ScanMeal() {
             (det.width * det.height) / (imageWidth * imageHeight);
           const portionScale = Math.max(
             0.5,
-            Math.min(2.0, areaFraction / 0.12)
+            Math.min(2.0, areaFraction / food.ref_area)
           );
 
           const portion = Math.round(food.portion_g * portionScale);
@@ -578,7 +588,7 @@ export default function ScanMeal() {
       setScanImageSize(null);
       setQuery("");
       setResults([]);
-      toast(queued ? "Saved on your phone — it will sync when you're online" : "Meal saved — well done!");
+      toast(queued ? "Saved on your phone — it will sync when you're online" : "Meal saved");
       router.navigate("/(tabs)");
     } catch (e: any) {
       Alert.alert("Error", e?.message || "Failed to log meal");
@@ -850,8 +860,8 @@ export default function ScanMeal() {
               />
             )}
 
-            <View className="flex-row mb-4">
-              <View className="flex-1 mr-2">
+            <View className="flex-row flex-wrap mb-4" style={{ gap: 12 }}>
+              <View className="flex-1" style={{ minWidth: 150 * textScale }}>
                 <Stepper
                   label="Portion"
                   value={approx(item.portion_g, "g")}
@@ -859,7 +869,7 @@ export default function ScanMeal() {
                   onPlus={() => adjustPortion(item.id, 5)}
                 />
               </View>
-              <View className="flex-1 ml-2">
+              <View className="flex-1" style={{ minWidth: 150 * textScale }}>
                 <Stepper
                   label="Servings"
                   value={`×${item.quantity}`}
@@ -881,7 +891,7 @@ export default function ScanMeal() {
                 { label: "Fat", val: approx(item.fat_g * item.quantity, "g") },
               ].map((n) => (
                 <View key={n.label} className="w-1/2 px-1 mb-2">
-                  <View className="bg-muted rounded-sm px-3 py-2">
+                  <View>
                     <Text className="text-caption text-muted-foreground">{n.label}</Text>
                     <Text className="text-body font-bold text-foreground">
                       {n.val}
@@ -960,14 +970,11 @@ export default function ScanMeal() {
       {/* ── Scan mode ──────────────────────────────── */}
       {active === "scan" && (
         <Card>
-          <View className="items-center mb-5">
-            <View className="h-14 w-14 rounded-full bg-accent-soft items-center justify-center mb-3">
-              <Camera size={24} color={colors.primary} />
-            </View>
-            <Text className="text-title font-bold text-foreground text-center">
+          <View className="mb-5">
+            <Text className="text-title font-bold text-foreground">
               Scan your plate
             </Text>
-            <Text className="text-body text-muted-foreground text-center mt-1">
+            <Text className="text-body text-muted-foreground mt-1">
               Take a photo and we'll find each food and check it against your limits.
             </Text>
           </View>
@@ -986,8 +993,8 @@ export default function ScanMeal() {
           </Button>
           <View className="flex-row items-center mt-4">
             <Sun size={20} color={colors.mutedForeground} />
-            <Text className="flex-1 text-caption text-muted-foreground ml-1">
-              Tip: good light and a photo from above give the best results.
+            <Text className="flex-1 text-caption text-muted-foreground ml-2">
+              Good light and a photo from above give the best results.
             </Text>
           </View>
         </Card>
@@ -1032,7 +1039,7 @@ export default function ScanMeal() {
                     onPress={() => searchFood(name)}
                     accessibilityRole="button"
                     accessibilityLabel={`Search for ${name}`}
-                    className="min-h-touch px-4 mr-2 mb-2 rounded-full bg-muted items-center justify-center active:opacity-70"
+                    className="min-h-touch px-4 mr-2 mb-2 rounded-sm bg-muted items-center justify-center active:opacity-70"
                   >
                     <Text className="text-body text-foreground">{name}</Text>
                   </Pressable>
@@ -1063,8 +1070,8 @@ export default function ScanMeal() {
                       {approxPortion(item.portion_g)} · {approx(item.calories, "kcal")}
                     </Text>
                   </View>
-                  <View className="h-12 px-4 rounded-full bg-primary flex-row items-center">
-                    <Plus size={20} color={colors.primaryForeground} strokeWidth={2.5} />
+                  <View className="h-12 px-4 rounded-sm bg-primary flex-row items-center">
+                    <Plus size={20} color={colors.primaryForeground} />
                     <Text className="text-caption font-bold text-primary-foreground ml-1">
                       Add
                     </Text>
@@ -1127,7 +1134,6 @@ export default function ScanMeal() {
       {cart.length > 0 && (
         <Card className="mt-4">
           <SectionTitle
-            icon={Utensils}
             title="Your meal"
             action={
               <Text className="text-body font-bold text-foreground">
@@ -1152,8 +1158,8 @@ export default function ScanMeal() {
                   onPress={() => removeFromCart(item.id)}
                 />
               </View>
-              <View className="flex-row">
-                <View className="flex-1 mr-2">
+              <View className="flex-row flex-wrap" style={{ gap: 12 }}>
+                <View className="flex-1" style={{ minWidth: 150 * textScale }}>
                   <Stepper
                     label="Portion"
                     value={approx(item.portion_g, "g")}
@@ -1161,7 +1167,7 @@ export default function ScanMeal() {
                     onPlus={() => adjustPortion(item.id, 5)}
                   />
                 </View>
-                <View className="flex-1 ml-2">
+                <View className="flex-1" style={{ minWidth: 150 * textScale }}>
                   <Stepper
                     label="Servings"
                     value={`×${item.quantity}`}
@@ -1218,7 +1224,7 @@ const styles = StyleSheet.create({
   topTitle: {
     color: tokens.fixed.white,
     fontSize: tokens.fontSize.title[0],
-    fontWeight: tokens.fontWeight.bold,
+    fontFamily: tokens.font.bold,
   },
   roundBtn: {
     width: 56,
@@ -1238,13 +1244,14 @@ const styles = StyleSheet.create({
   detectingTitle: {
     color: tokens.fixed.white,
     fontSize: tokens.fontSize.title[0],
-    fontWeight: tokens.fontWeight.bold,
+    fontFamily: tokens.font.bold,
     textAlign: "center",
     marginTop: 24,
   },
   detectingHint: {
     color: tokens.fixed.white,
     fontSize: tokens.fontSize.body[0],
+    fontFamily: tokens.font.normal,
     textAlign: "center",
     marginTop: 8,
   },
@@ -1260,6 +1267,7 @@ const styles = StyleSheet.create({
   cameraHint: {
     color: tokens.fixed.white,
     fontSize: tokens.fontSize.body[0],
+    fontFamily: tokens.font.normal,
     textAlign: "center",
     marginBottom: 16,
   },
@@ -1272,7 +1280,7 @@ const styles = StyleSheet.create({
   sideBtnText: {
     color: tokens.fixed.white,
     fontSize: tokens.fontSize.caption[0],
-    fontWeight: tokens.fontWeight.bold,
+    fontFamily: tokens.font.bold,
     marginTop: 4,
   },
   captureBtn: {
@@ -1310,7 +1318,7 @@ const styles = StyleSheet.create({
   freezeBtnText: {
     color: tokens.fixed.white,
     fontSize: tokens.fontSize.body[0],
-    fontWeight: tokens.fontWeight.bold,
+    fontFamily: tokens.font.bold,
   },
 
   // Bounding box overlay styles
@@ -1329,7 +1337,7 @@ const styles = StyleSheet.create({
   bboxLabelText: {
     color: tokens.fixed.white,
     fontSize: tokens.fontSize.caption[0],
-    fontWeight: tokens.fontWeight.bold,
+    fontFamily: tokens.font.bold,
     flexShrink: 0,
   },
 });

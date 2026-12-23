@@ -20,7 +20,7 @@ export default function ScreenHeader({
   right?: React.ReactNode;
 }) {
   return (
-    <View className="flex-row items-center pt-4 pb-4">
+    <View className="flex-row items-center pt-4 pb-2">
       {onBack ? (
         <IconButton
           icon={backIcon}
@@ -34,7 +34,7 @@ export default function ScreenHeader({
           {title}
         </Text>
         {subtitle ? (
-          <Text className="text-caption text-muted-foreground mt-1">{subtitle}</Text>
+          <Text className="text-caption text-muted-foreground">{subtitle}</Text>
         ) : null}
       </View>
       {right ? <View className="ml-2 flex-row items-center">{right}</View> : null}

@@ -100,6 +100,8 @@ Two apps in one repo:
 | expo-status-bar | ~3.0.9 | Status bar styling |
 | expo-crypto | ~15.0.9 | Crypto utilities |
 | @react-native-community/netinfo | 11.4.1 | Online/offline detection for the meal queue |
+| expo-blur | ~15.0.8 | Frosted floating tab bar (native: needs a new build) |
+| expo-font, @expo-google-fonts/figtree | ~14.0.12, ^0.4.1 | Figtree typeface |
 | expo-print | ~15.0.8 | HTML → PDF doctor report |
 | expo-sharing | ~14.0.8 | Share the PDF report |
 
@@ -115,7 +117,7 @@ Two apps in one repo:
 | supabase | >=2.10.0 | Supabase Python client (service role) |
 | pydantic | >=2.0.0 | Request/response validation |
 | python-multipart | >=0.0.9 | File upload handling |
-| PyJWT[crypto] | >=2.8.0 | JWT decode + RS256 verification |
+| PyJWT[crypto] | >=2.8.0 | JWT decode + ES256/RS256 verification |
 | httpx | >=0.27.0 | HTTP client (fetch Supabase JWKS) |
 | inference-sdk | >=1.3.0 | Roboflow inference API client (lazy import, SCAN_PROVIDER=roboflow only) |
 | ai-edge-litert | >=2.0.0 | Runs food_detect.tflite server-side (detector.py) |
@@ -149,8 +151,8 @@ app/                          # Expo Router screens (file-based routing)
     forgot-password.tsx       # Password reset request
     reset-password.tsx        # New password entry (from email link)
   (tabs)/                     # Main app (authenticated)
-    _layout.tsx               # Bottom tab navigator (5 visible + 1 hidden)
-    index.tsx                 # Dashboard — calorie gauge, nutrient progress bars, today's meals
+    _layout.tsx               # Tabs + TabBarContext; bar itself is components/FloatingTabBar.tsx
+    index.tsx                 # Dashboard — day plate, nutrient rows, quests, fluids, today's meals
     scan.tsx                  # Meal logging — Scan (camera + YOLO) and Manual (search) modes
     history.tsx               # Meal history grouped by date, daily totals, expandable cards, pull-to-refresh
     chat.tsx                  # CKD diet assistant chat — MOCK backend
@@ -172,6 +174,7 @@ lib/                          # Shared utilities (imported via @/lib/*)
   mealTargets.ts              # Per-meal targets: 30/30/30% meals + 10% snack, slot from time, advice
   cookingSwaps.ts             # Herbs-instead-of-salt (−30% Na) / leached veg (−20% K) estimates, saved in meal notes
   gamification.ts             # Kidney Score (0–100), daily quests, XP/levels, badges — all derived from meals
+  tabBar.ts                   # useTabBar(): space the floating bar covers, setHidden() for full-screen steps
   fluids.ts                   # useFluids(): daily fluid log + goal (AsyncStorage per user/day)
   egfr.ts                     # stageFromEgfr(): CKD stage from the eGFR entered in Settings
   recommendations.ts          # Rule-based personalised tips (stage, Settings eGFR, comorbidities, today's intake) + REFERENCES
@@ -184,22 +187,23 @@ data/
   recipes.ts                  # Malaysian-adapted CKD recipes; nutrients summed from ASEAN FCD 2014 (Malaysian-named entries), USDA only where ASEAN lacks the ingredient
 
 components/                   # Reusable UI components
-  AuthLayout.tsx              # Auth screen template (icon, title, form area, footer)
+  AuthLayout.tsx              # Auth screen template (app icon, title, form area, footer)
+  KeyboardAvoider.tsx         # Keeps inputs above the keyboard — used by Screen, AuthLayout, register
   Button.tsx                  # Variants: primary/outline/ghost/destructive-outline
   TextField.tsx               # Label + icon + optional right slot text input
   ScrollPicker.tsx            # Numeric picker — tap-to-unlock, snap scroll to select
-  NutrientGrid.tsx            # Home: one ring row per nutrient Na/K/P/protein (status icon + word)
-  NutrientProgressBar.tsx     # Bar per nutrient (now unused on Home; exports NutrientKey type)
+  NutrientGrid.tsx            # Home: one row per nutrient Na/K/P/protein (amount, bar, status icon + word)
+  FloatingTabBar.tsx          # Floating frosted pill (expo-blur), icons + labels, green Log button
+  Plate.tsx                   # Day plate (rim quarter per nutrient), MealPlate (photo + status rim), levelForRatio()
   NutrientAlert.tsx           # Red alert card (excess amount, offending food, swap suggestion)
   MedicalDisclaimer.tsx       # Collapsible "This is an assistant, not medical advice" — top of every screen
   MealImpact.tsx              # Review: meal slot, cooking swaps, this meal vs slot target, meal Kidney Score, advice
-  KidneyScoreHero.tsx         # Home hero: gradient score ring + streak pill (on HeroCard)
+  KidneyScoreHero.tsx         # Home hero: Kidney Score in the day plate, a nutrient named in each corner
   ProfileHero.tsx             # Profile hero: avatar, stage, level/XP bar → achievements
-  HeroCard.tsx                # Normal card + gradient top strip + soft hero-colour wash
   References.tsx              # Collapsible "Sources (n)" card with links — bottom of every screen that shows sourced numbers
-  SectionDivider.tsx          # Labelled rule between card groups (Home, Profile)
+  SectionDivider.tsx          # Heading above a card group (Home, Profile)
   BodyStats.tsx / RulerSlider.tsx # Profile: weight/height/age tiles (no BMI); tap → horizontal snap ruler (`step` prop; fluid goal uses 100 mL)
-  SearchBar.tsx               # Pill search input with clear button
+  SearchBar.tsx               # Search input with clear button
   QuestList.tsx / FluidCard.tsx # Home: quests (collapsed to next quest, "+N more"), fluid tracker
   KidneyPlanSummary.tsx       # Profile: limits per day/meal/snack, fluid goal, today's plan, links
   MealCard.tsx                # Compact meal summary (time, method icon, items, risk badge)
@@ -356,7 +360,7 @@ Supabase is the auth source of truth. Backend does **not** issue tokens.
 - `app/_layout.tsx` `AuthGate` — route guard. Redirects unauth'd users to `/(auth)/login`, auth'd users out of `(auth)` to `/(tabs)`.
 - Google OAuth uses `expo-web-browser` + `expo-linking` deep link (`nutrikidney://auth-callback`), then `supabase.auth.setSession` from the returned fragment params.
 - `lib/api.ts` `apiFetch` attaches the current Supabase access token as `Authorization: Bearer …` to every backend call.
-- `routers/auth.py` `get_current_user` dependency validates JWT against Supabase JWKS (RS256). Used by `logs.py` on all endpoints — `user_id` derived from token, not request body.
+- `routers/auth.py` `get_current_user` dependency validates JWT against Supabase JWKS (ES256 or RS256, whichever the project publishes; the current one uses ES256). Used by `logs.py` on all endpoints — `user_id` derived from token, not request body.
 
 ### Routing
 
@@ -367,16 +371,18 @@ expo-router file-based routing with **typed routes** enabled (`app.json`). Two r
 
 Group folders don't appear in URLs; `AuthGate` checks `segments[0]` to know which side a user is on.
 
-Tab navigator has 5 tabs (Home, History, Log Meal, Chat, Profile). Center "Log Meal" tab uses a custom `CenterTabButton` with elevated styling.
+Tab navigator has 5 tabs (Home, History, Log Meal, Chat, Profile). `components/FloatingTabBar.tsx` draws them as a floating pill; it hides for the keyboard, camera and meal review.
 
 ### Styling
 
 NativeWind 4 with `jsxImportSource: "nativewind"` (set in `babel.config.js`). `global.css` imported at top of `app/_layout.tsx`.
 
-- **Playful hues**: palettes include per-topic colours `sodium`, `potassium`, `phosphorus`, `protein`, `fluid`, `gold` (+ `*Soft`), all ≥ 4.5:1 for text — use them for nutrient bars, tiles and XP.
-- **Hero wash**: `heroFrom/heroVia/heroTo` tokens tint HeroCard; text on it is normal `text-foreground`.
+- **Colour**: near-neutral greys plus one accent (`primary`, pandan green). `caution`/`danger` only mean close to / over a limit, never a nutrient or topic; `fluid` is for the fluid tracker only. No gradients, glows or per-topic pastels.
+- **Day plate**: `hero`, `heroForeground` and `plate` tokens are for the Home hero (and avatar/earned badges).
+- **Type**: Figtree, loaded in `app/_layout.tsx`. `font-bold`/`text-*` set the font *file* (`tokens.font`); don't add `fontWeight`, Android would fake a second bold. Raw styles use `fontFamily: tokens.font.bold`.
+- **Floating tab bar**: content scrolls under it. `Screen` already pads for it; anything pinned to the bottom of a tab screen needs `useTabBar().space`.
 - **Tokens**: `theme/tokens.js` is the single source of truth (light + dark palettes, 4-size type scale, radii, 48pt touch size). Designed for elderly users — every text pair is WCAG AA+ and nothing is below 15px.
-- `tailwind.config.js` turns palettes into CSS variables (`:root` / `.dark:root`, `darkMode: "class"`), so semantic classes (`bg-card`, `text-foreground`, `bg-danger-soft`, `text-body`, `rounded-md`) switch theme automatically — never write `dark:` variants or hex in screens. `fontSize`/`fontWeight` are replaced, not extended: only `text-caption|body|title|display` and `font-normal|bold` exist.
+- `tailwind.config.js` turns palettes into CSS variables (`:root` / `.dark:root`, `darkMode: "class"`), so semantic classes (`bg-card`, `text-foreground`, `bg-danger-soft`, `text-body`, `rounded-md`) switch theme automatically — never write `dark:` variants or hex in screens. `fontSize`/`fontWeight` are replaced, not extended (utilities in the Tailwind plugin): only `text-caption|body|title|display` and `font-normal|bold` exist.
 - Where className can't reach (icon `color`, SVG, navigation options) use `const { colors } = useTheme()` from `lib/theme.tsx`. It also exposes `preference`/`setPreference` (System/Light/Dark toggle in Settings → Display, persisted in AsyncStorage), `shadow`, and `reduceMotion`.
 - Shared UI: `Screen`, `ScreenHeader`, `Card`, `Button`, `TextField`, `Chip`, `SegmentedControl`, `StatusBadge` (safe/caution/danger = icon + word + colour), `Banner`, `EmptyState`/`ErrorState`/`LoadingState`, `useToast()`.
 
@@ -399,10 +405,10 @@ End-to-end: Camera → YOLO26 → Food DB match → Portion estimation → Revie
 7. **Portion estimation** (`app/(tabs)/scan.tsx`): Bounding box area as proxy for portion size:
    ```
    areaFraction = (bbox.width × bbox.height) / (imageWidth × imageHeight)
-   portionScale = clamp(0.5, areaFraction / 0.12, 2.0)
+   portionScale = clamp(0.5, areaFraction / food.ref_area, 2.0)
    estimatedPortion = food.portion_g × portionScale
    ```
-   Reference: food occupying ~12% of image area = 1× the DB's default portion. Clamped to 0.5×–2.0× to avoid extremes.
+   `ref_area` = usual box share of the photo for that dish (median of train+valid labels, one-day `IMG_<date>` sessions left out), made by `backend/eval/reference_area.py`; re-run it with `--write` after retraining. Weak values: Mee Goreng (4 boxes), Nasi Briyani (11). Clamped to 0.5×–2.0× to avoid extremes.
 
 8. **Nutrient scaling** (`lib/foodDb.ts` → `scaleFood`): All 7 nutrients (calories, K, P, Na, protein, carbs, fat) scale linearly: `scaled = base × (estimatedPortion / food.portion_g)`.
 
@@ -422,7 +428,7 @@ End-to-end: Camera → YOLO26 → Food DB match → Portion estimation → Revie
 - **Frontend**: imported directly in `lib/foodDb.ts` (bundled into JS at build time)
 - **Backend**: loaded by `routers/food.py` at startup
 
-37 entries, exactly one per model class (enforced by `backend/tests/test_food_scope.py`): the app is a proof of concept that covers only trained dishes. Typed names go through `match_dish` in `routers/food.py`, which returns nothing for other foods. Recipes and the meal plan are read-only and cannot be logged. Each entry has `sources` (field → `MyFCD` / `Haron 2022` / `Yeo 2021` / `Estimate`, keys match `lib/references.ts`) and `references` (key → URL). Checked on 2026-12-23: ten dishes (nasi lemak, chicken rice, mee goreng, satay, char kway teow, fried rice, roti canai, fried chicken, pisang goreng, popiah) use the MyFCD 1997 dataset, read from archived pages because the site is down until March 2027; the food ID is in `source` and the page in `references`. Sodium for 16 dishes (and, for nine, `portion_g`) comes from Haron et al. 2022; briyani and wantan mee use Yeo et al. 2021; porridge K/P use ASEAN FCD 2014. Everything else (168 of 259 nutrient values) is `Estimate`. Fried chicken phosphorus is kept as an estimate because the MyFCD value (623 mg/100 g) looks like bone was included. Source priority for any new data: Malaysian → South-East Asian → international guidelines → US → European; `lib/references.ts` is ordered the same way. After changing values, re-run `rag/ingest_foods.py` so the chatbot sees them. Each entry: `{ name, class_label, aliases[], portion_g, calories, potassium_mg, phosphorus_mg, sodium_mg, protein_g, carbs_g, fat_g, source, sources, references }`. Nutrient values are per `portion_g` grams. `class_label` must match the model's class name exactly (normalised for case/underscores/hyphens).
+37 entries, exactly one per model class (enforced by `backend/tests/test_food_scope.py`): the app is a proof of concept that covers only trained dishes. Typed names go through `match_dish` in `routers/food.py`, which returns nothing for other foods. Recipes and the meal plan are read-only and cannot be logged. Each entry has `sources` (field → `MyFCD` / `Haron 2022` / `Yeo 2021` / `Estimate`, keys match `lib/references.ts`) and `references` (key → URL). Checked on 2026-12-23: ten dishes (nasi lemak, chicken rice, mee goreng, satay, char kway teow, fried rice, roti canai, fried chicken, pisang goreng, popiah) use the MyFCD 1997 dataset, read from archived pages because the site is down until March 2027; the food ID is in `source` and the page in `references`. Sodium for 16 dishes (and, for nine, `portion_g`) comes from Haron et al. 2022; briyani and wantan mee use Yeo et al. 2021; porridge K/P use ASEAN FCD 2014. Everything else (168 of 259 nutrient values) is `Estimate`. Fried chicken phosphorus is kept as an estimate because the MyFCD value (623 mg/100 g) looks like bone was included. Source priority for any new data: Malaysian → South-East Asian → international guidelines → US → European; `lib/references.ts` is ordered the same way. After changing values, re-run `rag/ingest_foods.py` so the chatbot sees them. Each entry: `{ name, class_label, aliases[], portion_g, ref_area, calories, potassium_mg, phosphorus_mg, sodium_mg, protein_g, carbs_g, fat_g, source, sources, references }`. Nutrient values are per `portion_g` grams. `class_label` must match the model's class name exactly (normalised for case/underscores/hyphens).
 
 ### CKD nutrient limits
 
@@ -466,7 +472,7 @@ print(YOLO("best.pt").names)
 
 ### Dashboard and history
 
-- `app/(tabs)/index.tsx` — fetches meals via `useMeals()`, aggregates today's nutrient totals, renders calorie circle gauge (SVG), 4 nutrient progress bars (K/P/Na/protein via `NutrientProgressBar`), today's meal cards, and alert badges. Risk level from `getRiskLevel()` (safe/caution/danger based on % of CKD limits).
+- `app/(tabs)/index.tsx` — fetches meals via `useMeals()`, aggregates today's nutrient totals, renders the day plate (`KidneyScoreHero`), 4 nutrient rows (`NutrientGrid`), today's meal cards, and alert badges. Risk level from `getRiskLevel()` (safe/caution/danger based on % of CKD limits).
 - `app/(tabs)/history.tsx` — groups meals by date (Today/Yesterday/date strings), shows daily totals card per group, expandable `MealHistoryItem` cards with full nutrient breakdown, meal photo thumbnail (loaded from AsyncStorage), delete with confirmation, pull-to-refresh.
 - `app/alerts.tsx` — standalone page listing exceeded limits with swap suggestions (e.g., "Replace anchovies with chicken breast"). Accessible from dashboard alert badge.
 

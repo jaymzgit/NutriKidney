@@ -30,7 +30,7 @@ export default function Chip({
       } ${className}`}
     >
       {selected ? (
-        <Check size={16} color={colors.primary} strokeWidth={3} style={{ marginRight: 6 }} />
+        <Check size={16} color={colors.primary} style={{ marginRight: 6 }} />
       ) : null}
       <Text
         className={`text-body ${

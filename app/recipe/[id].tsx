@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChefHat, Leaf, ListOrdered } from "lucide-react-native";
+import { ChefHat } from "lucide-react-native";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
@@ -10,7 +10,6 @@ import Chip from "@/components/Chip";
 import EmptyState from "@/components/EmptyState";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import RecipeFit from "@/components/RecipeFit";
-import { useTheme } from "@/lib/theme";
 import { useAuth } from "@/lib/AuthContext";
 import { getLimitsForStage } from "@/lib/ckdLimits";
 import { SLOTS, SLOT_LABEL, mealTargets, slotForTime, type MealSlot } from "@/lib/mealTargets";
@@ -20,7 +19,6 @@ import References from "@/components/References";
 export default function RecipeDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { colors } = useTheme();
   const { user } = useAuth();
   const recipe = recipeById(String(id));
   const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg);
@@ -39,10 +37,10 @@ export default function RecipeDetail() {
 
   const targets = mealTargets(limits, slot);
   const rows = [
-    { label: "Sodium", v: recipe.sodium_mg, t: targets.sodium, unit: "mg", cls: "text-sodium" },
-    { label: "Potassium", v: recipe.potassium_mg, t: targets.potassium, unit: "mg", cls: "text-potassium" },
-    { label: "Phosphorus", v: recipe.phosphorus_mg, t: targets.phosphorus, unit: "mg", cls: "text-phosphorus" },
-    { label: "Protein", v: recipe.protein_g, t: targets.protein, unit: "g", cls: "text-protein" },
+    { label: "Sodium", v: recipe.sodium_mg, t: targets.sodium, unit: "mg" },
+    { label: "Potassium", v: recipe.potassium_mg, t: targets.potassium, unit: "mg" },
+    { label: "Phosphorus", v: recipe.phosphorus_mg, t: targets.phosphorus, unit: "mg" },
+    { label: "Protein", v: recipe.protein_g, t: targets.protein, unit: "g" },
   ];
 
   return (
@@ -72,7 +70,7 @@ export default function RecipeDetail() {
         <View className="flex-row flex-wrap mt-2">
           {rows.map((r) => (
             <View key={r.label} className="w-1/2 py-2">
-              <Text className={`text-caption font-bold ${r.cls}`}>{r.label}</Text>
+              <Text className="text-caption text-muted-foreground">{r.label}</Text>
               <Text className="text-body font-bold text-foreground">
                 ~{r.v} {r.unit}
               </Text>
@@ -87,17 +85,17 @@ export default function RecipeDetail() {
       </Card>
 
       <Card className="mb-4">
-        <SectionTitle icon={ChefHat} title="Ingredients" />
+        <SectionTitle title="Ingredients" />
         {recipe.ingredients.map((i) => (
           <Text key={i} className="text-body text-foreground mb-1">• {i}</Text>
         ))}
       </Card>
 
       <Card className="mb-4">
-        <SectionTitle icon={ListOrdered} title="Steps" />
+        <SectionTitle title="Steps" />
         {recipe.steps.map((s, i) => (
           <View key={i} className="flex-row mb-2">
-            <View className="h-7 w-7 rounded-full bg-primary-soft items-center justify-center mr-3">
+            <View className="w-6 mr-2">
               <Text className="text-caption font-bold text-primary">{i + 1}</Text>
             </View>
             <Text className="flex-1 text-body text-foreground">{s}</Text>
@@ -105,10 +103,9 @@ export default function RecipeDetail() {
         ))}
       </Card>
 
-      <View className="bg-protein-soft rounded-md p-4">
+      <View className="bg-primary-soft rounded-md p-4">
         <View className="flex-row items-center mb-2">
-          <Leaf size={18} color={colors.protein} />
-          <Text className="text-body font-bold text-protein ml-2">Why it's kidney-friendly</Text>
+                    <Text className="text-body font-bold text-primary">Why it's kidney-friendly</Text>
         </View>
         {recipe.kidneyTips.map((t) => (
           <Text key={t} className="text-caption text-foreground mb-1">• {t}</Text>

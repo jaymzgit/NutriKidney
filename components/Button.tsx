@@ -68,7 +68,7 @@ export default function Button({
         <ActivityIndicator size="small" color={iconColor} />
       ) : typeof children === "string" ? (
         <View className="flex-row items-center justify-center">
-          {Icon ? <Icon size={20} color={iconColor} strokeWidth={2.25} /> : null}
+          {Icon ? <Icon size={20} color={iconColor} /> : null}
           <Text
             className={`text-body font-bold ${Icon ? "ml-2" : ""} ${v.text} ${textClassName}`}
           >

@@ -13,14 +13,14 @@ import { getLimitsForStage, stageLabel } from "@/lib/ckdLimits";
 import { getRecommendations, type TipTopic } from "@/lib/recommendations";
 import References from "@/components/References";
 
-const TOPIC: Record<TipTopic, { label: string; bg: string; text: string }> = {
-  sodium: { label: "Sodium", bg: "bg-sodium-soft", text: "text-sodium" },
-  potassium: { label: "Potassium", bg: "bg-potassium-soft", text: "text-potassium" },
-  phosphorus: { label: "Phosphorus", bg: "bg-phosphorus-soft", text: "text-phosphorus" },
-  protein: { label: "Protein", bg: "bg-protein-soft", text: "text-protein" },
-  fluid: { label: "Fluids", bg: "bg-fluid-soft", text: "text-fluid" },
-  heart: { label: "Heart health", bg: "bg-danger-soft", text: "text-danger" },
-  diabetes: { label: "Diabetes", bg: "bg-gold-soft", text: "text-gold" },
+const TOPIC: Record<TipTopic, string> = {
+  sodium: "Sodium",
+  potassium: "Potassium",
+  phosphorus: "Phosphorus",
+  protein: "Protein",
+  fluid: "Fluids",
+  heart: "Heart health",
+  diabetes: "Diabetes",
 };
 
 export default function Tips() {
@@ -57,17 +57,14 @@ export default function Tips() {
   const general = tips.filter((t) => !t.reason);
 
   const renderTip = (t: (typeof tips)[number]) => {
-    const topic = TOPIC[t.topic];
     return (
       <Card key={t.id} className="mb-3">
-        <View className={`self-start rounded-full px-3 py-1 mb-2 ${topic.bg}`}>
-          <Text className={`text-caption font-bold ${topic.text}`}>{topic.label}</Text>
-        </View>
+        <Text className="text-caption text-muted-foreground mb-1">{TOPIC[t.topic]}</Text>
         <Text className="text-body font-bold text-foreground">{t.title}</Text>
         <Text className="text-body text-foreground mt-1">{t.body}</Text>
         {t.reason ? (
-          <View className="flex-row bg-gold-soft rounded-sm p-3 mt-3">
-            <Lightbulb size={18} color={colors.gold} />
+          <View className="flex-row bg-muted rounded-sm p-3 mt-3">
+            <Lightbulb size={18} color={colors.primary} />
             <Text className="flex-1 ml-2 text-caption text-foreground">Why you're seeing this: {t.reason}</Text>
           </View>
         ) : null}

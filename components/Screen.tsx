@@ -1,16 +1,10 @@
 import React from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
-import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
+import { ScrollView, View } from "react-native";
 import type { RefreshControlProps, ScrollViewProps } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Edge } from "react-native-safe-area-context";
-import { useTheme } from "@/lib/theme";
+import { useTabBar } from "@/lib/tabBar";
+import KeyboardAvoider from "./KeyboardAvoider";
 
 type Props = {
   children: React.ReactNode;
@@ -26,34 +20,6 @@ type Props = {
   onContentSizeChange?: ScrollViewProps["onContentSizeChange"];
 };
 
-/** Soft colour glows behind the content — gives translucent surfaces something to sit on. */
-function Backdrop() {
-  const { colors, scheme } = useTheme();
-  const o = scheme === "dark" ? 0.09 : 0.16;
-  const blobs = [
-    { id: "a", color: colors.primary, cx: "0%", cy: "0%", r: 260 },
-    { id: "b", color: colors.potassium, cx: "100%", cy: "6%", r: 220 },
-    { id: "c", color: colors.fluid, cx: "100%", cy: "70%", r: 240 },
-  ];
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Svg width="100%" height="100%">
-        <Defs>
-          {blobs.map((b) => (
-            <RadialGradient key={b.id} id={b.id}>
-              <Stop offset="0" stopColor={b.color} stopOpacity={o} />
-              <Stop offset="1" stopColor={b.color} stopOpacity={0} />
-            </RadialGradient>
-          ))}
-        </Defs>
-        {blobs.map((b) => (
-          <Circle key={b.id} cx={b.cx} cy={b.cy} r={b.r} fill={`url(#${b.id})`} />
-        ))}
-      </Svg>
-    </View>
-  );
-}
-
 /** Standard screen shell: safe area, keyboard avoidance, responsive max width. */
 export default function Screen({
   children,
@@ -65,15 +31,14 @@ export default function Screen({
   scrollRef,
   onContentSizeChange,
 }: Props) {
+  const insets = useSafeAreaInsets();
+  // Inside the tabs, content scrolls under the floating bar and must clear it.
+  const bottom = useTabBar().space || insets.bottom;
   return (
     <SafeAreaView className="flex-1 bg-background" edges={edges}>
-      <Backdrop />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        className="flex-1"
-      >
+      <KeyboardAvoider>
         {header ? (
-          <View className="px-4 pt-2 w-full max-w-[592px] self-center">
+          <View className="px-[16px] pt-2 w-full max-w-[592px] self-center">
             {header}
           </View>
         ) : null}
@@ -81,7 +46,7 @@ export default function Screen({
           <ScrollView
             ref={scrollRef}
             className="flex-1"
-            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
+            contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 + (footer ? 0 : bottom) }}
             keyboardShouldPersistTaps="handled"
             refreshControl={refreshControl}
             onContentSizeChange={onContentSizeChange}
@@ -94,11 +59,11 @@ export default function Screen({
           </View>
         )}
         {footer ? (
-          <View className="px-4 pt-3 pb-3 bg-background/95 border-t border-border">
+          <View className="px-[16px] pt-3 bg-background border-t border-border" style={{ paddingBottom: 12 + bottom }}>
             <View className="w-full max-w-[560px] self-center">{footer}</View>
           </View>
         ) : null}
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </SafeAreaView>
   );
 }
