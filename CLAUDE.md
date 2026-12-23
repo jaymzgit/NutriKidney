@@ -161,7 +161,7 @@ lib/                          # Shared utilities (imported via @/lib/*)
   api.ts                      # REST client (api.get/post/put/del) — auto-injects Bearer token
   supabase.ts                 # Supabase client instance (AsyncStorage persistence)
   yolo.ts                     # On-device YOLO26 TFLite inference pipeline
-  foodDb.ts                   # Local food database — fuzzy matching + nutrient scaling
+  foodDb.ts                   # Local food database — exact class match, manual search, nutrient scaling
   ckdLimits.ts                # CKD nutrient limits engine (KDOQI guidelines)
   useMeals.ts                 # Hook: fetches /logs/meals, returns { meals, loading, refetch }
   useNutrientAlerts.ts        # Hook: compares today's real meals to CKD limits, returns alerts
@@ -210,7 +210,7 @@ backend/                      # FastAPI service
   main.py                     # App entry — CORS, router includes
   routers/
     auth.py                   # JWT validation via Supabase JWKS (get_current_user dependency)
-    food.py                   # POST /food/lookup, /food/parse — fuzzy match + portion parsing
+    food.py                   # POST /food/lookup, /food/parse — strict dish match + portion parsing
     logs.py                   # POST/GET/DELETE /logs/meals — Supabase meal_logs + meal_items
     scan.py                   # POST /scan/detect — local TFLite via detector.py (default) or Roboflow (SCAN_PROVIDER=roboflow)
     chat.py                   # POST /chat — guardrails → hybrid retrieval → JSON answer → citation validator
@@ -394,7 +394,7 @@ End-to-end: Camera → YOLO26 → Food DB match → Portion estimation → Revie
 
 5. **Post-processing** (`lib/yolo.ts` → `postProcess`): Reads the exported model's input/output shapes at load time (NCHW or NHWC, 640 or 800 input, NMS `[1, N, 6]` or raw `[1, 4+C, anchors]`). Applies confidence threshold (0.25), reverses the letterbox, and runs Non-Maximum Suppression (IoU threshold 0.3). `CLASS_NAMES` array (37 Malaysian foods, model order) must match the model's training class order and `food_db.json` `class_label` values.
 
-6. **Food DB cross-reference** (`lib/foodDb.ts` → `matchFood`): Each detection's `className` is matched against `food_db.json` via Levenshtein similarity. Exact match on `class_label` or name → confidence 1.0. Fuzzy match on aliases with substring bonus. Threshold 0.4.
+6. **Food DB cross-reference** (`lib/foodDb.ts` → `matchFood`): Exact match of the detector's `className` to a `class_label` (case, `-` and `_` ignored). There is no fuzzy or vector matching, so a scanned dish can never take another dish's nutrients; an unknown class is dropped, as on the server.
 
 7. **Portion estimation** (`app/(tabs)/scan.tsx`): Bounding box area as proxy for portion size:
    ```
@@ -414,7 +414,7 @@ End-to-end: Camera → YOLO26 → Food DB match → Portion estimation → Revie
 
 ### Manual search flow
 
-`app/(tabs)/scan.tsx` Manual mode → `searchFoods()` from `lib/foodDb.ts` → Levenshtein fuzzy search against `food_db.json` → results displayed → tap to add to cart with default portion → adjust → log. Fully offline, no backend call.
+`app/(tabs)/scan.tsx` Manual mode → `searchFoods()` from `lib/foodDb.ts` → word search (every typed word must appear in the name or an alias) in `food_db.json` → results displayed → tap to add to cart with default portion → adjust → log. Fully offline, no backend call.
 
 ### Food database
 
@@ -422,7 +422,7 @@ End-to-end: Camera → YOLO26 → Food DB match → Portion estimation → Revie
 - **Frontend**: imported directly in `lib/foodDb.ts` (bundled into JS at build time)
 - **Backend**: loaded by `routers/food.py` at startup
 
-37 entries, exactly one per model class (enforced by `backend/tests/test_food_scope.py`): the app is a proof of concept that covers only trained dishes. Typed names go through `match_dish` in `routers/food.py`, which returns nothing for other foods. Recipes and the meal plan are read-only and cannot be logged. Each entry has `sources` (field → `MyFCD` / `Haron 2022` / `Yeo 2021` / `Estimate`, keys match `lib/references.ts`) and `references` (key → URL). Existing values are sourced from MyFCD (Malaysian Food Composition Database); newer entries are typical Malaysian serving estimates and are labelled `Estimate` in `source`. Sodium (and, where the study weighed the same serving, portion_g) for nasi lemak, chicken rice, nasi kerabu, mee goreng, satay, ang ku kueh, apam balik, cendol, chee cheong fun, pisang goreng and roti jala come from Haron et al. 2022 (Foods 11:3791, lab-measured); their K/P/protein stay estimates scaled to the portion. Chicken rice, mee goreng, wantan mee, nasi briyani and pisang goreng take energy/macros (and, for wantan mee and briyani, portion + sodium) from Yeo et al. 2021 (Foods 10:1659, Singapore hawker meals). Source priority for any new data: Malaysian → South-East Asian → international guidelines → US → European; `lib/references.ts` is ordered the same way. After changing values, re-run `rag/ingest_foods.py` so the chatbot sees them. Each entry: `{ name, class_label, aliases[], portion_g, calories, potassium_mg, phosphorus_mg, sodium_mg, protein_g, carbs_g, fat_g, source, sources, references }`. Nutrient values are per `portion_g` grams. `class_label` must match the model's class name exactly (normalised for case/underscores/hyphens).
+37 entries, exactly one per model class (enforced by `backend/tests/test_food_scope.py`): the app is a proof of concept that covers only trained dishes. Typed names go through `match_dish` in `routers/food.py`, which returns nothing for other foods. Recipes and the meal plan are read-only and cannot be logged. Each entry has `sources` (field → `MyFCD` / `Haron 2022` / `Yeo 2021` / `Estimate`, keys match `lib/references.ts`) and `references` (key → URL). Checked on 2026-12-23: ten dishes (nasi lemak, chicken rice, mee goreng, satay, char kway teow, fried rice, roti canai, fried chicken, pisang goreng, popiah) use the MyFCD 1997 dataset, read from archived pages because the site is down until March 2027; the food ID is in `source` and the page in `references`. Sodium for 16 dishes (and, for nine, `portion_g`) comes from Haron et al. 2022; briyani and wantan mee use Yeo et al. 2021; porridge K/P use ASEAN FCD 2014. Everything else (168 of 259 nutrient values) is `Estimate`. Fried chicken phosphorus is kept as an estimate because the MyFCD value (623 mg/100 g) looks like bone was included. Source priority for any new data: Malaysian → South-East Asian → international guidelines → US → European; `lib/references.ts` is ordered the same way. After changing values, re-run `rag/ingest_foods.py` so the chatbot sees them. Each entry: `{ name, class_label, aliases[], portion_g, calories, potassium_mg, phosphorus_mg, sodium_mg, protein_g, carbs_g, fat_g, source, sources, references }`. Nutrient values are per `portion_g` grams. `class_label` must match the model's class name exactly (normalised for case/underscores/hyphens).
 
 ### CKD nutrient limits
 
@@ -499,7 +499,7 @@ All health/lifestyle data stored as `user_metadata` on the Supabase auth user.
 
 ## Project status
 
-PLAN.md is the to-do list; tick its boxes and add a Change Log row with every change. Final scope (from 2026-12-16, ~3 weeks): RAG chatbot end to end, its evaluation, a UI overhaul, demo build. Lab report OCR and lab scanning are removed (2026-12-16); the Supabase `lab_results` table is left in place but unused. `backend/knowledge/` holds 9 ingested documents (git-ignored except `MANIFEST.md`); no medical reviewer has checked them yet. The old full tracker, evidence log and data-source table are in `PLAN.archive.md`.
+PLAN.md (local only, not in the repo) is the to-do list; tick its boxes and add a Change Log row with every change. Final scope (from 2026-12-16, ~3 weeks): RAG chatbot end to end, its evaluation, a UI overhaul, demo build. Lab report OCR and lab scanning are removed (2026-12-16); the Supabase `lab_results` table is left in place but unused. `backend/knowledge/` holds 9 ingested documents (git-ignored except `MANIFEST.md`); no medical reviewer has checked them yet. The old full tracker, evidence log and data-source table are in `PLAN.archive.md`.
 
 ## Not yet implemented
 
