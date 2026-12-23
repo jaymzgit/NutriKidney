@@ -71,10 +71,8 @@ class DetectResponse(BaseModel):
 
 # Portion estimation from bounding-box area.
 # Mirrors app/(tabs)/scan.tsx so the API-fallback path and the on-device path
-# produce the same numbers for the same photo. See PLAN-portion-estimation.md —
-# this constant-based heuristic is what Phase 1 (plate normalization) replaces;
-# until then both paths must at least agree.
-REFERENCE_AREA_FRACTION = 0.12
+# produce the same numbers for the same photo. Each dish has its own usual box
+# size (`ref_area` in food_db.json, made by eval/reference_area.py).
 MIN_PORTION_SCALE = 0.5
 MAX_PORTION_SCALE = 2.0
 
@@ -153,7 +151,7 @@ def drop_parts_inside_dishes(predictions):
     return kept
 
 
-def portion_scale(pred) -> float:
+def portion_scale(pred, ref_area: float) -> float:
     """Bbox area → multiplier of the food's default portion.
 
     Roboflow returns x/y as the box CENTER plus width/height, all normalized
@@ -169,7 +167,7 @@ def portion_scale(pred) -> float:
         return 1.0
     if bw <= 0 or bh <= 0:
         return 1.0
-    scale = (bw * bh) / REFERENCE_AREA_FRACTION
+    scale = (bw * bh) / ref_area
     return max(MIN_PORTION_SCALE, min(MAX_PORTION_SCALE, scale))
 
 def _local_predictions(contents: bytes) -> list[dict]:
@@ -257,8 +255,6 @@ async def detect_food(file: UploadFile = File(...), _user: str = Depends(get_cur
                 continue
         seen[class_name] = conf
 
-        # Same heuristic as the on-device path (see portion_scale above).
-        scale = portion_scale(pred)
         box = _pred_box(pred)
         bbox = BBox(x=box[0], y=box[1], w=box[2] - box[0], h=box[3] - box[1]) if box else None
 
@@ -267,6 +263,8 @@ async def detect_food(file: UploadFile = File(...), _user: str = Depends(get_cur
         food = DISH_BY_CLASS.get(_class_key(class_name))
         if food is None:
             continue
+        # Same heuristic as the on-device path (see portion_scale above).
+        scale = portion_scale(pred, food["ref_area"])
         items.append(DetectedItem(
             name=food["name"],
             portion_g=round(food["portion_g"] * scale, 1),

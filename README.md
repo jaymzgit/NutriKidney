@@ -110,7 +110,7 @@ flowchart LR
 ```
 
 1. **Detect.** The photo is resized to 640×640 and YOLO26-Nano finds the dishes. Results under 25% confidence are dropped.
-2. **Estimate.** The app turns the size of the box into a portion: `scale = box area ÷ 12% of the photo`, limited to 0.5–2 servings.
+2. **Estimate.** The app turns the size of the box into a portion: `scale = box area ÷ usual box area of that dish`, limited to 0.5–2 servings.
 3. **Look up.** Nutrients come from the bundled food database and scale with the portion.
 4. **Check.** The patient confirms the meal, and the app compares the day's total with their limits.
 
@@ -149,12 +149,14 @@ Eight methods were compared on 144 weighed items from the public [ECUSTFD](https
 | Outline (mask) + coin | 14.4% |
 | Two photos + coin | 14.5% |
 | Standard serving, photo ignored | 15.8% |
-| Box, own reference for each food | 26.1% |
+| Box, own reference for each food (**current app**) | 26.1% |
 | Outline, own reference for each food | 26.6% |
-| Box, 12% reference (**current app**) | 38.4% |
+| Box, 12% reference (first version) | 38.4% |
 | Box, one median reference | 45.3% |
 
 An outline was no better than a box. Knowing the real scale mattered most.
+
+Each dish has its own usual box area, taken from the training and validation photos. On the 342 test photos, detections stuck at the 2× limit fell from 72.3% to 6.4%.
 
 </details>
 

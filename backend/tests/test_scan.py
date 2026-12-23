@@ -14,6 +14,7 @@ from PIL import Image  # noqa: E402
 import detector  # noqa: E402
 from main import app  # noqa: E402
 from routers.auth import get_current_user  # noqa: E402
+from routers.food import FOOD_DB  # noqa: E402
 
 
 def jpeg(color=(200, 150, 90), size=(640, 480)) -> bytes:
@@ -60,6 +61,18 @@ class ScanTests(unittest.TestCase):
         bbox = r.json()["items"][0]["bbox"]
         for key, want in {"x": 0.3, "y": 0.4, "w": 0.4, "h": 0.2}.items():
             self.assertAlmostEqual(bbox[key], want)
+
+    def test_portion_uses_the_usual_box_size_of_the_dish(self):
+        food = next(f for f in FOOD_DB if f["class_label"] == "Nasi Lemak")
+        for share, scale in ((food["ref_area"], 1.0), (food["ref_area"] * 0.75, 0.75), (0.01, 0.5), (1.0, min(2.0, 1 / food["ref_area"]))):
+            pred = {"class": "Nasi Lemak", "confidence": 0.9, "x": 0.5, "y": 0.5, "width": 1.0, "height": share}
+            with mock.patch("routers.scan._local_predictions", return_value=[pred]):
+                r = self.c.post("/scan/detect", files={"file": ("a.jpg", jpeg(), "image/jpeg")})
+            self.assertAlmostEqual(r.json()["items"][0]["portion_g"], food["portion_g"] * scale, delta=0.1)
+
+    def test_every_dish_has_a_usual_box_size(self):
+        for f in FOOD_DB:
+            self.assertTrue(0.05 <= f["ref_area"] <= 1, f["name"])
 
     def test_rejects_non_image(self):
         r = self.c.post("/scan/detect", files={"file": ("a.txt", b"hi", "text/plain")})
