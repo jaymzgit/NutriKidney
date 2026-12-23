@@ -1,0 +1,11 @@
+# Allow-list: the image only needs the backend and the detector weights.
+*
+!Dockerfile
+!backend/
+!assets/models/food_detect.tflite
+backend/venv/
+backend/**/__pycache__/
+backend/tests/
+backend/knowledge/
+backend/.env
+backend/eval/results/

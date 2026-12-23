@@ -1,0 +1,15 @@
+# Local run of the same image the cloud host uses.
+#   cd backend && docker compose up --build
+# Reads secrets from the repo-root .env (same file uvicorn --reload uses).
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: nutrikidney-api
+    env_file: ../.env
+    environment:
+      PORT: "8000"
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
