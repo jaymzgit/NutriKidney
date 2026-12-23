@@ -37,6 +37,37 @@ STOP = set(
 )
 
 
+# "with CKD stage 3" matches every guideline page about staging and hides the food asked
+# about. The stage reaches the LLM separately (rag/prompts.py).
+STAGE_RE = re.compile(
+    r"\b(?:(?:with|for|on|at|in|if i have|untuk|dengan)\s+)?"
+    r"(?:(?:ckd|kidney disease)\s+(?:stage|tahap)|(?:stage|tahap))\s*[1-5][ab]?(?:\s+(?:ckd|kidney disease))?\b",
+    re.I,
+)
+
+# The documents, embeddings and reranker are English. Dish words (nasi, ayam, ikan, roti) and
+# words that are also English (air, had) are left out.
+# shortcut: word list, swap for a multilingual embedding model if Malay use grows.
+MALAY = {
+    "pengganti garam": "salt substitute", "buah pinggang": "kidney", "buah-buahan": "fruits",
+    "sayur-sayuran": "vegetables", "sayuran": "vegetables", "sayur": "vegetables", "buah": "fruits",
+    "kalium": "potassium", "natrium": "sodium", "garam": "salt", "fosforus": "phosphorus", "fosfat": "phosphate",
+    "gula": "sugar", "susu": "milk", "minuman": "drinks", "makanan": "foods", "masakan": "cooking",
+    "rempah": "spices", "rendah": "low", "tinggi": "high", "kurangkan": "reduce", "elakkan": "avoid",
+    "berapa": "how much", "sehari": "per day", "macam mana": "how", "bagaimana": "how", "apa": "which",
+    "pesakit": "patient", "makan": "eat", "minum": "drink",
+}
+MALAY_RE = re.compile(r"\b(" + "|".join(sorted(MALAY, key=len, reverse=True)) + r")\b", re.I)
+
+
+def search_query(query: str) -> str:
+    """The question as searched: CKD stage removed, common Malay diet words in English."""
+    q = MALAY_RE.sub(lambda m: MALAY[m.group(1).lower()], query)
+    stripped = STAGE_RE.sub(" ", q)
+    # "what is ckd stage 3" is about the stage itself: keep it.
+    return " ".join((stripped if set(tokenize(stripped)) - {"ckd", "kidney", "disease", "mean", "means"} else q).split())
+
+
 def tokenize(text: str) -> list[str]:
     return [t for t in TOKEN_RE.findall(text.lower()) if t not in STOP]
 
@@ -131,6 +162,7 @@ def fuse(bm25_hits: dict[int, float], dense_hits: dict[int, float]) -> dict[int,
 
 def retrieve(query: str, top_k: int = 5, mode: str = "hybrid+rerank") -> list[dict]:
     """mode: bm25 | dense | hybrid | hybrid+rerank. Returns chunk dicts with scores."""
+    query = search_query(query)
     rows, bm25 = _load_index()
     by_id = {r["id"]: r for r in rows}
 

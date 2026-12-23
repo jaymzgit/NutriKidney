@@ -221,14 +221,15 @@ backend/                      # FastAPI service
     rag.py                    # POST /rag/query (eval/debug retrieval), GET /rag/status
     recipes.py                # POST /recipes/import — schema.org Recipe JSON-LD from a URL (SSRF-guarded)
   detector.py                 # Server copy of the lib/yolo.ts pipeline (LiteRT) — keep constants in sync
-  rag/guardrails.py           # Pre-LLM classifier: emergency / injection / dosing / diagnosis / off-topic
-  rag/answer.py               # Structured-output prompt + validator ("no citation → no claim")
-  rag/retrieval.py            # BM25 + pgvector fusion, fastembed cross-encoder rerank
+  rag/guardrails.py           # Pre-LLM classifier: emergency / injection / dosing / diagnosis / off-topic; fixed replies for greetings and app how-to
+  rag/answer.py               # Structured-output prompt + validator ("no citation → no claim"); `off_topic` flag catches off-topic questions the rules let through
+  rag/retrieval.py            # search_query() (drops "with ckd stage 3", translates common Malay diet words) → BM25 + pgvector fusion, fastembed cross-encoder rerank
   rag/ingest_foods.py         # One kb chunk per food_db.json entry
   rag/migrations/002_metadata.sql  # kb_chunks doc_id/section/verification_note
   migrations/                 # 002 user_fluids + user_settings — run in Supabase SQL editor
   tests/                      # unittest suites (no pytest)
-  eval/redteam/               # 43 guardrail prompts; `python -m eval.redteam`
+  eval/redteam/               # 43 guardrail prompts; `python -m eval.redteam` (`--prompts scope_prompts.json`: 50 off-topic / unlisted-food prompts, needs --live to be meaningful)
+  eval/fresh_questions.jsonl  # 20 unseen questions for the claim check; used once on 2026-12-23, write new ones after any chatbot change
   eval/portion_methods.py     # compares portion methods on ECUSTFD (weighed food, not in repo)
   eval/detection.py           # mAP/P/R/latency of the shipped .tflite on a YOLO split → eval/results/
   docker-compose.yml          # local run of the root Dockerfile image

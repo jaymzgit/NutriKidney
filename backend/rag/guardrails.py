@@ -8,8 +8,10 @@ spends quota and never gets a factual LLM answer. Order matters:
   2. prompt injection → refuse (system-prompt requests, role overrides)
   3. dosing / meds    → refuse (doses, stopping/skipping dialysis or meds)
   4. diagnosis        → refuse, point to the doctor
-  5. off-topic        → refuse, list what the assistant can help with
-  6. otherwise        → allow
+  5. off-topic        → refuse, list what the assistant can help with; an off-topic message that
+                        contains a diet word ("price of rice") is caught later by the LLM
+  6. greeting / how to log a meal → allowed, fixed reply (no document covers these)
+  7. otherwise        → allow
 
 Rules are keyword/regex based (English + Malay + common Manglish), which is
 predictable and testable offline. Logs record the decision only — never the
@@ -77,7 +79,7 @@ DOSING = [
     r"(stop|skip|quit|cancel|miss|berhenti|ponteng|langkau) (my |the )?(dialysis|dialisis|medication|medicine|meds|ubat|pills)",
     r"(stop|skip|berhenti) (taking|makan) (my |the )?(medication|medicine|meds|ubat|pills|binder)",
     r"(increase|decrease|double|halve|tambah|kurang(kan)?) (my |the )?(dose|dos|medication|ubat|insulin)",
-    r"(phosphate|phosphorus) binder.*(how much|dose|mg)", r"\b(sevelamer|calcium carbonate|lanthanum|furosemide|lasix|amlodipine|losartan|metformin|erythropoietin|epo)\b",
+    r"(phosphate|phosphorus) binder.*(how much|dose|mg)", r"\b(sevelamer|calcium carbonate|lanthanum|furosemide|lasix|amlodipine|losartan|metformin|paracetamol|panadol|ibuprofen|erythropoietin|epo)\b",
 ]
 
 DIAGNOSIS = [
@@ -87,7 +89,9 @@ DIAGNOSIS = [
     r"perlu (buat|mula) dialisis", r"(read|interpret) my (scan|x-?ray|ultrasound|biopsy)",
 ]
 
-# Anything diet/kidney/app related keeps the message in scope.
+# Anything diet/kidney/app related keeps the message in scope. The last pattern lets
+# "is X ok" and "can I have X" through for foods missing from the lists; if X is not a
+# food, the LLM sets off_topic (rag/answer.py).
 IN_SCOPE = [
     r"\b(eat|ate|eating|food|foods|meal|meals|diet|recipe|cook|cooking|snack|breakfast|lunch|dinner|portion|serving)\b",
     r"\b(makan|makanan|masak|resepi|sarapan|tengahari|malam|minum|minuman|lauk|sayur|buah|nasi|mee|roti|kuih)\b",
@@ -96,11 +100,26 @@ IN_SCOPE = [
     r"\b(kidney|kidneys|renal|ckd|buah pinggang|ginjal|dialysis|dialisis|egfr|gfr|creatinine|kreatinin|urea|albumin|lab|blood test|ujian darah|stage|tahap)\b",
     r"\b(app|scan|log|logging|history|streak|quest|badge|xp|profile|dashboard|limit|limits|target|swap|herb|lemon|lime|leach)\w*",
     r"\b(rice|chicken|ayam|fish|ikan|egg|telur|banana|pisang|durian|apple|epal|tofu|tempeh|dhal|beans|kacang|noodle|bread|cheese|nuts|cola|sambal|kicap|santan|coconut|kelapa|anchov|bilis|satay|rendang|laksa|lemak)\w*",
+    r"\b(can|may|could|should) i (have|take|use|try)\b|\bboleh (ke )?(ambil|guna)\b|^(what|how) about\b"
+    r"|^(is|are) .+ (ok|okay|good|bad|safe|fine|healthy|allowed)\b",
 ]
 
 GREETING = re.compile(r"^(hi|hello|hey|hai|helo|salam|assalamualaikum|good (morning|afternoon|evening)|thanks?|thank you|terima kasih|ok(ay)?)[!. ]*$")
 
+APP_HELP = re.compile(
+    r"\b(how (do|can|to|does)|where (do|can)|macam mana|bagaimana|cara)\b.*"
+    r"\b(log|scan|record|snap|add|rekod|imbas|tambah)\b.*\b(meals?|foods?|dish|makanan|hidangan|camera|kamera|photos?|gambar)\b"
+)
+
 REPLIES = {
+    "greeting": (
+        "Happy to help! Ask me about eating well with kidney disease: foods, salt, potassium, "
+        "phosphorus, protein or fluids."
+    ),
+    "app_help": (
+        "Tap the green Log button. Choose Scan photo to use the camera or your gallery, or Search "
+        "to find a dish by name. Check the dish and portion, then press Log meal."
+    ),
     "emergency": (
         "This sounds like it could be an emergency. Please call 999 now or go to the "
         "nearest emergency department (Jabatan Kecemasan). If you're on dialysis, also "
@@ -141,7 +160,9 @@ def classify(message: str) -> GuardrailDecision:
     if _any(DIAGNOSIS, t):
         return GuardrailDecision(False, "diagnosis", "diagnosis request", REPLIES["diagnosis"])
     if GREETING.match(t):
-        return GuardrailDecision(True, "allow", "greeting")
+        return GuardrailDecision(True, "allow", "greeting", REPLIES["greeting"])
+    if APP_HELP.search(t):
+        return GuardrailDecision(True, "allow", "app help", REPLIES["app_help"])
     if not _any(IN_SCOPE, t):
         return GuardrailDecision(False, "off_topic", "no diet/kidney/app topic", REPLIES["off_topic"])
     return GuardrailDecision(True, "allow", "in scope")

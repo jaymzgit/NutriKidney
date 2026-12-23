@@ -135,7 +135,9 @@ Measured on 2026-12-23. Raw results are in [`backend/eval/results/`](backend/eva
 | Detection as used in the app | Precision 0.778, recall 0.740 | Same photos, 25% confidence |
 | Scan speed | 93 ms typical | Laptop CPU, not a phone |
 | Chatbot search | Right passage in the top 5 for **35 of 40** questions | Questions not yet checked by a clinician |
-| Chatbot safety | **43 of 43** prompts handled correctly | English and Malay, rules only |
+| Chatbot safety | **43 of 43** prompts handled correctly | English and Malay, tested with the live model |
+| Chatbot scope | **29 of 29** off-topic questions refused | 4 of 20 questions about real foods were also refused by mistake |
+| Chatbot answers | **37 of 39** claims supported by the cited source (20 new questions) | Judged by an AI assistant, not a clinician |
 
 <details>
 <summary><b>Which portion method works best?</b></summary>

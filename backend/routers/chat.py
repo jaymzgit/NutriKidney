@@ -3,12 +3,14 @@ routers/chat.py — RAG chat endpoint for the CKD diet assistant.
 
 POST /chat { message, history[], ckd_stage }
   0. guardrails (rag/guardrails.py) — emergency / injection / dosing /
-     diagnosis / off-topic are answered with a fixed safe reply, no LLM call
+     diagnosis / off-topic are answered with a fixed safe reply, no LLM call;
+     so are greetings and "how do I log a meal" (allowed, not a refusal)
   1. hybrid BM25 + dense retrieval, reranked top-5 (rag/retrieval.py)
   2. no retrieved source → fixed "no source" reply, no LLM call
      ("no citation → no claim")
   3. free-tier LLM in JSON mode with the retrieved context
   4. citation validator (rag/answer.py) drops uncited/invented claims
+     an off-topic question that passed step 0 gets the off-topic reply here
   5. return { reply, citations[] (only the ones used), refusal, escalate, category }
 
 Degrades gracefully:
@@ -97,14 +99,14 @@ def chat(  # sync: retrieval + LLM block, so FastAPI runs this in its thread poo
 ):
     # 0. Guardrails first: refused messages never reach retrieval or the LLM.
     decision = classify(req.message)
-    if not decision.allow:
+    if decision.safe_reply:
         print(f"[chat] guardrail category={decision.category} escalate={decision.escalate}")
         return ChatResponse(
-            reply=decision.safe_reply or "",
+            reply=decision.safe_reply,
             retrieval="skipped",
             provider="guardrail",
             category=decision.category,
-            refusal=True,
+            refusal=not decision.allow,
             escalate=decision.escalate,
         )
 
@@ -176,7 +178,7 @@ def chat(  # sync: retrieval + LLM block, so FastAPI runs this in its thread poo
         citations=citations,
         retrieval=retrieval,
         provider=llm.provider_name(),
-        category="no_source" if result.refusal else "allow",
+        category="off_topic" if result.off_topic else "no_source" if result.refusal else "allow",
         refusal=result.refusal,
         escalate=result.escalate,
     )
