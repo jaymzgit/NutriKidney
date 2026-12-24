@@ -113,8 +113,8 @@ export default function Home() {
 
   const ckdStage = user?.ckd_stage ?? null;
   const weightKg = user?.weight_kg ?? null;
-  const limits = getLimitsForStage(ckdStage, weightKg);
-  const risk = getRiskLevel(totals, ckdStage, weightKg);
+  const limits = getLimitsForStage(ckdStage, weightKg, user?.has_diabetes);
+  const risk = getRiskLevel(totals, ckdStage, weightKg, user?.has_diabetes);
 
   const streakStats = useMemo(() => computeStreaks(meals), [meals]);
   const streak = streakStats.current;
@@ -396,7 +396,7 @@ export default function Home() {
           </Card>
         </>
       )}
-      <References keys={["Haron 2022", "MyFCD", "Yeo 2021", "KDIGO 2024", "KDOQI 2020"]} note="Food values come from Malaysian and Singapore food data; daily limits follow kidney nutrition guidelines." />
+      <References keys={["Haron 2022", "MyFCD", "MOH CPG 2018", "ASEAN FCD 2014", "Yeo 2021", "TKPI", "KDIGO 2024", "KDOQI 2020", "USDA FDC"]} note="Food values come from Malaysian food data first, then Singapore, Indonesia, Thailand and the US; daily limits follow kidney nutrition guidelines." />
     </Screen>
   );
 }

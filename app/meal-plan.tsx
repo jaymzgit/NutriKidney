@@ -24,7 +24,7 @@ export default function MealPlanScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { user } = useAuth();
-  const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg);
+  const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg, user?.has_diabetes);
   const { plan, custom, setSlot, reset } = useMealPlan(user?.id, limits);
   const [swapping, setSwapping] = useState<MealSlot | null>(null);
 

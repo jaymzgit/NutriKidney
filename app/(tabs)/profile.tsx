@@ -338,8 +338,8 @@ export default function Profile() {
   const { meals } = useMeals();
   const savedStage = user?.ckd_stage ?? null;
   const xp = useMemo(
-    () => totalXp(meals, getLimitsForStage(savedStage, user?.weight_kg), !!savedStage),
-    [meals, savedStage, user?.weight_kg]
+    () => totalXp(meals, getLimitsForStage(savedStage, user?.weight_kg, user?.has_diabetes), !!savedStage),
+    [meals, savedStage, user?.weight_kg, user?.has_diabetes]
   );
   const lvl = levelFor(xp);
 

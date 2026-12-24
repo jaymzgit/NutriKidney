@@ -19,7 +19,7 @@ export default function Achievements() {
   const { user } = useAuth();
   const { meals } = useMeals();
   const hasStage = !!user?.ckd_stage;
-  const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg);
+  const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg, user?.has_diabetes);
 
   const { xp, lvl, badges } = useMemo(() => {
     const xp = totalXp(meals, limits, hasStage);

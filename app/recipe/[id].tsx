@@ -21,7 +21,7 @@ export default function RecipeDetail() {
   const router = useRouter();
   const { user } = useAuth();
   const recipe = recipeById(String(id));
-  const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg);
+  const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg, user?.has_diabetes);
   const now = slotForTime();
   const [slot, setSlot] = useState<MealSlot>(
     recipe && recipe.slots.length ? (recipe.slots.includes(now) ? now : recipe.slots[0]) : now

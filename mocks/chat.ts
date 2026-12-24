@@ -49,7 +49,7 @@ const REPLIES: { keywords: string[]; reply: (stage: string) => string }[] = [
   {
     keywords: ["protein", "meat", "chicken", "fish", "egg"],
     reply: (stage) =>
-      `For CKD stages 1–2, about 0.8 g of protein per kg of body weight each day is usual. For stages 3–5 (not on dialysis) it's often lower, around 0.6 g/kg.${stage} Egg whites, fish and skinless chicken are good-quality choices. Your dietitian can set the right amount for you.`,
+      `For CKD stages 1–2, about 0.8 g of protein per kg of body weight each day is usual. For stages 3–5 (not on dialysis) it's often lower, around 0.6 g/kg, or 0.8 g/kg if you also have diabetes.${stage} Egg whites, fish and skinless chicken are good-quality choices. Your dietitian can set the right amount for you.`,
   },
   {
     keywords: ["potassium", "low potassium", "vegetable", "sayur"],

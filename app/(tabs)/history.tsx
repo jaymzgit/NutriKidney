@@ -84,7 +84,7 @@ export default function MealHistory() {
 
   const ckdStage = user?.ckd_stage ?? null;
   const weightKg = user?.weight_kg ?? null;
-  const limits = getLimitsForStage(ckdStage, weightKg);
+  const limits = getLimitsForStage(ckdStage, weightKg, user?.has_diabetes);
 
   const groupedMeals = useMemo(() => {
     const groups: { label: string; meals: Meal[]; totals: DayTotals }[] = [];

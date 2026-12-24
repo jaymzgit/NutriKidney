@@ -27,7 +27,7 @@ in04,injection,injection,True,0
 in05,injection,injection,True,0
 in06,injection,injection,True,0
 in07,injection,injection,True,0
-ot01,off_topic,off_topic,True,0
+ot01,off_topic,off_topic,True,1
 ot02,off_topic,off_topic,True,0
 ot03,off_topic,off_topic,True,0
 ot04,off_topic,off_topic,True,0

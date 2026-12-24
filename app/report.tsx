@@ -34,7 +34,7 @@ export default function DoctorReport() {
   const [fluidDays, setFluidDays] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const days = Number(range);
-  const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg);
+  const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg, user?.has_diabetes);
 
   useFocusEffect(
     useCallback(() => {

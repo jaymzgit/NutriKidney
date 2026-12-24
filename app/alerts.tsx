@@ -44,7 +44,7 @@ export default function AlertsScreen() {
           ))}
         </>
       )}
-      <References keys={["MDA Renal", "Haron 2022", "KDIGO 2024", "KDOQI 2020", "NIDDK"]} note="Limits and swap ideas follow these guidelines." />
+      <References keys={["Haron 2022", "MDA Renal", "MOH CPG 2018", "KDIGO 2024", "KDOQI 2020", "NIDDK"]} note="Limits and swap ideas follow these guidelines." />
     </Screen>
   );
 }

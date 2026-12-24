@@ -17,7 +17,7 @@ export default function KidneyPlanSummary() {
   const router = useRouter();
   const { user } = useAuth();
   const stage = user?.ckd_stage ?? null;
-  const limits = getLimitsForStage(stage, user?.weight_kg);
+  const limits = getLimitsForStage(stage, user?.weight_kg, user?.has_diabetes);
   const fluids = useFluids(user?.id);
   const { plan } = useMealPlan(user?.id, limits);
 

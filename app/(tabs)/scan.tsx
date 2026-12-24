@@ -279,7 +279,7 @@ export default function ScanMeal() {
   // Meal slot (per-meal targets) + cooking swaps
   const [slot, setSlot] = useState<MealSlot>(() => slotForTime());
   const [swaps, setSwaps] = useState<SwapKey[]>([]);
-  const limits = getLimitsForStage(ckdStage, weightKg);
+  const limits = getLimitsForStage(ckdStage, weightKg, user?.has_diabetes);
 
   const todayTotals = useMemo<KidneyTotals>(() => {
     const todayStr = new Date().toDateString();
@@ -629,7 +629,7 @@ export default function ScanMeal() {
         fat_g: c.fat_g * c.quantity,
         confidence: c.confidence,
       }));
-      const risk = getMealRiskLevel(items, ckdStage, weightKg, todayTotals);
+      const risk = getMealRiskLevel(items, ckdStage, weightKg, todayTotals, user?.has_diabetes);
       const note = [`${SLOT_LABEL[slot]}`, swapsToNote(swaps)].filter(Boolean).join(" · ");
       const { queued } = await logMeal({
         method: active,
@@ -785,7 +785,8 @@ export default function ScanMeal() {
       [{ potassium: totalK, phosphorus: totalP, sodium: totalNa, protein: totalPro }],
       ckdStage,
       weightKg,
-      todayTotals
+      todayTotals,
+      user?.has_diabetes
     );
     const scanned = cart.filter((c) => !c.added);
     const avgConfidence =
@@ -1026,7 +1027,7 @@ export default function ScanMeal() {
         </Card>
           </>
         ) : null}
-        <References keys={["Haron 2022", "MyFCD", "Yeo 2021"]} note="Portions and nutrients are estimates based on Malaysian and Singapore food data." />
+        <References keys={["Haron 2022", "MyFCD", "ASEAN FCD 2014", "Yeo 2021", "TKPI", "USDA FDC"]} note="Food values come from published food tables; some dishes use the closest listed dish. The portion read from a photo is an estimate." />
       </Screen>
     );
   }
@@ -1240,7 +1241,7 @@ export default function ScanMeal() {
           />
         </View>
       )}
-      <References keys={["Haron 2022", "MyFCD", "Yeo 2021"]} note="Portions and nutrients are estimates based on Malaysian and Singapore food data." />
+      <References keys={["Haron 2022", "MyFCD", "ASEAN FCD 2014", "Yeo 2021", "TKPI", "USDA FDC"]} note="Food values come from published food tables; some dishes use the closest listed dish. The portion read from a photo is an estimate." />
     </Screen>
   );
 }

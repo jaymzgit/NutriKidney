@@ -5,9 +5,11 @@
  * - KDOQI Clinical Practice Guideline for Nutrition in CKD
  *   Energy: 25-35 kcal/kg/day (using 30 as midpoint)
  *   Protein CKD 1-2: 0.8 g/kg/day
- *   Protein CKD 3-5: 0.55-0.60 g/kg/day (using 0.6)
+ *   Protein CKD 3-5: 0.55-0.60 g/kg/day (using 0.6), without diabetes only
  *   Protein on dialysis (HD/PD): 1.0-1.2 g/kg/day (using 1.1)
  *   Sodium < 2.3 g/day for CKD 3-5, dialysis and transplant
+ * - MOH Malaysia CPG Management of CKD, 2nd ed. (2018), section 4.3
+ *   Protein CKD 3-5 with diabetes: 0.8 g/kg/day; 0.6 is "not advised" (malnutrition risk)
  * Dialysis potassium/phosphorus and transplant values are common starting
  * points only — care teams individualise them (KDOQI 2020; Kistler 2021).
  */
@@ -74,6 +76,8 @@ type StageConfig = {
 };
 
 const DEFAULT_WEIGHT_KG = 60;
+/** Least protein for a patient with diabetes. Dialysis targets are already higher. */
+const DIABETES_PROTEIN_G_PER_KG = 0.8;
 
 const CKD_STAGE_CONFIGS: Record<CkdStage, StageConfig> = {
   '1': { energy_kcal_per_kg: 30, protein_g_per_kg: 0.8, sodium_mg_max: 2300, potassium_mg_max: 4000, phosphorus_mg_max: 1000 },
@@ -98,13 +102,17 @@ const DEFAULT_CONFIG: StageConfig = {
 export function getLimitsForStage(
   stage: string | null | undefined,
   weightKg: number | null | undefined,
+  // Required, so a screen that forgets it fails to compile.
+  hasDiabetes: boolean | null | undefined,
 ): NutrientLimits {
   const config = (stage && CKD_STAGE_CONFIGS[stage as CkdStage]) || DEFAULT_CONFIG;
   const w = weightKg && weightKg > 0 ? weightKg : DEFAULT_WEIGHT_KG;
 
+  const proteinPerKg = hasDiabetes ? Math.max(config.protein_g_per_kg, DIABETES_PROTEIN_G_PER_KG) : config.protein_g_per_kg;
+
   return {
     calories: Math.round(config.energy_kcal_per_kg * w),
-    protein: Math.round(config.protein_g_per_kg * w),
+    protein: Math.round(proteinPerKg * w),
     sodium: config.sodium_mg_max,
     potassium: config.potassium_mg_max,
     phosphorus: config.phosphorus_mg_max,

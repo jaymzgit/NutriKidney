@@ -26,7 +26,7 @@ export default function Recipes() {
   const router = useRouter();
   const { colors } = useTheme();
   const { user } = useAuth();
-  const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg);
+  const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg, user?.has_diabetes);
   const [filter, setFilter] = useState<Filter>("all");
   const imported = useImportedRecipes(user?.id);
   const [openId, setOpenId] = useState<string | null>(null);

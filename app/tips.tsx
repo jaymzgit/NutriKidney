@@ -29,7 +29,7 @@ export default function Tips() {
   const { user } = useAuth();
   const { meals } = useMeals();
 
-  const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg);
+  const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg, user?.has_diabetes);
   const today = useMemo(() => {
     const d = new Date().toDateString();
     return meals

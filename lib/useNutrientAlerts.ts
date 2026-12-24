@@ -8,7 +8,7 @@ export function useNutrientAlerts() {
   const { user } = useAuth();
   const ckdStage = user?.ckd_stage ?? null;
   const weightKg = user?.weight_kg ?? null;
-  const limits = getLimitsForStage(ckdStage, weightKg);
+  const limits = getLimitsForStage(ckdStage, weightKg, user?.has_diabetes);
   const { meals } = useMeals();
 
   const todayMeals = useMemo(() => {

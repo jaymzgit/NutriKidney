@@ -180,7 +180,7 @@ venv/bin/python -m eval.run_eval --qa eval/qa_pairs_draft.jsonl   # chatbot sear
 
 - Portion accuracy on Malaysian meals is not measured yet. In the test photos, 6.4% of detections still reached the 2-serving limit.
 - 4 of the 37 dishes (fish soup, popiah, porridge and prawn noodle) have no test photos.
-- Potassium and phosphorus values for many hawker dishes are estimates.
+- Every food value has a published source, but 98 of the 259 nutrient values come from the closest listed dish because no table that could be read has the exact one. No dietitian has checked them. See [where the food values come from](docs/food-data-sources.md).
 
 ## Getting started
 
@@ -326,14 +326,16 @@ Ang Ku Kueh, Apam Balik, Bak Kut Teh, Cendol, Char Kway Teow, Chee Cheong Fun, C
 
 | Source | Region | Used for |
 |---|---|---|
-| [Haron et al. 2022, *Foods* 11:3791](https://doi.org/10.3390/foods11233791) | Malaysia | Lab-measured sodium (16 foods) and serving weights (9 foods) |
+| [Haron et al. 2022, *Foods* 11:3791](https://doi.org/10.3390/foods11233791) | Malaysia | Lab-measured sodium (20 foods) and serving weights (24 foods) |
 | [MDA, *Eat the Renal Way — Phosphorus*](https://www.dietitians.org.my/pages/default/152068) | Malaysia | Phosphorus tips |
-| [MyFCD 1997, MOH Malaysia](https://myfcd.moh.gov.my/) | Malaysia | Energy, macronutrients and minerals (10 foods), read from archived official pages because the site is under maintenance until March 2027 |
-| [ASEAN Food Composition Database 2014, INMU Mahidol](https://inmu.mahidol.ac.th/aseanfoods/composition_data.html) | SEA | Recipe ingredients |
-| [Yeo et al. 2021, *Foods* 10:1659](https://doi.org/10.3390/foods10071659) | Singapore | Energy/macros (5 foods), portion + sodium (wantan mee, nasi briyani) |
+| [MyFCD 1997, MOH Malaysia](https://myfcd.moh.gov.my/) | Malaysia | Energy, macronutrients and minerals, read from archived official pages because the site is under maintenance until March 2027 |
+| [ASEAN Food Composition Database 2014, INMU Mahidol](https://inmu.mahidol.ac.th/aseanfoods/composition_data.html) | SEA | Recipe ingredients; porridge, chee cheong fun, cendol |
+| [TKPI, Ministry of Health Indonesia](https://www.panganku.org/) | Indonesia | Kuih, murtabak, bak kut teh (similar soup) |
+| [Yeo et al. 2021, *Foods* 10:1659](https://doi.org/10.3390/foods10071659) | Singapore | Energy, macros, sodium and serving weights of noodle and rice dishes |
 | [KDIGO 2024 CKD guideline](https://doi.org/10.1016/j.kint.2023.10.018) | International | Stage limits, sodium |
+| [MOH Malaysia CKD guideline 2018](https://msn.org.my/wp-content/uploads/2022/12/CPG_Management_of_Chronic_Kidney_Disease_Second_Edition.pdf) | Malaysia | 0.8 g/kg protein with diabetes |
 | [KDOQI 2020 nutrition (Kistler 2021)](https://doi.org/10.1053/j.jrn.2020.05.002) | International | Protein/energy |
-| [NIDDK](https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/healthy-eating-adults-chronic-kidney-disease), [FDA](https://www.fda.gov/food/nutrition-education-resources-materials/sodium-your-diet), [USDA FoodData Central](https://fdc.nal.usda.gov/) | US | General tips; 5 recipe ingredients missing from ASEAN tables |
+| [NIDDK](https://www.niddk.nih.gov/health-information/kidney-disease/chronic-kidney-disease-ckd/healthy-eating-adults-chronic-kidney-disease), [FDA](https://www.fda.gov/food/nutrition-education-resources-materials/sodium-your-diet), [USDA FoodData Central](https://fdc.nal.usda.gov/) | US | General tips; recipe ingredients and dishes missing from Asian tables |
 | [Cupisti 2013](https://doi.org/10.1016/j.semnephrol.2012.12.018), [Martínez-Pineda 2016](https://doi.org/10.1016/j.nefroe.2016.03.009) | Europe | Phosphate additives, potassium leaching |
 
 </details>
