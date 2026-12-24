@@ -168,7 +168,7 @@ Each dish has its own usual box area, taken from the training and validation pho
 
 ```bash
 cd backend
-venv/bin/python -m unittest discover tests           # 42 unit tests
+venv/bin/python -m unittest discover tests           # 54 unit tests
 venv/bin/python -m eval.redteam                      # chatbot safety
 venv/bin/python -m eval.detection <dataset>/test     # food detection
 venv/bin/python -m eval.run_eval --qa eval/qa_pairs_draft.jsonl   # chatbot search (needs the database)
