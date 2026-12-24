@@ -178,7 +178,7 @@ venv/bin/python -m eval.run_eval --qa eval/qa_pairs_draft.jsonl   # chatbot sear
 
 ### Known limitations
 
-- Portion accuracy on Malaysian meals is not measured yet. In the test photos, 72% of detections reached the 2-serving limit, so nutrients can be too high.
+- Portion accuracy on Malaysian meals is not measured yet. In the test photos, 6.4% of detections still reached the 2-serving limit.
 - 4 of the 37 dishes (fish soup, popiah, porridge and prawn noodle) have no test photos.
 - Potassium and phosphorus values for many hawker dishes are estimates.
 
