@@ -63,8 +63,8 @@ export default function Tips() {
         <Text className="text-body font-bold text-foreground">{t.title}</Text>
         <Text className="text-body text-foreground mt-1">{t.body}</Text>
         {t.reason ? (
-          <View className="flex-row bg-muted rounded-sm p-3 mt-3">
-            <Lightbulb size={18} color={colors.primary} />
+          <View className="flex-row bg-mango-soft rounded-sm p-3 mt-3">
+            <Lightbulb size={18} color={colors.mango} />
             <Text className="flex-1 ml-2 text-caption text-foreground">Why you're seeing this: {t.reason}</Text>
           </View>
         ) : null}

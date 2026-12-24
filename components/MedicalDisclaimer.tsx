@@ -9,7 +9,7 @@ import { useTheme } from "@/lib/theme";
  * Place it at the top of a screen, directly under the header.
  */
 export default function MedicalDisclaimer({
-  className = "mb-2",
+  className = "mb-4",
 }: {
   className?: string;
 }) {
@@ -24,17 +24,17 @@ export default function MedicalDisclaimer({
       accessibilityState={{ expanded }}
       accessibilityLabel="This is an assistant, not medical advice"
       accessibilityHint={expanded ? "Hides the details" : "Shows the details"}
-      className={`min-h-touch justify-center active:opacity-70 ${className}`}
+      className={`min-h-touch justify-center rounded-md border-2 border-info bg-info-soft px-4 py-3 active:opacity-80 ${className}`}
     >
       <View className="flex-row items-center">
-        <Info size={18} color={colors.mutedForeground} />
-        <Text className="flex-1 ml-2 text-caption text-muted-foreground">
+        <Info size={18} color={colors.info} />
+        <Text className="flex-1 ml-2 text-caption font-bold text-info">
           This is an assistant, not medical advice
         </Text>
-        <Chevron size={18} color={colors.mutedForeground} />
+        <Chevron size={18} color={colors.info} />
       </View>
       {expanded ? (
-        <Text className="text-caption text-foreground pb-3 mt-2">
+        <Text className="text-caption text-foreground mt-2">
           Portions and nutrient values are estimates. NutriKidney does not
           diagnose or treat any condition. Your doctor or dietitian has the
           final say on your diet, fluids and medicines.

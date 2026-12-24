@@ -3,7 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { Cake, Ruler, Scale } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import Card from "./Card";
-import RulerSlider from "./RulerSlider";
+import WheelPicker from "./WheelPicker";
 import { useTheme } from "@/lib/theme";
 
 type Key = "weight" | "height" | "age";
@@ -15,7 +15,7 @@ const STATS: Record<Key, { label: string; unit: string; icon: LucideIcon; min: n
 };
 
 /**
- * Compact weight / height / age tiles. Tap a tile to open a ruler for it;
+ * Compact weight / height / age tiles. Tap a tile to open a wheel for it;
  * values save automatically (the parent debounces).
  */
 export default function BodyStats({
@@ -44,7 +44,7 @@ export default function BodyStats({
               accessibilityRole="button"
               accessibilityState={{ expanded: selected }}
               accessibilityLabel={`${s.label}: ${values[k] || "not set"} ${s.unit}`}
-              accessibilityHint={selected ? "Closes the ruler" : "Opens a ruler to change it"}
+              accessibilityHint={selected ? "Closes the wheel" : "Opens a wheel to change it"}
               className="flex-1 mx-1 active:opacity-80"
             >
               <View
@@ -66,7 +66,7 @@ export default function BodyStats({
 
       {open ? (
         <View className="mt-4">
-          <RulerSlider
+          <WheelPicker
             key={open}
             label={STATS[open].label}
             unit={STATS[open].unit}

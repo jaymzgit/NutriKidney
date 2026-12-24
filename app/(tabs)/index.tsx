@@ -33,6 +33,8 @@ import { getRecommendations, tipOfTheDay } from "@/lib/recommendations";
 import KidneyScoreHero from "@/components/KidneyScoreHero";
 import QuestList from "@/components/QuestList";
 import FluidCard from "@/components/FluidCard";
+import IconSpot from "@/components/IconSpot";
+import type { Tone } from "@/components/IconSpot";
 import Screen from "@/components/Screen";
 import Card from "@/components/Card";
 import SectionTitle from "@/components/SectionTitle";
@@ -48,26 +50,27 @@ import References from "@/components/References";
 
 /** Shortcut to a tool — half width, or full width for the odd one out. */
 function Tile({
-  icon: Icon,
+  icon,
+  tone,
   label,
   wide = false,
   onPress,
 }: {
   icon: LucideIcon;
+  tone: Tone;
   label: string;
   wide?: boolean;
   onPress: () => void;
 }) {
-  const { colors } = useTheme();
   return (
     <View className={`p-1 ${wide ? "w-full" : "w-1/2"}`}>
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={label}
-        className="flex-row items-center rounded-md px-4 min-h-[60px] bg-card border border-border active:opacity-70"
+        className="flex-row items-center rounded-md px-3 min-h-[60px] bg-card border border-border active:opacity-70"
       >
-        <Icon size={20} color={colors.primary} />
+        <IconSpot icon={icon} tone={tone} />
         <Text className="flex-1 text-body font-bold text-foreground ml-3">{label}</Text>
       </Pressable>
     </View>
@@ -142,6 +145,9 @@ export default function Home() {
       });
   }, [totals, limits, ckdStage, todayMeals]);
 
+  const hour = new Date().getHours();
+  const greeting =
+    hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 18 ? "Good afternoon" : "Good evening";
   const todayDate = new Date().toLocaleDateString("en-GB", {
     weekday: "long",
     day: "numeric",
@@ -210,7 +216,7 @@ export default function Home() {
       <View className="flex-row items-center pt-4 pb-2">
         <View className="flex-1">
           <Text className="text-display font-bold text-foreground" accessibilityRole="header">
-            Today
+            {greeting}
           </Text>
           <Text className="text-caption text-muted-foreground">{todayDate}</Text>
         </View>
@@ -220,7 +226,7 @@ export default function Home() {
           accessibilityLabel={`${streak} day streak. Open streak calendar`}
           className="flex-row items-center min-h-touch px-3 active:opacity-70"
         >
-          <Flame size={20} color={streak > 0 ? colors.primary : colors.mutedForeground} />
+          <Flame size={20} color={streak > 0 ? colors.flame : colors.mutedForeground} />
           <Text className="text-body font-bold text-foreground ml-1">{streak}</Text>
         </Pressable>
         <Pressable
@@ -309,7 +315,7 @@ export default function Home() {
 
           <SectionDivider label="Explore" />
           {tip ? (
-            <Card padded={false} className="mb-4">
+            <Card padded={false} className="mb-4 bg-mango-soft border-mango-soft">
               <Pressable
                 onPress={() => setTipOpen((o) => !o)}
                 accessibilityRole="button"
@@ -318,7 +324,7 @@ export default function Home() {
                 className="p-4 active:opacity-80"
               >
                 <View className="flex-row items-center mb-1">
-                  <Lightbulb size={20} color={colors.primary} />
+                  <Lightbulb size={20} color={colors.mango} />
                   <Text className="flex-1 text-caption text-muted-foreground ml-2">Tip of the day</Text>
                   {tipOpen ? <ChevronUp size={20} color={colors.mutedForeground} /> : <ChevronDown size={20} color={colors.mutedForeground} />}
                 </View>
@@ -347,13 +353,13 @@ export default function Home() {
 
           {/* Shortcuts */}
           <View className="flex-row flex-wrap -mx-1 mb-4">
-            <Tile icon={ChefHat} label="Recipes" onPress={() => router.navigate("/recipes")} />
-            <Tile icon={CalendarDays} label="Meal plan" onPress={() => router.navigate("/meal-plan")} />
-            <Tile icon={Trophy} label="Achievements" onPress={() => router.navigate("/achievements")} />
-            <Tile icon={BookOpen} label="Diet tips" onPress={() => router.navigate("/tips")} />
-            <Tile icon={ScanText} label="Label check" onPress={() => router.navigate("/label-check")} />
-            <Tile icon={Flame} label="Streak calendar" onPress={() => router.navigate("/streak")} />
-            <Tile icon={FileText} label="Doctor report" wide onPress={() => router.navigate("/report")} />
+            <Tile icon={ChefHat} tone="bandung" label="Recipes" onPress={() => router.navigate("/recipes")} />
+            <Tile icon={CalendarDays} tone="primary" label="Meal plan" onPress={() => router.navigate("/meal-plan")} />
+            <Tile icon={Trophy} tone="mango" label="Achievements" onPress={() => router.navigate("/achievements")} />
+            <Tile icon={BookOpen} tone="telang" label="Diet tips" onPress={() => router.navigate("/tips")} />
+            <Tile icon={ScanText} tone="primary" label="Label check" onPress={() => router.navigate("/label-check")} />
+            <Tile icon={Flame} tone="mango" label="Streak calendar" onPress={() => router.navigate("/streak")} />
+            <Tile icon={FileText} tone="telang" label="Doctor report" wide onPress={() => router.navigate("/report")} />
           </View>
 
           {/* Today's meals */}

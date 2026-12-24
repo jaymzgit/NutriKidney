@@ -50,7 +50,7 @@ export default function Achievements() {
         <Text className="text-caption text-muted-foreground">Level {lvl.level}</Text>
         <Text className="text-title font-bold text-foreground">{lvl.name}</Text>
         <View className="h-2 bg-muted rounded-full overflow-hidden mt-4">
-          <View className="h-full rounded-full bg-primary" style={{ width: `${Math.min(1, xpPct) * 100}%` }} />
+          <View className="h-full rounded-full bg-telang" style={{ width: `${Math.min(1, xpPct) * 100}%` }} />
         </View>
         <Text className="text-caption text-muted-foreground mt-2">
           {xp} XP · {lvl.next - xp} XP to level {lvl.level + 1}
@@ -75,9 +75,9 @@ export default function Achievements() {
                 className={`flex-1 items-center rounded-md border border-border p-4 ${b.earned ? "bg-card" : ""}`}
               >
                 <View
-                  className={`h-14 w-14 rounded-full items-center justify-center mb-2 ${b.earned ? "bg-hero" : "bg-muted"}`}
+                  className={`h-14 w-14 rounded-full items-center justify-center mb-2 ${b.earned ? "bg-mango-soft" : "bg-muted"}`}
                 >
-                  <Icon size={24} color={b.earned ? colors.heroForeground : colors.mutedForeground} />
+                  <Icon size={24} color={b.earned ? colors.mango : colors.mutedForeground} />
                 </View>
                 <Text className={`text-body font-bold text-center ${b.earned ? "text-foreground" : "text-muted-foreground"}`}>
                   {b.title}

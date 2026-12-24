@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { ChevronDown, ChevronUp, Clock, Download, Trash2 } from "lucide-react-native";
+import { ChevronDown, ChevronUp, Clock, Download, Leaf, Trash2, Utensils } from "lucide-react-native";
+import IconSpot, { SLOT_TONE } from "@/components/IconSpot";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
@@ -64,8 +65,13 @@ export default function Recipes() {
             accessibilityLabel={`${r.title}. ${r.summary}`}
             accessibilityHint="Opens the recipe"
           >
-            <Text className="text-body font-bold text-foreground">{r.title}</Text>
-            <Text className="text-caption text-muted-foreground mt-1">{r.summary}</Text>
+            <View className="flex-row items-start">
+              <IconSpot icon={slot ? Utensils : Leaf} tone={slot ? SLOT_TONE[slot] : "primary"} />
+              <View className="flex-1 ml-3">
+                <Text className="text-body font-bold text-foreground">{r.title}</Text>
+                <Text className="text-caption text-muted-foreground mt-1">{r.summary}</Text>
+              </View>
+            </View>
             <View className="flex-row flex-wrap items-center mt-3">
               {slot && user?.ckd_stage ? <RecipeFit recipe={r} limits={limits} slot={slot} className="mr-2" /> : null}
               <View className="flex-row items-center mr-3">

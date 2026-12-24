@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { ChevronRight, RefreshCw, Repeat } from "lucide-react-native";
+import { ChevronRight, RefreshCw, Repeat, Utensils } from "lucide-react-native";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
@@ -10,6 +10,7 @@ import Button from "@/components/Button";
 import Banner from "@/components/Banner";
 import LoadingState from "@/components/LoadingState";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
+import IconSpot, { SLOT_TONE } from "@/components/IconSpot";
 import RecipeFit from "@/components/RecipeFit";
 import { useTheme } from "@/lib/theme";
 import { useAuth } from "@/lib/AuthContext";
@@ -80,13 +81,16 @@ export default function MealPlanScreen() {
         const open = swapping === slot;
         return (
           <Card key={slot} className="mb-4">
-            <Text className="text-caption font-bold text-muted-foreground">{SLOT_LABEL[slot]}</Text>
             <Pressable
               onPress={() => router.push({ pathname: "/recipe/[id]", params: { id: r.id } })}
               accessibilityRole="link"
-              className="flex-row items-center mt-1 active:opacity-70"
+              className="flex-row items-center active:opacity-70"
             >
-              <Text className="flex-1 text-body font-bold text-foreground">{r.title}</Text>
+              <IconSpot icon={Utensils} tone={SLOT_TONE[slot]} />
+              <View className="flex-1 mx-3">
+                <Text className="text-caption font-bold text-muted-foreground">{SLOT_LABEL[slot]}</Text>
+                <Text className="text-body font-bold text-foreground">{r.title}</Text>
+              </View>
               <ChevronRight size={20} color={colors.mutedForeground} />
             </Pressable>
             {user?.ckd_stage ? <RecipeFit recipe={r} limits={limits} slot={slot} className="mt-2" /> : null}

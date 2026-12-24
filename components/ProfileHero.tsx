@@ -62,7 +62,7 @@ export default function ProfileHero({
           <ChevronRight size={20} color={colors.mutedForeground} />
         </View>
         <View className="h-2 rounded-full overflow-hidden mt-3 bg-muted">
-          <View className="h-full rounded-full bg-primary" style={{ width: `${pct * 100}%` }} />
+          <View className="h-full rounded-full bg-telang" style={{ width: `${pct * 100}%` }} />
         </View>
         <Text className="text-caption text-muted-foreground mt-2">
           {xp} XP · {xpNext - xp} XP to level {level + 1}
