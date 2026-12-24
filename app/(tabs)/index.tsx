@@ -226,7 +226,7 @@ export default function Home() {
           accessibilityLabel={`${streak} day streak. Open streak calendar`}
           className="flex-row items-center min-h-touch px-3 active:opacity-70"
         >
-          <Flame size={20} color={streak > 0 ? colors.mango : colors.mutedForeground} />
+          <Flame size={20} color={streak > 0 ? colors.flame : colors.mutedForeground} />
           <Text className="text-body font-bold text-foreground ml-1">{streak}</Text>
         </Pressable>
         <Pressable

@@ -379,7 +379,7 @@ Tab navigator has 5 tabs (Home, History, Log Meal, Chat, Profile). `components/F
 
 NativeWind 4 with `jsxImportSource: "nativewind"` (set in `babel.config.js`). `global.css` imported at top of `app/_layout.tsx`.
 
-- **Colour**: rice off-white and warm greys plus one accent for actions (`primary`, pandan green). `telang`, `mango` and `bandung` are decoration for icon spots, XP, streaks and tips (`components/IconSpot.tsx`), never a nutrient or a limit. `caution`/`danger` only mean close to / over a limit, never a nutrient or topic; `fluid` is for the fluid tracker only. No gradients or glows.
+- **Colour**: rice off-white and warm greys plus one accent for actions (`primary`, pandan green). `telang`, `mango` and `bandung` are decoration for icon spots, XP, streaks and tips (`components/IconSpot.tsx`), never a nutrient or a limit. `flame` is only for an active streak. `caution`/`danger` only mean close to / over a limit, never a nutrient or topic; `fluid` is for the fluid tracker only. No gradients or glows.
 - **Day plate**: `hero`, `heroForeground` and `plate` tokens are for the Home hero (and avatar/earned badges).
 - **Type**: Figtree, loaded in `app/_layout.tsx`. `font-bold`/`text-*` set the font *file* (`tokens.font`); don't add `fontWeight`, Android would fake a second bold. Raw styles use `fontFamily: tokens.font.bold`.
 - **Floating tab bar**: content scrolls under it. `Screen` already pads for it; anything pinned to the bottom of a tab screen needs `useTabBar().space`.
@@ -502,6 +502,7 @@ All health/lifestyle data stored as `user_metadata` on the Supabase auth user.
 ## Offline, sync and storage
 
 - **Meals**: always logged through `useOfflineSync().logMeal()` (`lib/offlineQueue.tsx`) — client UUID, AsyncStorage queue per user when offline, FIFO flush on reconnect/foreground with capped backoff. `createMeal` is idempotent by id. Queued meals show as "Waiting to sync".
+- **Call 999** (chat emergency reply): demo build shows an alert and never dials; restore `tel:999` in `app/(tabs)/chat.tsx` before real use.
 - **Chat** (`mocks/chat.ts`, name kept for history): real `POST /chat`; caches the last 5 answers (questions without digits only) for offline; canned replies as last resort.
 - **Fluids, meal plan, imported recipes**: phone first, mirrored to `user_fluids` / `user_settings` by `lib/cloudSync.ts` when the 002 migration has been run.
 

@@ -3,7 +3,6 @@ import {
   Alert,
   Animated,
   Keyboard,
-  Linking,
   Pressable,
   ScrollView,
   Text,
@@ -141,7 +140,13 @@ function Bubble({ message }: { message: ChatMessage }) {
           ) : null}
           {!isUser && message.escalate ? (
             <Pressable
-              onPress={() => Linking.openURL("tel:999")}
+              // Demo build: must never dial. Before real use, open "tel:999" here.
+              onPress={() =>
+                Alert.alert(
+                  "Demo: no call was made",
+                  "This demo app cannot call 999. In a real emergency, dial 999 from your phone."
+                )
+              }
               accessibilityRole="button"
               accessibilityLabel="Call 999 emergency"
               className="flex-row items-center justify-center bg-danger rounded-md min-h-touch mt-3 active:opacity-80"

@@ -6,7 +6,7 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SystemUI from "expo-system-ui";
 import { rem, useColorScheme } from "nativewind";
@@ -53,7 +53,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       .then((v) => {
         if (v === "light" || v === "dark" || v === "system") {
           setPref(v);
-          setColorScheme(v);
+          if (v !== "system") setColorScheme(v); // "system" is already the default
         }
       })
       .catch(() => {});
@@ -96,6 +96,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const scheme = colorScheme === "dark" ? "dark" : "light";
   const colors = tokens.palettes[scheme];
+
+  // On web, NativeWind drops the "dark" class when the preference is "system".
+  useEffect(() => {
+    if (Platform.OS === "web") document.documentElement.classList.toggle("dark", scheme === "dark");
+  }, [scheme, preference]);
 
   // Match the native root view so screen transitions never flash white.
   useEffect(() => {
