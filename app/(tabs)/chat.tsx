@@ -1,4 +1,6 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   Alert,
   Keyboard,
@@ -37,6 +39,7 @@ import {
   createUserMessage,
   sendChatMessage,
 } from "@/mocks/chat";
+import { useDebounced } from "@/lib/timing";
 import type { ChatCitation, ChatMessage } from "@/mocks/chat";
 
 function formatTime(iso: string) {
@@ -47,13 +50,12 @@ function formatTime(iso: string) {
   });
 }
 
-/** The source names always show; page, quote and verification note open on tap (W6.2). */
+/** Closed until tapped. Opens to the names, page and quote behind each [1] in the answer. */
 function Sources({ citations }: { citations: ChatCitation[] }) {
   const { colors } = useTheme();
   return (
     <Disclosure
       title={`${citations.length} source${citations.length > 1 ? "s" : ""}`}
-      summary={citations.map((c) => `[${c.ref}] ${c.source}`).join(" · ")}
       className="mt-2 border-t border-border"
     >
       {citations.map((c) => (
@@ -163,6 +165,29 @@ export default function Chat() {
   const [sending, setSending] = useState(false);
   const [failedId, setFailedId] = useState<string | null>(null);
   const [greetingAt] = useState(() => new Date().toISOString());
+
+  // A half-typed question is kept if the app closes. A question from Search arrives in ?q=.
+  const router = useRouter();
+  const { q: asked } = useLocalSearchParams<{ q?: string }>();
+  const draftKey = `chat_draft_${user?.id}`;
+  const draftLoaded = useRef(false);
+  const draft = useDebounced(input, 500);
+  useEffect(() => {
+    draftLoaded.current = false;
+    AsyncStorage.getItem(draftKey)
+      .then((v) => v && setInput((typed) => typed || v))
+      .catch(() => {})
+      .finally(() => (draftLoaded.current = true));
+  }, [draftKey]);
+  useEffect(() => {
+    if (!draftLoaded.current) return;
+    (draft ? AsyncStorage.setItem(draftKey, draft) : AsyncStorage.removeItem(draftKey)).catch(() => {});
+  }, [draft, draftKey]);
+  useEffect(() => {
+    if (!asked) return;
+    setInput(asked);
+    router.setParams({ q: undefined });
+  }, [asked, router]);
 
   // The question being answered. A cancelled one no longer matches, so a late reply is dropped.
   const asking = useRef<ChatMessage | null>(null);
@@ -349,22 +374,8 @@ export default function Chat() {
         ) : null}
       </ScrollView>
 
-      {/* Always on screen: an offline reply can't recognise an emergency. */}
-      <View className="flex-row items-center px-[16px] pt-2 border-t border-border">
-        <Text className="flex-1 mr-3 text-caption font-bold text-danger">Emergency? Call 999. Don't wait for a chat reply.</Text>
-        <Button
-          variant="destructive-outline"
-          size="sm"
-          icon={Phone}
-          onPress={callEmergency}
-          accessibilityLabel="Open the phone app with 999"
-        >
-          Phone
-        </Button>
-      </View>
-
       {/* Composer */}
-      <View className="flex-row items-end px-[16px] pt-2" style={{ paddingBottom: 12 + space }}>
+      <View className="flex-row items-end px-[16px] pt-2 border-t border-border" style={{ paddingBottom: 12 + space }}>
         <TextInput
           value={input}
           onChangeText={setInput}

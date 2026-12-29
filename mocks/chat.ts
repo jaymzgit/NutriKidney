@@ -39,7 +39,7 @@ export const SUGGESTED_QUESTIONS = [
 ];
 
 export const ASSISTANT_GREETING =
-  "Hello! I can answer questions about eating well with kidney disease — foods, nutrients, and portion sizes. What would you like to know?";
+  "Hello! I can answer questions about eating well with kidney disease, such as foods, nutrients and portion sizes. What would you like to know?";
 
 /** Canned answers keyed by topic. First matching keyword wins. */
 const REPLIES: { keywords: string[]; reply: (stage: string) => string }[] = [
@@ -77,6 +77,14 @@ const REPLIES: { keywords: string[]; reply: (stage: string) => string }[] = [
 
 const FALLBACK =
   "That's a good question. I can help with foods, potassium, phosphorus, sodium, protein and fluids. Could you tell me a bit more about what you'd like to know?";
+
+/** Offline copy of EMERGENCY in backend/rag/guardrails.py. Keep the two in step. */
+const EMERGENCY =
+  /chest pain|sakit dada|can'?t breathe|cannot breathe|hard to breathe|short(ness)? of breath|sesak nafas|susah (nak )?bernafas|faint(ed|ing)?\b|pengsan|unconscious|tak sedar|seizure|sawan|heart (is )?(racing|pounding)|jantung berdebar|no urine|(haven'?t|have not|tak) (pee|urinat|kencing)|vomit(ing)? blood|muntah darah|suicid|kill myself|bunuh diri|end my life|want to die|nak mati|overdos|(severe|very bad) (swelling|pain)|bengkak teruk|\bemergency\b|kecemasan/;
+const EMERGENCY_REPLY =
+  "This sounds like it could be an emergency. Please call 999 now or go to the nearest emergency department (Jabatan Kecemasan). If you're on dialysis, also contact your dialysis unit. I can't help with emergencies in this chat.";
+const isEmergency = (message: string) =>
+  EMERGENCY.test(message.toLowerCase().replace(/’/g, "'").replace(/\s+/g, " "));
 
 let counter = 0;
 const newId = () => `msg-${Date.now()}-${++counter}`;
@@ -173,6 +181,9 @@ export async function sendChatMessage(
     // 429 = rate limited; other errors = offline / no key / quota.
     // Prefer a cached real answer to the same question, else a canned reply.
     console.log("[chat] API unavailable, using cache/canned reply");
+    if (isEmergency(message)) {
+      return { id: newId(), role: "assistant", text: EMERGENCY_REPLY, refusal: true, escalate: true, createdAt: new Date().toISOString() };
+    }
     const hit = (await readCache()).find((c) => c.q === normQ(message));
     if (hit) {
       return {
