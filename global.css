@@ -1,3 +1,8 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* The search box is already framed by its panel. Its cursor shows the focus. */
+input[aria-label="Search features, recipes and settings"]:focus {
+  outline: none;
+}

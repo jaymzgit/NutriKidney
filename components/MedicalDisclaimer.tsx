@@ -24,7 +24,7 @@ export default function MedicalDisclaimer({
       accessibilityState={{ expanded }}
       accessibilityLabel="This is an assistant, not medical advice"
       accessibilityHint={expanded ? "Hides the details" : "Shows the details"}
-      className={`min-h-touch justify-center rounded-md border-2 border-info bg-info-soft px-4 py-3 active:opacity-80 ${className}`}
+      className={`min-h-touch justify-center rounded-md border border-info/30 bg-info-soft px-4 py-3 active:opacity-80 ${className}`}
     >
       <View className="flex-row items-center">
         <Info size={18} color={colors.info} />
