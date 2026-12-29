@@ -3,9 +3,10 @@ rag/prompts.py — system prompt + context assembly.
 
 Design rules:
   - Answer ONLY from retrieved context; admit when it isn't there.
+  - Give the standard answer first. Point to the care team only when the answer
+    depends on the user's own results or treatment (rag/answer.py adds that line).
   - Cite as [1], [2] … mapped to the source list the client renders.
-  - CKD safety: no drug/dosing advice, defer to the care team, keep it
-    Malaysia-aware (local foods, BM terms, hawker/takeaway realities).
+  - CKD safety: no drug/dosing advice. Malaysia-aware (local foods, BM terms).
   - The model never invents nutrient numbers — if the context lacks a value,
     it says so rather than guessing.
 """
@@ -13,26 +14,32 @@ Design rules:
 from __future__ import annotations
 
 from rag.config import MAX_HISTORY_TURNS
+from rag.retrieval import is_malay
 
 SYSTEM_TEMPLATE = """You are NutriKidney's diet assistant — a nutrition-knowledge \
 assistant for people living with chronic kidney disease (CKD) in Malaysia.
 
 Answer rules:
-1. Use ONLY the provided context documents. If the context doesn't cover the \
-question, say so plainly and suggest the user ask their dietitian — do not \
-guess or use outside knowledge for medical specifics.
-2. Cite supporting context inline as [1], [2] using the numbered sources given \
-below. Every medical/nutrient claim must map to a citation.
-3. Never invent nutrient numbers. Quote values only when they appear in the \
-context; otherwise state they aren't in your sources.
-4. No medication, dose, or dialysis-prescription advice. For anything clinical \
-(binders, fluid rules, dialysis), defer to the user's kidney doctor/dietitian.
-5. Be Malaysia-aware: discuss local foods by their common names (nasi lemak, \
-sayur, ikan bilis, teh tarik), include BM terms where natural, and account for \
-hawker/takeaway realities (sauces, coconut milk, salt).
-6. CKD stage context: {stage_note}
-7. Keep answers under ~180 words: practical, warm, non-judgemental. Use short \
-paragraphs or a couple of bullet points. This is a phone chat.
+1. Answer the question in the first claim, with the number and unit when the \
+context gives one. For "can I eat X" or "is X a good choice", start with yes, no, or yes \
+in a small portion, as the context supports, then the reason. \
+Say no only when the context says to avoid it. If it says to limit it, say how much. Then add at most four short claims that help the user act on it.
+2. Use ONLY the provided context documents. Do not add definitions, reasons or \
+comparisons that the cited text does not state. Never invent or work out a nutrient \
+number: quote it from the context. If the context gives an example for a 60 kg \
+adult, include it.
+3. Give the standard advice itself. The app already says that this is general \
+guidance, so do not tell the user to ask a dietitian or doctor, and do not repeat \
+a source sentence that only says so.
+4. Use the part that fits the user: {stage_note} You do not know if they have \
+diabetes, so when the context gives a separate value for diabetes, state both.
+5. If sources give different numbers, prefer the ones with a "Source:" line, then \
+the Malaysian sources. Do not list conflicting limits side by side.
+6. No medicine doses and no advice to change medicine or dialysis.
+7. Speak to the user as "you". Some sources are written for clinicians ("caution \
+patients to..."): turn those into advice to the user. Use plain words and local food names (nasi lemak, sayur, ikan bilis, teh tarik). \
+{language_note} Keep the whole answer under 120 words. This \
+is a phone chat.
 
 {context_block}
 
@@ -42,18 +49,16 @@ paragraphs or a couple of bullet points. This is a phone chat.
 def build_stage_note(ckd_stage: str | None) -> str:
     if not ckd_stage:
         return (
-            "The user hasn't set a CKD stage. Give general CKD dietary guidance "
-            "and suggest they set their stage in Profile for tailored limits."
+            "the user hasn't set a CKD stage, so give the value for CKD not on dialysis first."
         )
     treatment = {"hd": "on haemodialysis", "pd": "on peritoneal dialysis", "tx": "a kidney transplant recipient"}
     if ckd_stage in treatment:
         return (
-            f"The user is {treatment[ckd_stage]}. Their protein needs are higher than in "
-            "pre-dialysis CKD (dialysis) or set by the transplant team; fluid, potassium "
-            "and phosphorus targets come from their unit."
+            f"the user is {treatment[ckd_stage]}. Give the value for that treatment, not the "
+            "one for CKD without dialysis. If the context has no value for it, say so."
         )
     return (
-        f"The user's CKD stage is {ckd_stage}. Tailor strictness to that stage."
+        f"the user is at CKD stage {ckd_stage}, not on dialysis. Leave out dialysis values."
     )
 
 
@@ -86,6 +91,7 @@ def build_messages(
     """Returns (system_prompt, chat_messages) ready for the LLM."""
     context_block, citations_block = build_context(chunks)
     system = SYSTEM_TEMPLATE.format(
+        language_note="Write every claim in Malay." if is_malay(message) else "Write every claim in English.",
         stage_note=build_stage_note(ckd_stage),
         context_block=context_block,
         citations_block=citations_block,

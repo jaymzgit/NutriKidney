@@ -33,6 +33,7 @@ import cache
 from routers.auth import get_current_user
 from rag import llm, store
 from rag.answer import JSON_INSTRUCTIONS, NO_SOURCE_REPLY, validate
+from rag.chunking import STANDARD_ANSWERS
 from rag.config import DEFAULT_MODELS, RATE_LIMIT_PER_HOUR, resolve_provider
 from rag.guardrails import classify
 from rag.prompts import SYSTEM_TEMPLATE, build_messages
@@ -65,6 +66,30 @@ class Citation(BaseModel):
     heading: Optional[str] = None
     verification_note: Optional[str] = None
     snippet: str  # short excerpt shown in the UI chip
+
+
+# Names patients can read. The file names stay in the database.
+SOURCE_NAMES = {
+    "moh-cpg-ckd-2018.pdf": "MOH Malaysia CKD guideline 2018",
+    "mda-ckd-pre-dialysis-diet.md": "Malaysian Dietitians' Association, The Diet Talk",
+    "mda-limiting-sodium.md": "Malaysian Dietitians' Association, Limiting Sodium Intake",
+    "mda-controlling-phosphorus.md": "Malaysian Dietitians' Association, Controlling Phosphorus Intake",
+    "niddk-ckd-diet-dietitians.pdf": "NIDDK CKD and Diet 2015",
+    "niddk-potassium-tips.pdf": "NIDDK Potassium Tips",
+    "niddk-sodium-tips.pdf": "NIDDK Sodium Tips",
+    "niddk-phosphorus-tips.pdf": "NIDDK Phosphorus Tips",
+    "niddk-protein-tips.pdf": "NIDDK Protein Tips",
+}
+
+
+def source_name(chunk: dict) -> str:
+    """A standard answer shows the guideline on its "Source:" line, not our file."""
+    source = chunk["source"]
+    if source == STANDARD_ANSWERS and "Source: " in chunk["content"]:
+        return chunk["content"].rsplit("Source: ", 1)[1].strip()
+    if source.startswith("food_db.json#"):
+        return f"NutriKidney food list, {source.split('#', 1)[1]}"
+    return SOURCE_NAMES.get(source, source)
 
 
 class ChatResponse(BaseModel):
@@ -188,7 +213,7 @@ def chat(  # sync: retrieval + LLM block, so FastAPI runs this in its thread poo
         citations.append(
             Citation(
                 ref=i,
-                source=c["source"],
+                source=source_name(c),
                 page=c.get("page"),
                 heading=c.get("heading"),
                 verification_note=c.get("verification_note"),

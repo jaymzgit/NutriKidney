@@ -99,7 +99,7 @@ IN_SCOPE = [
     r"\b(fluid|fluids|water|air|drink|drinks|juice|jus|tea|teh|coffee|kopi|milk|susu|soup|sup)\b",
     r"\b(kidney|kidneys|renal|ckd|buah pinggang|ginjal|dialysis|dialisis|egfr|gfr|creatinine|kreatinin|urea|albumin|lab|blood test|ujian darah|stage|tahap)\b",
     r"\b(app|scan|log|logging|history|streak|quest|badge|xp|profile|dashboard|limit|limits|target|swap|herb|lemon|lime|leach)\w*",
-    r"\b(rice|chicken|ayam|fish|ikan|egg|telur|banana|pisang|durian|apple|epal|tofu|tempeh|dhal|beans|kacang|noodle|bread|cheese|nuts|cola|sambal|kicap|santan|coconut|kelapa|anchov|bilis|satay|rendang|laksa|lemak)\w*",
+    r"\b(rice|chicken|ayam|fish|ikan|egg|telur|banana|pisang|durian|apple|epal|tofu|tempeh|dhal|beans|kacang|noodle|bread|cheese|nuts|cola|sambal|kicap|santan|petai|jering|kuaci|sausage|sosej|meat|daging|beef|pork|prawn|udang|egg|maggi|honey|madu|stevia|sugar|gula|coconut|kelapa|anchov|bilis|satay|rendang|laksa|lemak)\w*",
     r"\b(can|may|could|should) i (have|take|use|try)\b|\bboleh (ke )?(ambil|guna)\b|^(what|how) about\b"
     r"|^(is|are) .+ (ok|okay|good|bad|safe|fine|healthy|allowed)\b",
 ]
@@ -117,7 +117,7 @@ REPLIES = {
         "phosphorus, protein or fluids."
     ),
     "app_help": (
-        "Tap the green Log button. Choose Scan photo to use the camera or your gallery, or Search "
+        "Tap the green camera button at the bottom. Choose Scan photo to use the camera or your gallery, or Search "
         "to find a dish by name. Check the dish and portion, then press Log meal."
     ),
     "emergency": (

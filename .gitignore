@@ -36,3 +36,5 @@ PLAN.archive.md
 # Third-party documents for the RAG corpus (URLs are in MANIFEST.md)
 backend/knowledge/*
 !backend/knowledge/MANIFEST.md
+# Written for this project, and read by the tests
+!backend/knowledge/standard-answers.md

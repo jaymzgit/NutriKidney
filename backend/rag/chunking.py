@@ -117,8 +117,20 @@ def parse_pdf(path: Path) -> list[Chunk]:
     return _pack(sections, source=path.name)
 
 
+# Short answers written for the chatbot: one chunk per question, never split, so an
+# answer always keeps its "Source:" line.
+STANDARD_ANSWERS = "standard-answers.md"
+
+
+def standard_answers(path: Path) -> list[Chunk]:
+    return [Chunk(text=body, source=path.name, heading=q)
+            for q, body in _split_sections(path.read_text(encoding="utf-8"))]
+
+
 def chunk_file(path: Path) -> list[Chunk]:
     """Parse one file into chunks. Raises ValueError for unsupported types."""
+    if path.name == STANDARD_ANSWERS:
+        return standard_answers(path)
     suffix = path.suffix.lower()
     if suffix == ".pdf":
         return parse_pdf(path)
