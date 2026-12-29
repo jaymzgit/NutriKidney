@@ -1,7 +1,10 @@
 <a id="readme-top"></a>
 
 <p align="center">
-  <img src="assets/icon.png" alt="NutriKidney logo" width="112" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/wordmark-dark.svg" />
+    <img src="assets/brand/wordmark.svg" alt="NutriKidney logo" width="360" />
+  </picture>
 </p>
 
 <h1 align="center">NutriKidney</h1>
@@ -24,15 +27,16 @@
   <a href="#screenshots">Screenshots</a> ·
   <a href="#key-features">Features</a> ·
   <a href="#how-it-works">How it works</a> ·
+  <a href="#architecture">Architecture</a> ·
   <a href="#results">Results</a> ·
   <a href="#getting-started">Getting started</a> ·
   <a href="#roadmap">Roadmap</a>
 </p>
 
-People with CKD have to watch their potassium, phosphorus, sodium and protein, but most diet apps are built around Western food. NutriKidney recognises 37 Malaysian dishes from a photo, estimates their nutrients, and compares the day's total with limits for the patient's CKD stage. It is a Final Year Project.
+People with CKD have to watch their potassium, phosphorus, sodium and protein, but most diet apps are built around Western food. NutriKidney recognises 37 Malaysian dishes from a photo, estimates their nutrients, and checks **each meal**, together with what was already eaten that day, against the limits for the patient's CKD stage. It is a Final Year Project.
 
 > [!WARNING]
-> NutriKidney is a research prototype, not a medical device. No dietitian or doctor has reviewed its limits, food values or chatbot answers yet. Follow the advice of your own care team.
+> NutriKidney is a research prototype, not a medical device. No dietitian or doctor has approved its limits, food values or chatbot answers. Follow the advice of your own care team.
 
 ## Screenshots
 
@@ -40,7 +44,7 @@ People with CKD have to watch their potassium, phosphorus, sodium and protein, b
   <tr>
     <td align="center" width="33%"><img alt="Home screen with a Kidney Score of 100 and a plate ring and bars for sodium, potassium, phosphorus and protein" src="docs/screenshots/home.jpg" /></td>
     <td align="center" width="33%"><img alt="Review screen with a box around a detected roti canai, 95% confidence, and a button to log the meal" src="docs/screenshots/review.jpg" /></td>
-    <td align="center" width="33%"><img alt="Home screen warning that sodium is at 113% of the daily limit" src="docs/screenshots/limits.jpg" /></td>
+    <td align="center" width="33%"><img alt="Home screen warning that sodium is at 109% of the daily limit" src="docs/screenshots/limits.jpg" /></td>
   </tr>
   <tr>
     <td align="center"><sub><b>Home</b><br />today against your limits</sub></td>
@@ -48,7 +52,7 @@ People with CKD have to watch their potassium, phosphorus, sodium and protein, b
     <td align="center"><sub><b>Warning</b><br />when a limit is passed</sub></td>
   </tr>
   <tr>
-    <td align="center"><img alt="Nutrient alert showing sodium about 300 mg over the limit, the food that caused it, and a suggested swap" src="docs/screenshots/alerts.jpg" /></td>
+    <td align="center"><img alt="Nutrient alert showing sodium about 220 mg over the limit, the food that caused it, and a suggested swap" src="docs/screenshots/alerts.jpg" /></td>
     <td align="center"><img alt="Chatbot explaining how to lower potassium in vegetables, with numbered sources" src="docs/screenshots/chat.jpg" /></td>
     <td align="center"><img alt="Meal history grouped by day, with daily nutrient totals" src="docs/screenshots/history.jpg" /></td>
   </tr>
@@ -58,6 +62,37 @@ People with CKD have to watch their potassium, phosphorus, sodium and protein, b
     <td align="center"><sub><b>History</b><br />every meal by day</sub></td>
   </tr>
 </table>
+
+<details>
+<summary><b>More screens</b></summary>
+<br />
+
+<table align="center">
+  <tr>
+    <td align="center" width="33%"><img alt="Login screen with the NutriKidney logo, email and password fields, and a Google button" src="docs/screenshots/login.jpg" /></td>
+    <td align="center" width="33%"><img alt="Food search for mee, listing eight matching dishes with add buttons" src="docs/screenshots/search.jpg" /></td>
+    <td align="center" width="33%"><img alt="Portion controls for nasi lemak with minus and plus buttons, servings, and half, standard and double" src="docs/screenshots/portion.jpg" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Log in</b><br />email or Google</sub></td>
+    <td align="center"><sub><b>Search</b><br />add a dish without a photo</sub></td>
+    <td align="center"><sub><b>Portion</b><br />correct the estimate</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img alt="Meal history with a mee rebus meal marked waiting to sync" src="docs/screenshots/offline.jpg" /></td>
+    <td align="center"><img alt="Chat reply to a chest pain message, telling the user to call 999, with a call button" src="docs/screenshots/emergency.jpg" /></td>
+    <td align="center"><img alt="Settings screen for choosing the CKD stage, dialysis or transplant" src="docs/screenshots/settings.jpg" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Offline</b><br />saved now, synced later</sub></td>
+    <td align="center"><sub><b>Emergency</b><br />fixed reply, no AI involved</sub></td>
+    <td align="center"><sub><b>Health settings</b><br />limits follow the stage</sub></td>
+  </tr>
+</table>
+
+</details>
+
+<sub>Screens were captured in a browser preview with a sample patient.</sub>
 
 ## Why NutriKidney
 
@@ -76,7 +111,8 @@ People with CKD have to watch their potassium, phosphorus, sodium and protein, b
 | 📷 | **Food scanning** | Finds dishes in a photo on the phone. The server runs the same model for phones that can't. |
 | 🔍 | **Search and describe** | Search the 37 dishes, or type a meal such as "one plate of nasi lemak". |
 | ⚖️ | **Portion estimate** | Uses the size of the dish in the photo, with plus and minus buttons to correct it. |
-| 🚦 | **Risk alerts** | Safe, caution or danger for each nutrient, with the food that caused it and a swap. |
+| 🚦 | **Check for each meal** | Safe, Caution or Danger before the meal is saved, while the portion can still be changed. |
+| 🔔 | **Daily alerts** | Shows when the day passes a limit, with the food that caused it and a swap. |
 | 💬 | **Diet assistant** | Answers from kidney-diet documents. Emergency, dosing and diagnosis questions are stopped first. |
 | 📓 | **Meal history** | Meals by day, with totals, photos and a PDF report to share with a doctor. |
 | 💧 | **Fluid tracking** | Quick-add drinks against a daily goal. |
@@ -85,47 +121,72 @@ People with CKD have to watch their potassium, phosphorus, sodium and protein, b
 
 ## How it works
 
-```mermaid
-flowchart LR
-    subgraph Phone["Mobile app (Expo / React Native)"]
-        Photo[Meal photo] --> YOLO[YOLO26-Nano] --> Review[Portion and review]
-        Food[(37-dish food database)] --> Review
-        Review --> Rules[CKD limit check]
-        Review --> Queue[Offline queue]
-    end
-    subgraph Server["Backend (FastAPI)"]
-        Scan[Backup scan]
-        Chat[Safety rules, search, rerank, cited answer]
-    end
-    subgraph Supabase
-        DB[(Accounts and meals)]
-        KB[(pgvector documents)]
-    end
-    Photo -. if the model cannot load .-> Scan
-    Scan -.-> Review
-    Queue --> DB
-    Phone --> Chat
-    Chat --> KB
-    Chat --> LLM[Gemini free tier]
-```
+### From photo to verdict
 
-1. **Detect.** The photo is resized to 640×640 and YOLO26-Nano finds the dishes. Results under 25% confidence are dropped.
+<img alt="From left to right: a meal photo goes to the food model, or the patient searches. The app works out the portion and nutrients, the patient checks them, the CKD limits give Safe, Caution or Danger, and the meal is logged" src="docs/diagrams/meal-check.svg" width="100%" />
+
+1. **Detect.** The photo is resized to 640×640 and YOLO26-Nano finds the dishes on the phone. If the phone cannot run the model, the server runs the same one. Results under 25% confidence are dropped.
 2. **Estimate.** The app turns the size of the box into a portion: `scale = box area ÷ usual box area of that dish`, limited to 0.5–2 servings.
 3. **Look up.** Nutrients come from the bundled food database and scale with the portion.
-4. **Check.** The patient confirms the meal, and the app compares the day's total with their limits.
+4. **Check.** The app judges the meal by itself and together with the day so far. The patient can change the portion before saving.
+5. **Log.** The meal goes to Supabase. Without internet it waits on the phone and is sent later.
 
-**Ask the diet assistant.** Safety rules run first. Then keyword search (BM25) and meaning search (pgvector) find passages, a cross-encoder reranks them, and the language model answers only from those passages.
+| Verdict | This meal alone | The day with this meal |
+| :-- | :-- | :-- |
+| 🟢 **Safe** | under 40% of every daily limit | under 80% of every limit |
+| 🟡 **Caution** | 40% to 60% of any limit | 80% to 100% of any limit |
+| 🔴 **Danger** | over 60% of any limit | over 100% of any limit |
+
+The worst nutrient decides. The 40% and 60% values were chosen for this project and still need a dietitian's approval.
+
+### The diet assistant
+
+<img alt="From left to right: a question passes the safety rules, which can give a fixed reply. A saved answer is used if there is one. Otherwise the assistant searches, Gemini writes from the passages, claims without a source are removed, and the answer is shown with sources" src="docs/diagrams/diet-assistant.svg" width="100%" />
+
+Emergency, dose and diagnosis questions get a fixed reply and never reach the AI model. Off-topic questions are refused by the rules or by the model. Each user can ask 20 questions an hour. If no claim is left after the source check, the assistant says it has no reliable source.
+
+## Architecture
+
+<img alt="From left to right: the phone app sends chat, recipes and backup scans to the nginx load balancer, which passes them to the FastAPI servers. The servers share Redis and use Gemini and Supabase. The phone also signs in and saves meals directly to Supabase" src="docs/diagrams/architecture.svg" width="100%" />
+
+The dark green parts run in Docker. Daily use needs only the phone. Scanning, limits and logging do not go through the backend.
+
+**One server is enough for a demo.** The load balancer and Redis are optional and are for more users:
+
+| Part | What it does |
+| :-- | :-- |
+| **nginx** | Sends each request to the server with the fewest open requests, because a chat answer can take much longer than a scan |
+| **FastAPI copies** | Each one can answer any request. Add more with `--scale api-replica=4` |
+| **Redis** | Shares cached answers, the limit of 20 questions an hour, and import jobs between the copies. If it stops, the servers use their own memory and keep answering |
+
+<details>
+<summary><b>What is stored in the database</b></summary>
+<br />
+
+<img alt="Tables: each user has a profile, meal logs with meal items, weight history, fluids and settings. Chatbot documents are stored separately" src="docs/diagrams/database.svg" width="100%" />
+
+A separate table, `kb_chunks`, holds the chatbot documents and is not linked to any user. Row-level security limits each user to their own rows.
+
+</details>
 
 **Built with**
 
 | Part | Tools |
 | :-- | :-- |
 | Mobile | Expo SDK 54, React Native 0.81, TypeScript, NativeWind, react-native-fast-tflite |
-| Backend | FastAPI, LiteRT, fastembed, Docker |
+| Backend | FastAPI, LiteRT, fastembed, Docker, nginx, Redis |
 | Data | Supabase (Auth, PostgreSQL, pgvector) |
 | AI | YOLO26-Nano, all-MiniLM-L6-v2 embeddings, Gemini |
 
 ## Results
+
+### One serving can already be too much
+
+<img alt="Stacked bars of the verdict for one standard serving of 37 dishes at each CKD stage. At stage 4, 13 are safe, 9 caution and 15 danger" src="docs/charts/meal-verdicts.svg" width="760" />
+
+This is the app's own check on one standard serving of each dish, as the first meal of the day for a 60 kg patient without diabetes. At stage 4, **15 of the 37 dishes** are already Danger. If the portion is read 26% too low, 8 to 11 dishes get a milder verdict than they should, depending on the stage. That is why the patient is asked to check the portion.
+
+### Accuracy
 
 Measured on 2026-12-23. Raw results are in [`backend/eval/results/`](backend/eval/results).
 
@@ -145,20 +206,21 @@ Measured on 2026-12-23. Raw results are in [`backend/eval/results/`](backend/eva
 
 Eight methods were compared on 144 weighed items from the public [ECUSTFD](https://arxiv.org/abs/1705.07632) dataset. The foods are not Malaysian dishes, so this ranks the methods. It does not give the app's own error.
 
-| Method | Average weight error |
-| :-- | --: |
-| Box + coin for scale | **13.6%** |
-| Outline (mask) + coin | 14.4% |
-| Two photos + coin | 14.5% |
-| Standard serving, photo ignored | 15.8% |
-| Box, own reference for each food (**current app**) | 26.1% |
-| Outline, own reference for each food | 26.6% |
-| Box, 12% reference (first version) | 38.4% |
-| Box, one median reference | 45.3% |
+<img alt="Bar chart of average weight error for eight portion methods, from 13.6% for a box with a coin to 45.3% for a box with one median reference. The current app method is 26.1%" src="docs/charts/portion-methods.svg" width="760" />
 
 An outline was no better than a box. Knowing the real scale mattered most.
 
 Each dish has its own usual box area, taken from the training and validation photos. On the 342 test photos, detections stuck at the 2× limit fell from 72.3% to 6.4%.
+
+</details>
+
+<details>
+<summary><b>How does the backend cope with many users?</b></summary>
+<br />
+
+<img alt="Bar charts of requests per second. Photo scans went from 9.0 to 16.1, 20.5 and 23.8 with one, two and three servers. New chat questions went from 2.6 to 2.4, 3.7 and 2.9" src="docs/charts/load-test.svg" width="760" />
+
+32 clients at once on one laptop, with stand-ins for Supabase and Gemini. More servers help photo scans, but less than in proportion because they share one laptop. New questions barely gain, because reranking uses all the processor time. Repeated questions come from the cache at about 428 a second on one server. Full numbers are in the [load test notes](backend/loadtest/README.md).
 
 </details>
 
@@ -168,7 +230,8 @@ Each dish has its own usual box area, taken from the training and validation pho
 
 ```bash
 cd backend
-venv/bin/python -m unittest discover tests           # 54 unit tests
+venv/bin/python -m unittest discover tests           # unit tests
+node eval/meal_verdicts.mjs                          # verdict for each dish and stage
 venv/bin/python -m eval.redteam                      # chatbot safety
 venv/bin/python -m eval.detection <dataset>/test     # food detection
 venv/bin/python -m eval.run_eval --qa eval/qa_pairs_draft.jsonl   # chatbot search (needs the database)
@@ -178,6 +241,7 @@ venv/bin/python -m eval.run_eval --qa eval/qa_pairs_draft.jsonl   # chatbot sear
 
 ### Known limitations
 
+- Camera scanning in the latest release build, Google sign-in and reset emails have not been tested on a real phone yet.
 - Portion accuracy on Malaysian meals is not measured yet. In the test photos, 6.4% of detections still reached the 2-serving limit.
 - 4 of the 37 dishes (fish soup, popiah, porridge and prawn noodle) have no test photos.
 - Every food value has a published source, but 98 of the 259 nutrient values come from the closest listed dish because no table that could be read has the exact one. No dietitian has checked them. See [where the food values come from](docs/food-data-sources.md).
@@ -248,6 +312,20 @@ venv/bin/python -m eval.run_eval --qa eval/qa_pairs_draft.jsonl   # chatbot sear
    ```
 
 <details>
+<summary><b>Run several servers with Redis and a load balancer</b></summary>
+<br />
+
+```bash
+cd backend
+docker compose --profile scale up --build redis api-replica lb                        # 2 servers
+docker compose --profile scale up --build --scale api-replica=4 redis api-replica lb  # 4 servers
+```
+
+Open `http://localhost:8080/health`. It shows `"cache":"redis"`, and the `X-Served-By` response header changes between servers. To use Redis with a single server, see the [backend guide](backend/README.md#run-redis-on-your-computer).
+
+</details>
+
+<details>
 <summary><b>Build a standalone APK</b></summary>
 <br />
 
@@ -264,6 +342,8 @@ eas build --platform android --profile preview
 <details>
 <summary><b>Host the backend on Hugging Face Spaces</b></summary>
 <br />
+
+New Docker Spaces need a [Hugging Face PRO](https://huggingface.co/pricing) subscription. The Space is public, but `.env` is never uploaded.
 
 ```bash
 uvx --from huggingface_hub hf auth login
@@ -305,7 +385,11 @@ backend/
   data/         Food database, shared with the app
   eval/         Evaluation scripts and results
   tests/        Unit tests
+  loadtest/     Load test and its results
+  nginx.conf    Load balancer
 deploy/         Hugging Face Spaces
+docs/           Screenshots, charts and food data sources
+tests/          App tests
 ```
 
 ## Data and sources
@@ -355,7 +439,9 @@ The other 313 photos were added in December 2026 and their source is still being
 - [x] CKD limits, alerts and meal history
 - [x] Offline meal logging and sync
 - [x] Diet assistant with cited answers
-- [ ] Review by a dietitian
+- [x] Verdict for each meal before it is saved
+- [x] Load balancer and shared cache for several servers
+- [ ] Signed review by a dietitian
 - [ ] Weigh real Malaysian meals and choose the final portion method
 - [ ] Host the backend online
 - [ ] Add more Malaysian dishes
@@ -366,7 +452,7 @@ Bug reports and ideas are welcome in [Issues](https://github.com/jaymzgit/NutriK
 
 1. Fork the project and create a branch: `git checkout -b feature/your-feature`
 2. Make your change, following the style of the code around it
-3. Run `npx tsc --noEmit`, and `venv/bin/python -m unittest discover tests` in `backend/`
+3. Run `npx tsc --noEmit` and `npm test`, and `venv/bin/python -m unittest discover tests` in `backend/`
 4. Open a pull request with a short description
 
 Report security problems privately through GitHub Security Advisories, not in a public issue.

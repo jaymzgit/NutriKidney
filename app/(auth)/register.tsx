@@ -1,181 +1,197 @@
-import { useState } from "react";
-import {
-  Image,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import { useCallback, useState } from "react";
+import { AccessibilityInfo, BackHandler, ScrollView, Text, View } from "react-native";
+import Animated, { Easing, FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Link } from "expo-router";
-import { ArrowRight, ChevronLeft, Lock, LogIn, Mail, User } from "lucide-react-native";
-import Button from "@/components/Button";
-import TextField from "@/components/TextField";
-import KeyboardAvoider from "@/components/KeyboardAvoider";
-import ScrollPicker from "@/components/ScrollPicker";
-import GoogleIcon from "@/components/GoogleIcon";
+import { Link, useFocusEffect } from "expo-router";
+import { ArrowRight, ChevronLeft, LogIn, Mail, User } from "lucide-react-native";
 import Banner from "@/components/Banner";
+import Button from "@/components/Button";
 import Card from "@/components/Card";
-import Chip from "@/components/Chip";
 import IconButton from "@/components/IconButton";
-import SectionTitle from "@/components/SectionTitle";
+import KeyboardAvoider from "@/components/KeyboardAvoider";
+import Logo from "@/components/Logo";
+import SlowNote from "@/components/SlowNote";
+import TextField from "@/components/TextField";
+import GoogleSignIn from "@/components/auth/GoogleSignIn";
+import NewPasswordFields, { useNewPassword } from "@/components/auth/NewPasswordFields";
+import ReviewAnswers from "@/components/auth/ReviewAnswers";
+import type { ReviewSection } from "@/components/auth/ReviewAnswers";
+import AboutQuestions from "@/components/profile/AboutQuestions";
+import HealthQuestions from "@/components/profile/HealthQuestions";
+import type { SetChoice } from "@/components/profile/HealthQuestions";
+import LifestyleQuestions from "@/components/profile/LifestyleQuestions";
 import { useAuth } from "@/lib/AuthContext";
-import { CKD_STAGE_OPTIONS as CKD_STAGES, CKD_STAGE_DESCRIPTIONS } from "@/lib/ckdLimits";
+import { authError } from "@/lib/authHelpers";
+import { CKD_STAGE_DESCRIPTIONS } from "@/lib/ckdLimits";
+import { parseAge, parseEgfr, parseEmail, parseHeightCm, parseWeightKg } from "@/lib/parseInput";
+import {
+  ACTIVITY_LEVELS, DIETARY_PREFERENCES, GENDERS, NO_CHOICES, YES_NO, choicesToProfile, labelOf,
+} from "@/lib/profileInput";
+import type { Choices } from "@/lib/profileInput";
+import { supabase } from "@/lib/supabase";
 import { useTheme } from "@/lib/theme";
+import { useField } from "@/lib/useField";
 
+const ACCOUNT = 0;
+const ABOUT = 1;
+const HEALTH = 2;
+const LIFESTYLE = 3;
+const REVIEW = 4;
+
+const OPTIONAL = "Leave anything blank if you are not sure. You can add it later.";
 const STEPS = [
-  { title: "Create your account", subtitle: "Sign up to get started" },
-  { title: "About you", subtitle: "Help us personalise your experience" },
-  { title: "Health profile", subtitle: "Tell us about your kidney health" },
-  { title: "Diet & lifestyle", subtitle: "Last step" },
+  { title: "Create your account", subtitle: "You will use this email and password to log in." },
+  { title: "About you", subtitle: OPTIONAL },
+  { title: "Health profile", subtitle: OPTIONAL },
+  { title: "Diet & lifestyle", subtitle: OPTIONAL },
+  { title: "Check your answers", subtitle: "Your account is made when you tap the button at the end." },
 ];
 
-const ACTIVITY_LEVELS = [
-  { value: "sedentary", label: "Sedentary" },
-  { value: "light", label: "Light" },
-  { value: "moderate", label: "Moderate" },
-  { value: "active", label: "Active" },
-];
-
-const DIETARY_PREFERENCES = [
-  { value: "none", label: "No restriction" },
-  { value: "halal", label: "Halal" },
-  { value: "vegetarian", label: "Vegetarian" },
-  { value: "vegan", label: "Vegan" },
-  { value: "pescatarian", label: "Pescatarian" },
-];
+// Occasional screen, so a short fade is fine. Reanimated skips it when the phone asks for less motion.
+const stepIn = FadeIn.duration(200).easing(Easing.bezier(0.23, 1, 0.32, 1));
 
 export default function Register() {
-  const { signUpWithEmail, signInWithGoogle } = useAuth();
+  const { signUpWithEmail } = useAuth();
   const { colors } = useTheme();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(ACCOUNT);
+  /** Set after the first look at the review, so a change there goes straight back to it. */
+  const [reviewed, setReviewed] = useState(false);
 
-  // Step 0: Account
   const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-
-  // Step 1: About You
-  const [age, setAge] = useState("");
-  const [gender, setGender] = useState("");
-  const [weight, setWeight] = useState("");
-  const [height, setHeight] = useState("");
-
-  // Step 2: Health
-  const [ckdStage, setCkdStage] = useState<string | null>(null);
-  const [hasDiabetes, setHasDiabetes] = useState(false);
-  const [hasHypertension, setHasHypertension] = useState(false);
-  const [latestEgfr, setLatestEgfr] = useState("");
-
-  // Step 3: Lifestyle
-  const [activityLevel, setActivityLevel] = useState<string | null>(null);
-  const [dietaryPreference, setDietaryPreference] = useState<string | null>(
-    null
-  );
-  const [foodAllergies, setFoodAllergies] = useState("");
+  const email = useField(parseEmail);
+  const password = useNewPassword();
+  const age = useField(parseAge);
+  const weight = useField(parseWeightKg);
+  const height = useField(parseHeightCm);
+  const egfr = useField(parseEgfr);
+  const [choices, setChoices] = useState<Choices>(NO_CHOICES);
+  const setChoice: SetChoice = (key, value) => setChoices((c) => ({ ...c, [key]: value }));
 
   const [error, setError] = useState("");
-  const [info, setInfo] = useState("");
+  const [done, setDone] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
 
-  const canAdvance = () => {
-    if (step === 0) return !!(email.trim() && password && confirmPassword);
-    return true;
+  const goTo = useCallback((next: number) => {
+    setError("");
+    setStep(next);
+    if (next === REVIEW) setReviewed(true);
+    AccessibilityInfo.announceForAccessibility(`Step ${next + 1} of ${STEPS.length}. ${STEPS[next].title}`);
+  }, []);
+
+  // Android back goes to the previous step instead of throwing the answers away.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (loading) return true;
+        if (done || step === ACCOUNT) return false;
+        goTo(step - 1);
+        return true;
+      });
+      return () => sub.remove();
+    }, [step, done, loading, goTo])
+  );
+
+  const checks: Record<number, () => boolean> = {
+    [ACCOUNT]: () => [email.check(), password.check()].every(Boolean),
+    [ABOUT]: () => [age.check(), weight.check(), height.check()].every(Boolean),
+    [HEALTH]: () => egfr.check(),
   };
 
+  const isBlank =
+    (step === ABOUT && !age.text.trim() && !weight.text.trim() && !height.text.trim() && !choices.gender) ||
+    (step === HEALTH && !choices.ckdStage && choices.hasDiabetes == null && choices.hasHypertension == null && !egfr.text.trim()) ||
+    (step === LIFESTYLE && !choices.activityLevel && !choices.dietaryPreference && !choices.foodAllergies.trim());
+
   const handleNext = () => {
-    setError("");
-    if (step === 0 && password !== confirmPassword) {
-      setError("Passwords do not match");
+    if (checks[step] && !checks[step]()) {
+      AccessibilityInfo.announceForAccessibility("Some answers need fixing.");
       return;
     }
-    if (step < STEPS.length - 1) setStep(step + 1);
+    goTo(reviewed ? REVIEW : step + 1);
   };
 
   const handleSubmit = async () => {
     setError("");
     setLoading(true);
     try {
-      await signUpWithEmail(email.trim(), password, {
+      await signUpWithEmail(email.value!, password.password.text, {
         full_name: fullName.trim() || null,
-        age: age ? Number(age) : null,
-        gender: gender || null,
-        weight_kg: weight ? Number(weight) : null,
-        height_cm: height ? Number(height) : null,
-        ckd_stage: ckdStage,
-        has_diabetes: hasDiabetes,
-        has_hypertension: hasHypertension,
-        latest_egfr: latestEgfr ? Number(latestEgfr) : null,
-        activity_level: activityLevel,
-        dietary_preference: dietaryPreference,
-        food_allergies: foodAllergies || null,
+        age: age.value,
+        weight_kg: weight.value,
+        height_cm: height.value,
+        latest_egfr: egfr.value,
+        ...choicesToProfile(choices),
       });
-      setInfo(
-        "Your account is ready. Open the link we sent to confirm it, then log in."
-      );
-    } catch (err: any) {
-      setError(err?.message || "Registration failed");
+      // With a session the account is ready and AuthGate opens Home. Without one the email must be confirmed.
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) setDone(true);
+    } catch (e) {
+      const { kind, message } = authError(e);
+      if (kind === "exists" || kind === "password" || kind === "email") goTo(ACCOUNT);
+      setError(message);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleGoogle = async () => {
-    setError("");
-    try {
-      await signInWithGoogle();
-    } catch (err: any) {
-      setError(err?.message || "Google sign-in failed");
-    }
-  };
+  if (done) return <CheckEmail email={email.value ?? ""} />;
+
+  const yesNo = (v: boolean | null) => labelOf(YES_NO, v);
+  const withUnit = (v: number | null, unit: string) => (v == null ? null : `${v} ${unit}`);
+  const review: ReviewSection[] = [
+    {
+      title: "Account",
+      step: ACCOUNT,
+      rows: [
+        { label: "Full name", value: fullName.trim() || null },
+        { label: "Email", value: email.value },
+      ],
+    },
+    {
+      title: "About you",
+      step: ABOUT,
+      rows: [
+        { label: "Weight", value: withUnit(weight.value, "kg") },
+        { label: "Height", value: withUnit(height.value, "cm") },
+        { label: "Age", value: withUnit(age.value, "years") },
+        { label: "Gender", value: labelOf(GENDERS, choices.gender) },
+      ],
+    },
+    {
+      title: "Health profile",
+      step: HEALTH,
+      rows: [
+        { label: "CKD stage", value: choices.ckdStage ? CKD_STAGE_DESCRIPTIONS[choices.ckdStage] : null },
+        { label: "Latest eGFR", value: withUnit(egfr.value, "mL/min") },
+        { label: "Diabetes", value: yesNo(choices.hasDiabetes) },
+        { label: "High blood pressure", value: yesNo(choices.hasHypertension) },
+      ],
+    },
+    {
+      title: "Diet & lifestyle",
+      step: LIFESTYLE,
+      rows: [
+        { label: "Activity", value: labelOf(ACTIVITY_LEVELS, choices.activityLevel) },
+        { label: "Dietary preference", value: labelOf(DIETARY_PREFERENCES, choices.dietaryPreference) },
+        { label: "Food allergies", value: choices.foodAllergies.trim() || null },
+      ],
+    },
+  ];
 
   const { title, subtitle } = STEPS[step];
-
-  // ─── Success (peak moment) ───
-  if (info) {
-    return (
-      <SafeAreaView className="flex-1 bg-background">
-        <View className="flex-1 justify-center px-4 w-full max-w-md self-center">
-          <Card padded={false} className="p-6 items-center">
-            <Image
-              source={require("@/assets/icon.png")}
-              style={{ width: 80, height: 80, borderRadius: 20, marginBottom: 24 }}
-              accessibilityIgnoresInvertColors
-            />
-            <Text
-              className="text-display font-bold text-foreground text-center"
-              accessibilityRole="header"
-            >
-              Check your email
-            </Text>
-            <Text
-              className="text-body text-muted-foreground text-center mt-4"
-              accessibilityLiveRegion="polite"
-            >
-              {info}
-            </Text>
-            <Link href="/(auth)/login" asChild>
-              <Button icon={LogIn} className="self-stretch mt-8">
-                Go to log in
-              </Button>
-            </Link>
-          </Card>
-        </View>
-      </SafeAreaView>
-    );
-  }
 
   return (
     <SafeAreaView className="flex-1 bg-background">
       <KeyboardAvoider>
-        {/* Progress header */}
         <View className="px-4 pt-2 w-full max-w-md self-center">
           <View className="flex-row items-center min-h-touch">
-            {step > 0 ? (
+            {step > ACCOUNT ? (
               <IconButton
                 icon={ChevronLeft}
                 accessibilityLabel="Previous step"
-                onPress={() => setStep(step - 1)}
+                onPress={() => goTo(step - 1)}
+                disabled={loading}
                 className="-ml-2 mr-2"
               />
             ) : null}
@@ -189,9 +205,9 @@ export default function Register() {
             accessibilityRole="progressbar"
             accessibilityValue={{ min: 1, max: STEPS.length, now: step + 1 }}
           >
-            {STEPS.map((_, i) => (
+            {STEPS.map((s, i) => (
               <View
-                key={i}
+                key={s.title}
                 className={`flex-1 h-2 rounded-full ${i <= step ? "bg-primary" : "bg-border"} ${
                   i < STEPS.length - 1 ? "mr-2" : ""
                 }`}
@@ -200,265 +216,129 @@ export default function Register() {
           </View>
         </View>
 
+        {/* The key starts each step at the top of the page. */}
         <ScrollView
+          key={step}
           contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }}
           keyboardShouldPersistTaps="handled"
           className="px-4"
         >
-          <View className="w-full max-w-md self-center flex-1">
-            <View className="mt-6 mb-6">
-              <Text
-                className="text-display font-bold text-foreground"
-                accessibilityRole="header"
-              >
-                {title}
-              </Text>
-              <Text className="text-body text-muted-foreground mt-2">{subtitle}</Text>
-            </View>
+          <Animated.View entering={stepIn}>
+            <View className="w-full max-w-md self-center">
+              <View className="my-6">
+                <Text className="text-display font-bold text-foreground" accessibilityRole="header">
+                  {title}
+                </Text>
+                <Text className="text-body text-muted-foreground mt-2">{subtitle}</Text>
+              </View>
 
-            {error ? <Banner tone="danger" message={error} /> : null}
+              {error && step !== REVIEW ? <Banner tone="danger" message={error} /> : null}
 
-            <Card padded={false} className="p-5">
-              {/* ─── Step 0: Account ─── */}
-              {step === 0 && (
-                <>
+              {step === ACCOUNT ? (
+                <Card>
                   <TextField
-                    label="Full name"
+                    label="Full name (optional)"
                     icon={User}
                     value={fullName}
                     onChangeText={setFullName}
                     placeholder="e.g. Tan Ah Kow"
+                    hint="Shown on your profile."
                     autoCapitalize="words"
                     autoComplete="name"
                   />
                   <TextField
                     label="Email"
                     icon={Mail}
-                    value={email}
-                    onChangeText={setEmail}
                     placeholder="you@example.com"
+                    hint="You log in with this. We also use it to reset your password."
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoComplete="email"
                     autoCorrect={false}
+                    {...email.props}
                   />
-                  <TextField
-                    label="Password"
-                    icon={Lock}
-                    value={password}
-                    onChangeText={setPassword}
-                    placeholder="Choose a password"
-                    secureTextEntry
-                    autoComplete="password-new"
-                  />
-                  <TextField
-                    label="Confirm password"
-                    icon={Lock}
-                    value={confirmPassword}
-                    onChangeText={setConfirmPassword}
-                    placeholder="Type it again"
-                    secureTextEntry
-                    autoComplete="password-new"
-                    containerClassName="mb-0"
-                  />
-                  <View className="flex-row items-center my-6">
-                    <View className="flex-1 h-px bg-border" />
-                    <Text className="mx-4 text-caption text-muted-foreground">or</Text>
-                    <View className="flex-1 h-px bg-border" />
-                  </View>
-                  <Button variant="outline" onPress={handleGoogle}>
-                    <GoogleIcon size={20} />
-                    <Text className="text-body font-bold text-foreground ml-2">
-                      Continue with Google
-                    </Text>
+                  <NewPasswordFields state={password} />
+                  {reviewed ? null : <GoogleSignIn onError={setError} onBusy={setGoogleBusy} />}
+                </Card>
+              ) : null}
+
+              {step === ABOUT ? (
+                <AboutQuestions weight={weight} height={height} age={age} choices={choices} onChange={setChoice} />
+              ) : null}
+
+              {step === HEALTH ? <HealthQuestions choices={choices} onChange={setChoice} egfr={egfr} /> : null}
+              {step === LIFESTYLE ? <LifestyleQuestions choices={choices} onChange={setChoice} /> : null}
+              {step === REVIEW ? <ReviewAnswers sections={review} onEdit={goTo} /> : null}
+
+              <View className="mt-4">
+                {step === REVIEW ? (
+                  <>
+                    {error ? <Banner tone="danger" message={error} /> : null}
+                    <Button onPress={handleSubmit} loading={loading} loadingLabel="Creating your account…">
+                      Create account
+                    </Button>
+                    <SlowNote active={loading} />
+                  </>
+                ) : isBlank && !reviewed ? (
+                  <Button variant="outline" onPress={handleNext} disabled={googleBusy}>
+                    Skip for now
                   </Button>
-                </>
-              )}
-
-              {/* ─── Step 1: About You ─── */}
-              {step === 1 && (
-                <View>
-                  <View className="flex-row mb-4">
-                    <View className="flex-1 mr-2">
-                      <ScrollPicker
-                        label="Weight"
-                        unit="kg"
-                        value={weight ? Number(weight) : 60}
-                        min={30}
-                        max={200}
-                        onChange={(v) => setWeight(String(v))}
-                      />
-                    </View>
-                    <View className="flex-1 ml-2">
-                      <ScrollPicker
-                        label="Height"
-                        unit="cm"
-                        value={height ? Number(height) : 165}
-                        min={100}
-                        max={220}
-                        onChange={(v) => setHeight(String(v))}
-                      />
-                    </View>
-                  </View>
-                  <ScrollPicker
-                    label="Age"
-                    unit="years"
-                    value={age ? Number(age) : 30}
-                    min={1}
-                    max={120}
-                    onChange={(v) => setAge(String(v))}
-                  />
-                  <SectionTitle title="Gender" className="mt-6 mb-2" />
-                  <View className="flex-row flex-wrap" accessibilityRole="radiogroup">
-                    {[
-                      { v: "male", label: "Male" },
-                      { v: "female", label: "Female" },
-                    ].map(({ v, label }) => (
-                      <Chip
-                        key={v}
-                        label={label}
-                        selected={gender === v}
-                        onPress={() => setGender(v)}
-                      />
-                    ))}
-                  </View>
-                </View>
-              )}
-
-              {/* ─── Step 2: Health ─── */}
-              {step === 2 && (
-                <>
-                  <SectionTitle title="CKD stage" className="mb-2" />
-                  <View className="flex-row flex-wrap" accessibilityRole="radiogroup">
-                    {CKD_STAGES.map(({ value, label }) => (
-                      <Chip
-                        key={value}
-                        label={label}
-                        selected={ckdStage === value}
-                        onPress={() => setCkdStage(value)}
-                        className="min-w-[64px]"
-                      />
-                    ))}
-                  </View>
-                  {ckdStage && CKD_STAGE_DESCRIPTIONS[ckdStage] ? (
-                    <Text className="text-body text-muted-foreground mb-2">
-                      {CKD_STAGE_DESCRIPTIONS[ckdStage]}
-                    </Text>
-                  ) : (
-                    <Text className="text-caption text-muted-foreground mb-2">
-                      Not sure? Ask your doctor, or skip for now.
-                    </Text>
-                  )}
-
-                  <SectionTitle title="Other conditions" className="mt-6 mb-2" />
-                  <View className="flex-row flex-wrap mb-4">
-                    <Chip
-                      role="checkbox"
-                      label="Diabetes"
-                      selected={hasDiabetes}
-                      onPress={() => setHasDiabetes(!hasDiabetes)}
-                    />
-                    <Chip
-                      role="checkbox"
-                      label="Hypertension"
-                      selected={hasHypertension}
-                      onPress={() => setHasHypertension(!hasHypertension)}
-                    />
-                  </View>
-
-                  <TextField
-                    label="Latest eGFR (mL/min) — optional"
-                    value={latestEgfr}
-                    onChangeText={setLatestEgfr}
-                    placeholder="e.g. 45"
-                    keyboardType="numeric"
-                    hint="You'll find this on your blood test report"
-                    containerClassName="mb-0"
-                  />
-                </>
-              )}
-
-              {/* ─── Step 3: Lifestyle ─── */}
-              {step === 3 && (
-                <>
-                  <SectionTitle title="How active are you?" className="mb-2" />
-                  <View className="flex-row flex-wrap mb-4" accessibilityRole="radiogroup">
-                    {ACTIVITY_LEVELS.map(({ value, label }) => (
-                      <Chip
-                        key={value}
-                        label={label}
-                        selected={activityLevel === value}
-                        onPress={() => setActivityLevel(value)}
-                      />
-                    ))}
-                  </View>
-
-                  <SectionTitle title="Dietary preference" className="mb-2" />
-                  <View className="flex-row flex-wrap mb-4" accessibilityRole="radiogroup">
-                    {DIETARY_PREFERENCES.map(({ value, label }) => (
-                      <Chip
-                        key={value}
-                        label={label}
-                        selected={dietaryPreference === value}
-                        onPress={() => setDietaryPreference(value)}
-                      />
-                    ))}
-                  </View>
-
-                  <TextField
-                    label="Food allergies or intolerances"
-                    value={foodAllergies}
-                    onChangeText={setFoodAllergies}
-                    placeholder="e.g. peanuts, shellfish, dairy"
-                    containerClassName="mb-0"
-                  />
-                </>
-              )}
-            </Card>
-
-            {/* Navigation */}
-            <View className="mt-6">
-              {step < STEPS.length - 1 ? (
-                <>
-                  <Button onPress={handleNext} disabled={!canAdvance()}>
+                ) : (
+                  <Button onPress={handleNext} disabled={googleBusy}>
                     <Text className="text-body font-bold text-primary-foreground mr-2">
-                      Next
+                      {reviewed ? "Back to my answers" : "Next"}
                     </Text>
                     <ArrowRight size={20} color={colors.primaryForeground} />
                   </Button>
-                  {step > 0 && (
-                    <Button
-                      variant="ghost"
-                      className="mt-2"
-                      onPress={() =>
-                        step < STEPS.length - 1
-                          ? setStep(step + 1)
-                          : undefined
-                      }
-                    >
-                      Skip for now
-                    </Button>
-                  )}
-                </>
-              ) : (
-                <Button onPress={handleSubmit} loading={loading}>
-                  Create account
-                </Button>
-              )}
-            </View>
+                )}
+              </View>
 
-            {/* Footer */}
-            <View className="items-center mt-6">
-              <Text className="text-body text-muted-foreground">
-                Already have an account?
-              </Text>
-              <Link href="/(auth)/login" asChild>
-                <Button variant="ghost">Log in</Button>
-              </Link>
+              {step === ACCOUNT ? (
+                <View className="items-center mt-6">
+                  <Text className="text-body text-muted-foreground">Already have an account?</Text>
+                  <Link href="/(auth)/login" asChild>
+                    <Button variant="ghost" disabled={googleBusy}>
+                      Log in
+                    </Button>
+                  </Link>
+                </View>
+              ) : null}
             </View>
-          </View>
+          </Animated.View>
         </ScrollView>
       </KeyboardAvoider>
+    </SafeAreaView>
+  );
+}
+
+function CheckEmail({ email }: { email: string }) {
+  return (
+    <SafeAreaView className="flex-1 bg-background">
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingVertical: 32 }} className="px-4">
+        <View className="w-full max-w-md self-center">
+          <Card padded={false} className="p-6 items-center">
+            <View className="mb-6">
+              <Logo size={80} />
+            </View>
+            <Text className="text-display font-bold text-foreground text-center" accessibilityRole="header">
+              Check your email
+            </Text>
+            <Text className="text-body text-muted-foreground text-center mt-4" accessibilityLiveRegion="polite">
+              Open the link we sent to <Text className="font-bold text-foreground">{email}</Text> to confirm your account,
+              then log in.
+            </Text>
+            <Text className="text-body text-muted-foreground text-center mt-3">
+              No email after a few minutes? Look in your spam folder. If you already had an account with this email, just
+              log in.
+            </Text>
+            <Link href="/(auth)/login" asChild>
+              <Button icon={LogIn} className="self-stretch mt-8">
+                Go to log in
+              </Button>
+            </Link>
+          </Card>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

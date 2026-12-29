@@ -5,35 +5,34 @@ import { Mail, Lock, UserPlus } from "lucide-react-native";
 import AuthLayout from "@/components/AuthLayout";
 import Button from "@/components/Button";
 import TextField from "@/components/TextField";
-import GoogleIcon from "@/components/GoogleIcon";
 import Banner from "@/components/Banner";
+import SlowNote from "@/components/SlowNote";
+import GoogleSignIn from "@/components/auth/GoogleSignIn";
 import { useAuth } from "@/lib/AuthContext";
+import { authError, parseCurrentPassword } from "@/lib/authHelpers";
+import { parseEmail } from "@/lib/parseInput";
+import { useField } from "@/lib/useField";
 
 export default function Login() {
-  const { signInWithEmail, signInWithGoogle } = useAuth();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const { signInWithEmail } = useAuth();
+  const email = useField(parseEmail);
+  const password = useField(parseCurrentPassword);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   const handleSubmit = async () => {
     setError("");
+    const emailOk = email.check();
+    const passwordOk = password.check();
+    if (loading || googleBusy || !emailOk || !passwordOk) return;
     setLoading(true);
     try {
-      await signInWithEmail(email.trim(), password);
-    } catch (err: any) {
-      setError(err?.message || "Invalid email or password");
+      await signInWithEmail(email.value!, password.text);
+    } catch (e) {
+      setError(authError(e).message);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleGoogle = async () => {
-    setError("");
-    try {
-      await signInWithGoogle();
-    } catch (err: any) {
-      setError(err?.message || "Google sign-in failed");
     }
   };
 
@@ -43,11 +42,9 @@ export default function Login() {
       subtitle="Log in to track your kidney-friendly meals"
       footer={
         <View className="w-full items-center">
-          <Text className="text-body text-muted-foreground mb-2">
-            New to NutriKidney?
-          </Text>
+          <Text className="text-body text-muted-foreground mb-2">New to NutriKidney?</Text>
           <Link href="/(auth)/register" asChild>
-            <Button variant="outline" icon={UserPlus} className="self-stretch">
+            <Button variant="outline" icon={UserPlus} disabled={loading || googleBusy} className="self-stretch">
               Create an account
             </Button>
           </Link>
@@ -59,49 +56,38 @@ export default function Login() {
       <TextField
         label="Email"
         icon={Mail}
-        value={email}
-        onChangeText={setEmail}
         placeholder="you@example.com"
         keyboardType="email-address"
         autoCapitalize="none"
         autoComplete="email"
         autoCorrect={false}
+        {...email.props}
       />
       <TextField
         label="Password"
         icon={Lock}
-        value={password}
-        onChangeText={setPassword}
         placeholder="Your password"
         secureTextEntry
+        autoCapitalize="none"
         autoComplete="password"
+        returnKeyType="go"
+        onSubmitEditing={handleSubmit}
         containerClassName="mb-2"
+        {...password.props}
       />
-      <Link href="/(auth)/forgot-password" asChild>
-        <Pressable
-          accessibilityRole="link"
-          className="min-h-touch justify-center self-end mb-4"
-        >
+      {/* Carries the email over so nobody types it twice. */}
+      <Link href={{ pathname: "/(auth)/forgot-password", params: { email: email.text.trim() } }} asChild>
+        <Pressable accessibilityRole="link" disabled={loading || googleBusy} className="min-h-touch justify-center self-end mb-4 active:opacity-70">
           <Text className="text-body font-bold text-primary">Forgot password?</Text>
         </Pressable>
       </Link>
 
-      <Button onPress={handleSubmit} loading={loading}>
+      <Button onPress={handleSubmit} loading={loading} loadingLabel="Logging in…" disabled={googleBusy}>
         Log in
       </Button>
+      <SlowNote active={loading} />
 
-      <View className="flex-row items-center my-6">
-        <View className="flex-1 h-px bg-border" />
-        <Text className="mx-4 text-caption text-muted-foreground">or</Text>
-        <View className="flex-1 h-px bg-border" />
-      </View>
-
-      <Button variant="outline" onPress={handleGoogle}>
-        <GoogleIcon size={20} />
-        <Text className="text-body font-bold text-foreground ml-2">
-          Continue with Google
-        </Text>
-      </Button>
+      <GoogleSignIn onError={setError} onBusy={setGoogleBusy} disabled={loading} />
     </AuthLayout>
   );
 }

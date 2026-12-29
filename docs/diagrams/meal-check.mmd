@@ -1,0 +1,16 @@
+flowchart LR
+    A[Meal photo] --> B["Food model<br/>finds the dish"]
+    B --> C["Portion and<br/>nutrients"]
+    S[Search or type] --> C
+    C --> D["Patient checks<br/>and corrects"]
+    D --> E{CKD limits}
+    E --> F[Safe]
+    E --> G[Caution]
+    E --> H[Danger]
+    F & G & H --> I["Log meal"]
+    classDef safe fill:#0b6e4f,color:#fff,stroke:#0b6e4f
+    classDef caution fill:#e0a526,color:#1f1f1b,stroke:#e0a526
+    classDef danger fill:#b3261e,color:#fff,stroke:#b3261e
+    class F safe
+    class G caution
+    class H danger

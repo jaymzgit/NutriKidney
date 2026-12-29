@@ -1,126 +1,124 @@
-import { useCallback, useState } from "react";
-import { Alert, Pressable, ScrollView, Text, View } from "react-native";
-import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import {
-  Calendar,
-  LogOut,
-  Monitor,
-  Moon,
-  Save,
-  Stethoscope,
-  Sun,
-  Trash2,
-} from "lucide-react-native";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Pressable, ScrollView, Text } from "react-native";
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { Calendar, Save } from "lucide-react-native";
+import Banner from "@/components/Banner";
+import Button from "@/components/Button";
+import Card from "@/components/Card";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
-import Card from "@/components/Card";
-import SectionTitle from "@/components/SectionTitle";
-import Chip from "@/components/Chip";
-import SegmentedControl from "@/components/SegmentedControl";
+import SlowNote from "@/components/SlowNote";
 import TextField from "@/components/TextField";
-import Button from "@/components/Button";
-import ListRow from "@/components/ListRow";
 import { useToast } from "@/components/Toast";
-import { clearChatCache } from "@/mocks/chat";
-import { useAuth } from "@/lib/AuthContext";
-import { CKD_STAGE_OPTIONS as CKD_STAGES, CKD_STAGE_DESCRIPTIONS, isTreatmentStage } from "@/lib/ckdLimits";
-import { stageFromEgfr } from "@/lib/egfr";
-import { tokens, useTheme } from "@/lib/theme";
-import type { ThemePreference } from "@/lib/theme";
+import ChoiceField from "@/components/profile/ChoiceField";
+import HealthQuestions from "@/components/profile/HealthQuestions";
+import type { SetChoice } from "@/components/profile/HealthQuestions";
+import LifestyleQuestions from "@/components/profile/LifestyleQuestions";
+import AccountSettings from "@/components/settings/AccountSettings";
+import DataSettings from "@/components/settings/DataSettings";
+import DisplaySettings from "@/components/settings/DisplaySettings";
+import { friendlyError } from "@/lib/api";
 import { SETTINGS_TABS } from "@/lib/appSearch";
 import type { SettingsTab } from "@/lib/appSearch";
-
-const ACTIVITY_LEVELS = [
-  { value: "sedentary", label: "Sedentary" },
-  { value: "light", label: "Light" },
-  { value: "moderate", label: "Moderate" },
-  { value: "active", label: "Active" },
-];
-
-const DIETARY_PREFERENCES = [
-  { value: "none", label: "No restriction" },
-  { value: "halal", label: "Halal" },
-  { value: "vegetarian", label: "Vegetarian" },
-  { value: "vegan", label: "Vegan" },
-  { value: "pescatarian", label: "Pescatarian" },
-];
-
-const THEME_OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
-  { value: "system", label: "Auto", icon: Monitor },
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-];
+import { useAuth } from "@/lib/AuthContext";
+import type { AppUser } from "@/lib/AuthContext";
+import { parseEgfr } from "@/lib/parseInput";
+import { GENDERS, choicesFrom, choicesToProfile, parseMonthYear } from "@/lib/profileInput";
+import type { Choices } from "@/lib/profileInput";
+import { useTheme } from "@/lib/theme";
+import { useField } from "@/lib/useField";
 
 export default function Settings() {
   const params = useLocalSearchParams<{ tab?: string }>();
   const initialTab = SETTINGS_TABS.some((t) => t.key === params.tab) ? (params.tab as SettingsTab) : "health";
   const [tab, setTab] = useState<SettingsTab>(initialTab);
 
-  const { user, updateProfile, logout } = useAuth();
-  const { colors, preference, setPreference, textScale, setTextScale } = useTheme();
+  const { user, updateProfile } = useAuth();
+  const { colors } = useTheme();
   const toast = useToast();
   const router = useRouter();
+  const navigation = useNavigation();
 
-  const fromUser = useCallback(
-    () => ({
-      ckdStage: user?.ckd_stage ?? null,
-      gender: user?.gender ?? "",
-      hasDiabetes: user?.has_diabetes ?? false,
-      hasHypertension: user?.has_hypertension ?? false,
-      activityLevel: user?.activity_level ?? null,
-      dietaryPreference: user?.dietary_preference ?? null,
-      foodAllergies: user?.food_allergies ?? "",
-      latestEgfr: user?.latest_egfr ? String(user.latest_egfr) : "",
-      diagnosisDate: user?.diagnosis_date ?? "",
-    }),
-    [user]
-  );
-  type Form = ReturnType<typeof fromUser>;
-  const [form, setForm] = useState<Form>(fromUser);
-  const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
+  // Only the differences are kept, so a background session refresh cannot wipe what the user is typing.
+  const [edits, setEdits] = useState<Partial<Choices>>({});
+  const saved = choicesFrom(user?.user_metadata);
+  const choices: Choices = { ...saved, ...edits };
+  const setChoice: SetChoice = (key, value) => setEdits((e) => ({ ...e, [key]: value }));
+
+  const egfr = useField(parseEgfr, user?.latest_egfr);
+  const diagnosis = useField(parseMonthYear, user?.diagnosis_date);
+  const egfrChanged = egfr.valid ? egfr.value !== (user?.latest_egfr ?? null) : true;
+  // Older entries may be free text: untouched ones are left alone.
+  const diagnosisChanged =
+    diagnosis.text.trim() !== (user?.diagnosis_date ?? "") &&
+    !(diagnosis.valid && diagnosis.value === (user?.diagnosis_date ?? null));
+
+  const changed = Object.fromEntries(
+    (Object.keys(edits) as (keyof Choices)[]).filter((k) => edits[k] !== saved[k]).map((k) => [k, edits[k]])
+  ) as Partial<Choices>;
+  const dirty = Object.keys(changed).length > 0 || egfrChanged || diagnosisChanged;
+
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState("");
 
-  // Revert unsaved changes when the screen is re-entered.
-  useFocusEffect(useCallback(() => setForm(fromUser()), [fromUser]));
-
-  const saved = fromUser();
-  const dirty = (Object.keys(form) as (keyof Form)[]).some((k) => form[k] !== saved[k]);
-
-  const handleSave = async () => {
+  const send = async (patch: Partial<AppUser>) => {
+    setFailed("");
     setSaving(true);
     try {
-      await updateProfile({
-        ckd_stage: form.ckdStage,
-        gender: form.gender || null,
-        has_diabetes: form.hasDiabetes,
-        has_hypertension: form.hasHypertension,
-        activity_level: form.activityLevel,
-        dietary_preference: form.dietaryPreference,
-        food_allergies: form.foodAllergies || null,
-        latest_egfr: form.latestEgfr ? Number(form.latestEgfr) : null,
-        diagnosis_date: form.diagnosisDate || null,
-      });
+      await updateProfile(patch);
       toast("Settings saved");
-    } catch (err: any) {
-      Alert.alert("Error", err?.message || "Failed to save");
+    } catch (e) {
+      // The old values stay in use. The edits stay on screen so nothing is typed twice.
+      const why = friendlyError(e);
+      setFailed(`Not saved, your old answers are still in use. ${why}`);
+      toast("Settings not saved", "danger", { action: { label: "Retry", onPress: () => send(patch) }, durationMs: 8000 });
     } finally {
       setSaving(false);
     }
   };
 
-  const handleLogout = () => {
-    Alert.alert("Sign out", "Are you sure?", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Sign out", style: "destructive", onPress: () => logout() },
-    ]);
+  /** Starts saving. False when an answer needs fixing first. */
+  const handleSave = () => {
+    const egfrOk = !egfrChanged || egfr.check();
+    const diagnosisOk = !diagnosisChanged || diagnosis.check();
+    if (!egfrOk || !diagnosisOk) {
+      setTab("health");
+      setFailed("Fix the answer marked in red, then save.");
+      return false;
+    }
+    send({
+      ...choicesToProfile(changed),
+      ...(egfrChanged ? { latest_egfr: egfr.value } : null),
+      ...(diagnosisChanged ? { diagnosis_date: diagnosis.value } : null),
+    });
+    return true;
   };
 
-  const suggestedStage = form.latestEgfr ? stageFromEgfr(Number(form.latestEgfr)) : null;
+  // Leaving with unsaved answers asks first. Signing out does not.
+  const leaving = useRef(false);
+  const guard = dirty && !saving && !!user;
+  useEffect(() => {
+    if (!guard) return;
+    return navigation.addListener("beforeRemove", (e) => {
+      if (leaving.current) return;
+      e.preventDefault();
+      const leave = () => {
+        leaving.current = true;
+        navigation.dispatch(e.data.action);
+      };
+      Alert.alert("Save your changes?", "You changed some answers but have not saved them.", [
+        { text: "Keep editing", style: "cancel" },
+        { text: "Discard", style: "destructive", onPress: leave },
+        { text: "Save", onPress: () => handleSave() && leave() },
+      ]);
+    });
+  }); // every render, so Save sends the newest answers
 
   return (
     <Screen
       header={
         <>
+          <Stack.Screen options={{ gestureEnabled: !guard }} />
           <ScreenHeader title="Settings" onBack={() => router.back()} />
           <ScrollView
             horizontal
@@ -153,224 +151,42 @@ export default function Settings() {
       }
       footer={
         dirty ? (
-          <Button onPress={handleSave} loading={saving} icon={Save}>
-            Save changes
-          </Button>
+          <>
+            {failed && !saving ? <Banner tone="danger" message={failed} className="mb-3" /> : null}
+            <Button onPress={handleSave} loading={saving} loadingLabel="Saving…" icon={Save}>
+              Save changes
+            </Button>
+            <SlowNote active={saving} message="This is slower than usual. You can leave, saving carries on." />
+          </>
         ) : undefined
       }
     >
       {tab === "health" ? (
         <>
+          <HealthQuestions choices={choices} onChange={setChoice} egfr={egfr} />
           <Card className="mb-4">
-            <SectionTitle title="CKD stage" className="mb-2" />
-            <View className="flex-row flex-wrap" accessibilityRole="radiogroup">
-              {CKD_STAGES.map(({ value, label }) => (
-                <Chip
-                  key={value}
-                  label={label}
-                  selected={form.ckdStage === value}
-                  onPress={() => set("ckdStage", value)}
-                  className="min-w-[64px]"
-                />
-              ))}
-            </View>
-            {form.ckdStage && CKD_STAGE_DESCRIPTIONS[form.ckdStage] ? (
-              <Text className="text-body text-muted-foreground">{CKD_STAGE_DESCRIPTIONS[form.ckdStage]}</Text>
-            ) : null}
-            {form.latestEgfr && suggestedStage !== form.ckdStage && !isTreatmentStage(form.ckdStage) ? (
-              <Pressable
-                onPress={() => set("ckdStage", stageFromEgfr(Number(form.latestEgfr)))}
-                accessibilityRole="button"
-                className="mt-4 bg-primary-soft border border-primary/30 rounded-sm p-4 active:opacity-80"
-              >
-                <Text className="text-body text-foreground">
-                  Based on your eGFR of {form.latestEgfr}, your stage may be{" "}
-                  <Text className="font-bold">{suggestedStage}</Text>.
-                </Text>
-                <Text className="text-body font-bold text-primary mt-1">Tap to use stage {suggestedStage}</Text>
-              </Pressable>
-            ) : null}
-          </Card>
-
-          <Card className="mb-4">
-            <SectionTitle title="Gender" className="mb-2" />
-            <View className="flex-row flex-wrap mb-4" accessibilityRole="radiogroup">
-              {[
-                { v: "male", label: "Male" },
-                { v: "female", label: "Female" },
-              ].map(({ v, label }) => (
-                <Chip key={v} label={label} selected={form.gender === v} onPress={() => set("gender", v)} />
-              ))}
-            </View>
-            <SectionTitle title="Other conditions" className="mb-2" />
-            <Text className="text-caption text-muted-foreground mb-2">These affect your nutrient recommendations</Text>
-            <View className="flex-row flex-wrap">
-              <Chip role="checkbox" label="Diabetes" selected={form.hasDiabetes} onPress={() => set("hasDiabetes", !form.hasDiabetes)} />
-              <Chip
-                role="checkbox"
-                label="Hypertension"
-                selected={form.hasHypertension}
-                onPress={() => set("hasHypertension", !form.hasHypertension)}
-              />
-            </View>
-          </Card>
-
-          <Card className="mb-4">
-            <SectionTitle title="Clinical info" />
             <TextField
-              label="Latest eGFR (mL/min)"
-              value={form.latestEgfr}
-              onChangeText={(v) => set("latestEgfr", v)}
-              placeholder="e.g. 45"
-              keyboardType="numeric"
-            />
-            <TextField
-              label="Diagnosis date"
+              label="Diagnosis date (optional)"
               icon={Calendar}
-              value={form.diagnosisDate}
-              onChangeText={(v) => set("diagnosisDate", v)}
-              placeholder="YYYY-MM"
-              hint="Year and month, e.g. 2021-06"
-              containerClassName="mb-0"
+              placeholder="e.g. 06/2021"
+              hint="Month and year. Kept in your profile. It does not change your limits."
+              {...diagnosis.props}
+            />
+            <ChoiceField
+              label="Gender"
+              why="Kept in your profile. It does not change your limits."
+              options={GENDERS}
+              value={choices.gender}
+              onChange={(v) => setChoice("gender", v)}
+              className="mt-2"
             />
           </Card>
         </>
       ) : null}
-
-      {tab === "diet" ? (
-        <>
-          <Card className="mb-4">
-            <SectionTitle title="Activity level" className="mb-2" />
-            <View className="flex-row flex-wrap" accessibilityRole="radiogroup">
-              {ACTIVITY_LEVELS.map(({ value, label }) => (
-                <Chip key={value} label={label} selected={form.activityLevel === value} onPress={() => set("activityLevel", value)} />
-              ))}
-            </View>
-          </Card>
-
-          <Card className="mb-4">
-            <SectionTitle title="Dietary preference" className="mb-2" />
-            <View className="flex-row flex-wrap mb-2" accessibilityRole="radiogroup">
-              {DIETARY_PREFERENCES.map(({ value, label }) => (
-                <Chip
-                  key={value}
-                  label={label}
-                  selected={form.dietaryPreference === value}
-                  onPress={() => set("dietaryPreference", value)}
-                />
-              ))}
-            </View>
-            <TextField
-              label="Food allergies or intolerances"
-              value={form.foodAllergies}
-              onChangeText={(v) => set("foodAllergies", v)}
-              placeholder="e.g. peanuts, shellfish, dairy"
-              containerClassName="mb-0"
-            />
-          </Card>
-        </>
-      ) : null}
-
-      {tab === "display" ? (
-        <Card className="mb-4">
-          <SectionTitle title="Theme" className="mb-2" />
-          <SegmentedControl options={THEME_OPTIONS} value={preference} onChange={setPreference} />
-          <Text className="text-caption text-muted-foreground mt-2">
-            {preference === "system"
-              ? "Follows your phone's light or dark setting."
-              : preference === "dark"
-              ? "Dark background — easier on the eyes at night."
-              : "Light background — best in bright rooms."}
-          </Text>
-
-          <Text className="text-caption font-bold text-muted-foreground mt-6 mb-2">Text size</Text>
-          <View className="flex-row -mx-1" accessibilityRole="radiogroup">
-            {tokens.textScales.map(({ value, label }, i) => {
-              const selected = textScale === value;
-              return (
-                <Pressable
-                  key={value}
-                  onPress={() => setTextScale(value)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: selected }}
-                  accessibilityLabel={`${label} text`}
-                  className="flex-1 px-1"
-                >
-                  <View
-                    className={`min-h-touch rounded-sm border items-center justify-center py-2 ${
-                      selected ? "border-primary bg-primary-soft" : "border-border bg-card"
-                    }`}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 15 + i * 4,
-                        fontFamily: tokens.font.bold,
-                        color: selected ? colors.primary : colors.foreground,
-                      }}
-                    >
-                      A
-                    </Text>
-                  </View>
-                  <Text
-                    numberOfLines={1}
-                    className={`text-caption text-center mt-1 ${selected ? "text-primary font-bold" : "text-muted-foreground"}`}
-                  >
-                    {label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          <View className="bg-muted rounded-sm p-4 mt-4">
-            <Text className="text-body text-foreground">
-              This is how text will look. Your meals, limits and results will all use this size.
-            </Text>
-          </View>
-        </Card>
-      ) : null}
-
-      {tab === "data" ? (
-        <>
-          <Card className="mb-4">
-            <SectionTitle title="Saved chat answers" className="mb-2" />
-            <Text className="text-caption text-muted-foreground mb-4">
-              The last 5 answers are kept on this phone so the assistant works offline.
-            </Text>
-            <Button
-              variant="outline"
-              icon={Trash2}
-              onPress={() =>
-                Alert.alert("Clear saved chat answers?", "Removes the last 5 answers kept for offline use.", [
-                  { text: "Cancel", style: "cancel" },
-                  { text: "Clear", style: "destructive", onPress: () => clearChatCache().then(() => toast("Saved chat answers cleared")) },
-                ])
-              }
-            >
-              Clear saved chat answers
-            </Button>
-          </Card>
-          <ListRow
-            icon={Stethoscope}
-            title="Doctor report (PDF)"
-            subtitle="Export your nutrient trends"
-            onPress={() => router.navigate("/report")}
-            className="mb-4"
-          />
-        </>
-      ) : null}
-
-      {tab === "account" ? (
-        <>
-          <Card className="mb-4">
-            <SectionTitle title="Signed in as" className="mb-2" />
-            <Text className="text-body font-bold text-foreground">{user?.full_name || "User"}</Text>
-            <Text className="text-caption text-muted-foreground">{user?.email}</Text>
-          </Card>
-          <Button variant="destructive-outline" icon={LogOut} onPress={handleLogout}>
-            Sign out
-          </Button>
-        </>
-      ) : null}
+      {tab === "diet" ? <LifestyleQuestions choices={choices} onChange={setChoice} /> : null}
+      {tab === "display" ? <DisplaySettings /> : null}
+      {tab === "data" ? <DataSettings /> : null}
+      {tab === "account" ? <AccountSettings /> : null}
     </Screen>
   );
 }

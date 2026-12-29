@@ -27,3 +27,15 @@ __pycache__/
 *.swo
 *~
 .env
+# Not needed to build the app
+*.docx
+*.pdf
+*.zip
+paper/
+docs/
+backend/loadtest/
+backend/eval/
+backend/knowledge/
+graphify-out/
+.git.bak/
+venv/

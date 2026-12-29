@@ -1,0 +1,9 @@
+flowchart LR
+    Q[Question] --> G{"Safety<br/>rules"}
+    G -- stopped --> R["Fixed reply"]
+    G -- allowed --> C{"Saved<br/>answer?"}
+    C -- no --> S["Search and<br/>rerank"]
+    S --> M["Gemini writes<br/>from passages"]
+    M --> V["Remove claims<br/>without a source"]
+    V --> A["Answer with<br/>sources"]
+    C -- yes --> A

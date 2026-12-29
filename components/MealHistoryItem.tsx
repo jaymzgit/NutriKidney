@@ -1,4 +1,4 @@
-import { Alert, Image, Pressable, Text, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 import { ChevronDown, ChevronUp, Trash2 } from "lucide-react-native";
 import { useTheme } from "@/lib/theme";
 import { approx, approxNumber, approxPortion } from "@/lib/estimate";
@@ -138,16 +138,8 @@ export default function MealHistoryItem({
               size="sm"
               icon={Trash2}
               className="mt-4"
-              onPress={() =>
-                Alert.alert(
-                  "Delete meal?",
-                  "Remove this meal log? This cannot be undone.",
-                  [
-                    { text: "Cancel", style: "cancel" },
-                    { text: "Delete", style: "destructive", onPress: onDelete },
-                  ]
-                )
-              }
+              onPress={onDelete}
+              accessibilityHint="You can undo this for a few seconds"
             >
               Delete this meal
             </Button>

@@ -10,7 +10,8 @@ import { AppState } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import * as Linking from "expo-linking";
 import type { Session, User } from "@supabase/supabase-js";
-import { supabase } from "./supabase";
+import { isRecoveryLink, parseAuthLink } from "./authLink";
+import { readSavedSession, supabase } from "./supabase";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -37,7 +38,12 @@ type AuthCtx = {
   isAuthenticated: boolean;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string, metadata?: Record<string, any>) => Promise<void>;
+  /** Signs in, or creates the account on first use. Does nothing if the user cancels. */
   signInWithGoogle: () => Promise<void>;
+  /** Finish signing in from the link that opened the app. Safe to call twice with one link. */
+  completeAuthLink: (url: string) => Promise<void>;
+  /** Signed in through a password reset link and still has to choose a new password. */
+  isRecovering: boolean;
   sendPasswordReset: (email: string) => Promise<void>;
   updatePassword: (newPassword: string) => Promise<void>;
   updateProfile: (patch: Partial<AppUser>) => Promise<void>;
@@ -67,16 +73,50 @@ function decorateUser(u: User | null | undefined): AppUser | null {
   };
 }
 
+const LINK_ERRORS: Record<string, string> = {
+  otp_expired: "This link has expired or was already used. Please ask for a new one.",
+};
+
+/** A link's code works once, but the browser and the callback screen can both report it. */
+let lastLink: { url: string; done: Promise<void> } | null = null;
+
+async function openSession(url: string) {
+  const link = parseAuthLink(url);
+  if (link.type === "error") {
+    if (link.code === "access_denied") return; // the user pressed Cancel at Google
+    throw new Error(LINK_ERRORS[link.code] ?? "Sign-in didn't finish. Please try again.");
+  }
+  if (link.type === "none") throw new Error("Sign-in didn't finish. Please try again.");
+  const { error } =
+    link.type === "code"
+      ? await supabase.auth.exchangeCodeForSession(link.code)
+      : await supabase.auth.setSession(link);
+  if (error) {
+    console.log("[auth] link failed:", error.message);
+    throw new Error("This link didn't work. Please try again on this phone.");
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
+  const [isRecovering, setIsRecovering] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
+    let settled = false; // a real answer from Supabase beats the saved login
+    readSavedSession().then((saved) => {
+      if (!settled) setSession(saved);
       setIsLoadingAuth(false);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange(async (event, s) => {
+      if (event === "INITIAL_SESSION" && !s) {
+        // Signed out, or the login couldn't be renewed without a signal. Supabase
+        // deletes the saved login only when the server rejects it.
+        const saved = await readSavedSession();
+        if (!settled) setSession(saved);
+        return;
+      }
+      settled = true;
       setSession(s);
     });
     const appStateSub = AppState.addEventListener("change", (state) => {
@@ -103,36 +143,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (error) throw error;
   }, []);
 
-  const signInWithGoogle = useCallback(async () => {
-    const redirectTo = Linking.createURL("/auth-callback");
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo, skipBrowserRedirect: true },
+  const completeAuthLink = useCallback(async (url: string) => {
+    if (lastLink?.url === url) return lastLink.done;
+    const recovery = isRecoveryLink(url);
+    if (recovery) setIsRecovering(true); // before the session, so the app doesn't skip to Home
+    const done = openSession(url).catch((e) => {
+      if (recovery) setIsRecovering(false);
+      if (lastLink?.url === url) lastLink = null; // allow a retry after a dropped connection
+      throw e;
     });
-    if (error) throw error;
-    if (!data?.url) throw new Error("Failed to start Google OAuth");
-
-    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-    if (result.type !== "success" || !result.url) {
-      throw new Error("Google sign-in cancelled");
-    }
-    const url = new URL(result.url);
-    const params = new URLSearchParams(
-      url.hash.startsWith("#") ? url.hash.slice(1) : url.search
-    );
-    const access_token = params.get("access_token");
-    const refresh_token = params.get("refresh_token");
-    if (access_token && refresh_token) {
-      const { error: setErr } = await supabase.auth.setSession({
-        access_token,
-        refresh_token,
-      });
-      if (setErr) throw setErr;
-    }
+    lastLink = { url, done };
+    return done;
   }, []);
 
+  const signInWithGoogle = useCallback(async () => {
+    const redirectTo = Linking.createURL("auth-callback");
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      // Always ask which account: families share phones.
+      options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } },
+    });
+    if (error || !data?.url) throw new Error("Google sign-in couldn't start. Please try again.");
+
+    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    // Anything else is a cancel, or Android opening app/(auth)/auth-callback.tsx instead.
+    if (result.type === "success") await completeAuthLink(result.url);
+  }, [completeAuthLink]);
+
   const sendPasswordReset = useCallback(async (email: string) => {
-    const redirectTo = Linking.createURL("/reset-password");
+    const redirectTo = Linking.createURL("reset-password");
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo,
     });
@@ -142,6 +181,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updatePassword = useCallback(async (newPassword: string) => {
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     if (error) throw error;
+    setIsRecovering(false);
   }, []);
 
   const updateProfile = useCallback(async (patch: Partial<AppUser>) => {
@@ -174,6 +214,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    setIsRecovering(false);
     await supabase.auth.signOut();
   }, []);
 
@@ -186,6 +227,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithEmail,
       signUpWithEmail,
       signInWithGoogle,
+      completeAuthLink,
+      isRecovering,
       sendPasswordReset,
       updatePassword,
       updateProfile,
@@ -197,6 +240,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signInWithEmail,
       signUpWithEmail,
       signInWithGoogle,
+      completeAuthLink,
+      isRecovering,
       sendPasswordReset,
       updatePassword,
       updateProfile,

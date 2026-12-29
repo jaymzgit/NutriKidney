@@ -88,6 +88,9 @@ ROWS = [
 class RetrievalTests(unittest.TestCase):
     def setUp(self):
         retrieval._index.update(version=None, rows=[], bm25=None)
+        p = mock.patch.object(retrieval, "kb_version", return_value="3-3")
+        p.start()
+        self.addCleanup(p.stop)
 
     def test_bm25_ranks_keyword_doc_first(self):
         bm = retrieval.BM25([retrieval.tokenize(r["content"]) for r in ROWS])
@@ -118,10 +121,40 @@ class RetrievalTests(unittest.TestCase):
         self.assertEqual(hits[0]["id"], 2)
         self.assertTrue({"bm25", "dense", "hybrid"} <= hits[0].keys())
 
+    def test_chunks_are_downloaded_once_per_version(self):
+        with mock.patch.object(retrieval.store, "all_chunks", return_value=ROWS) as load:
+            for _ in range(3):
+                retrieval.retrieve("salt", mode="bm25")
+            self.assertEqual(load.call_count, 1)
+            with mock.patch.object(retrieval, "kb_version", return_value="4-4"):
+                retrieval.retrieve("salt", mode="bm25")
+            self.assertEqual(load.call_count, 2)
+
+    def test_retrieve_cached(self):
+        retrieval.cache.clear_local()
+        with mock.patch.object(retrieval, "retrieve", return_value=ROWS) as r:
+            for _ in range(2):
+                self.assertEqual(retrieval.retrieve_cached("Salt?"), ROWS)
+            self.assertEqual(r.call_count, 1)
+            with mock.patch.object(retrieval, "kb_version", return_value="4-4"):
+                retrieval.retrieve_cached("Salt?")
+            self.assertEqual(r.call_count, 2)
+
     def test_rerank_failure_falls_back(self):
         cands = [{"content": "a"}, {"content": "b"}]
         with mock.patch.object(retrieval, "_get_reranker", side_effect=RuntimeError("no model")):
             self.assertEqual(retrieval.rerank("q", cands, 1), cands[:1])
+
+
+class KbVersionTests(unittest.TestCase):
+    def test_database_is_asked_at_most_once_a_minute(self):
+        retrieval._seen.update(version=None, checked=0.0)
+        self.addCleanup(retrieval._seen.update, version=None, checked=0.0)
+        with mock.patch.object(retrieval.store, "kb_version", side_effect=["1-1", "2-2"]) as v:
+            self.assertEqual([retrieval.kb_version() for _ in range(3)], ["1-1"] * 3)
+            retrieval._seen["checked"] -= retrieval.VERSION_CHECK_S + 1
+            self.assertEqual(retrieval.kb_version(), "2-2")
+        self.assertEqual(v.call_count, 2)
 
 
 class ChatFlowTests(unittest.TestCase):
@@ -136,10 +169,56 @@ class ChatFlowTests(unittest.TestCase):
         app.include_router(chat.router, prefix="/chat")
         app.dependency_overrides[get_current_user] = lambda: "test-user"
         self.client = TestClient(app)
-        chat._hits.clear()
+        chat.cache.clear_local()
+        # Never touch the real database or the real LLM keys from ../.env.
+        for name, value in (("kb_version", "3-3"), ("resolve_provider", ("gemini", "key"))):
+            p = mock.patch.object(chat, name, return_value=value)
+            p.start()
+            self.addCleanup(p.stop)
 
     def post(self, msg):
         return self.client.post("/chat", json={"message": msg, "history": []}).json()
+
+    def ask(self, msg="is durian ok for kidneys", provider="gemini", out=None, **body):
+        """POST /chat with one stubbed answer → (response, number of LLM calls)."""
+        chunks = [{"content": c["content"], "source": c["source"]} for c in ROWS]
+        out = out or json.dumps({"answer": "", "claims": [{"text": "Durian is high in potassium.", "citation_ids": [1]}]})
+        with mock.patch.object(self.chat, "retrieve", return_value=chunks), \
+             mock.patch.object(self.chat.llm, "complete", return_value=out) as llm, \
+             mock.patch.object(self.chat.llm, "provider_name", return_value=provider):
+            r = self.client.post("/chat", json={"message": msg, **body})
+        return r, llm.call_count
+
+    def test_same_question_is_answered_from_cache(self):
+        first, n1 = self.ask()
+        second, n2 = self.ask("  Is DURIAN ok for kidneys ")
+        self.assertEqual((n1, n2), (1, 0))
+        self.assertEqual(first.json(), second.json())
+
+    def test_cache_key_has_stage_model_kb_version_and_no_history(self):
+        self.ask()
+        self.assertEqual(self.ask(ckd_stage="4")[1], 1)
+        self.assertEqual(self.ask(history=[{"role": "user", "text": "I have diabetes"}])[1], 1)
+        with mock.patch.dict(self.chat.DEFAULT_MODELS, gemini="other-model"):
+            self.assertEqual(self.ask()[1], 1)
+        with mock.patch.object(self.chat, "kb_version", return_value="4-9"):  # re-ingested
+            self.assertEqual(self.ask()[1], 1)
+        self.assertEqual(self.ask()[1], 0)
+
+    def test_refusals_and_backup_provider_answers_are_not_cached(self):
+        self.ask(out="not json")
+        self.assertEqual(self.ask(provider="groq")[1], 1)
+        self.assertEqual(self.ask()[1], 1)
+
+    def test_guardrails_run_before_the_cache(self):
+        with mock.patch.object(self.chat.cache, "get") as get:
+            self.assertEqual(self.post("I have chest pain")["category"], "emergency")
+        get.assert_not_called()
+
+    def test_rate_limit(self):
+        with mock.patch.object(self.chat, "RATE_LIMIT_PER_HOUR", 2):
+            codes = [self.ask()[0].status_code for _ in range(3)]
+        self.assertEqual(codes, [200, 200, 429])
 
     def test_guardrail_skips_llm(self):
         with mock.patch.object(self.chat.llm, "complete") as llm:
@@ -177,6 +256,16 @@ class ChatFlowTests(unittest.TestCase):
         self.assertEqual(r["category"], "no_source")
         self.assertEqual(r["retrieval"], "kb_unavailable")
 
+    def test_unreadable_reply_is_asked_again_once(self):
+        good = json.dumps({"answer": "", "claims": [{"text": "Durian is high in potassium.", "citation_ids": [1]}]})
+        chunks = [{"content": c["content"], "source": c["source"]} for c in ROWS]
+        for replies, refused in (([good[:-9], good], False), (["{", "{"], True)):
+            with mock.patch.object(self.chat, "retrieve", return_value=chunks), \
+                 mock.patch.object(self.chat.llm, "complete", side_effect=replies) as llm, \
+                 mock.patch.object(self.chat.llm, "provider_name", return_value="gemini"):
+                r = self.post(f"is durian ok for kidneys {refused}")
+            self.assertEqual((r["refusal"], llm.call_count), (refused, 2))
+
     def test_provider_overload_is_503_with_retry_after(self):
         import httpx
         chunks = [{"content": c["content"], "source": c["source"]} for c in ROWS]
@@ -187,6 +276,7 @@ class ChatFlowTests(unittest.TestCase):
             r = self.client.post("/chat", json={"message": "is durian ok for kidneys", "history": []})
         self.assertEqual(r.status_code, 503)
         self.assertEqual(r.headers.get("retry-after"), "60")
+        self.assertNotIn(".env", r.text)
 
     def test_cited_answer_keeps_only_used_citations(self):
         chunks = [{"content": c["content"], "source": c["source"]} for c in ROWS]

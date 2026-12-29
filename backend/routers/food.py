@@ -9,16 +9,16 @@ Endpoints:
                          (free-tier LLM extraction first, regex ladder as fallback)
 """
 
-import asyncio
-
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 import json
 import os
 import re
 from difflib import SequenceMatcher
 
+import cache
+from rag.config import RATE_LIMIT_PER_HOUR
 from routers.auth import get_current_user
 
 router = APIRouter()
@@ -36,7 +36,7 @@ FOOD_DB = load_food_db()
 # ── Request / Response models ───────────────────────
 
 class FoodLookupRequest(BaseModel):
-    query: str
+    query: str = Field(max_length=200)  # open endpoint: keep the fuzzy match cheap
     portion_g: Optional[float] = None  # If provided, scale nutrients to this portion
 
 class FoodItem(BaseModel):
@@ -111,7 +111,7 @@ def scale_food(food: dict, target_portion_g: float) -> dict:
 # ── POST /food/lookup ───────────────────────────────
 
 @router.post("/lookup", response_model=FoodLookupResponse)
-async def lookup_food(req: FoodLookupRequest):
+def lookup_food(req: FoodLookupRequest):
     """
     Look up a trained dish by name.
     If portion_g is provided, nutrients are scaled to that portion size.
@@ -208,7 +208,7 @@ def _llm_extract(text: str) -> Optional[list[tuple[str, Optional[float]]]]:
         prompt = f"{LLM_PARSE_INSTRUCTIONS}\n\nMeal description: {text}"
         raw = llm.complete(LLM_PARSE_INSTRUCTIONS, [{"role": "user", "content": prompt}])
     except Exception as e:  # missing key, quota, timeout, network
-        print(f"[food/parse] LLM unavailable, using regex: {e}")
+        print(f"[food/parse] LLM unavailable, using regex: {type(e).__name__}")
         return None
 
     m = re.search(r"\[.*\]", raw, re.DOTALL)
@@ -229,7 +229,7 @@ def _llm_extract(text: str) -> Optional[list[tuple[str, Optional[float]]]]:
 
 
 @router.post("/parse", response_model=ParseMealResponse)
-async def parse_meal(req: ParseMealRequest, user_id: str = Depends(get_current_user)):
+def parse_meal(req: ParseMealRequest, user_id: str = Depends(get_current_user)):
     """
     Parse a natural language meal description into structured food items.
     Example: "I had 1 plate of rice with chicken and kangkung"
@@ -242,8 +242,9 @@ async def parse_meal(req: ParseMealRequest, user_id: str = Depends(get_current_u
     if len(text) > 500:
         raise HTTPException(status_code=400, detail="Description too long (max 500 characters)")
 
-    # llm.complete is blocking httpx — keep it off the event loop.
-    llm_items = await asyncio.to_thread(_llm_extract, text)
+    # Sync handler: llm.complete blocks, so FastAPI runs this in its thread pool.
+    # Over the hourly limit the regex parser still answers.
+    llm_items = _llm_extract(text) if cache.allow("parse", user_id, RATE_LIMIT_PER_HOUR) else None
     if llm_items:
         return ParseMealResponse(items=[_to_item(n, g) for n, g in llm_items], raw_text=text, method="llm")
 

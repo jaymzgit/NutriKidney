@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  Image,
   ScrollView,
   Text,
   View,
@@ -8,6 +7,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Card from "./Card";
 import KeyboardAvoider from "./KeyboardAvoider";
+import Logo from "./Logo";
 
 type Props = {
   title: string;
@@ -33,11 +33,7 @@ export default function AuthLayout({
           <View className="w-full max-w-md self-center">
             <View className="mb-6">
               <View className="flex-row items-center mb-8">
-                <Image
-                  source={require("@/assets/icon.png")}
-                  style={{ width: 48, height: 48, borderRadius: 12 }}
-                  accessibilityIgnoresInvertColors
-                />
+                <Logo size={48} />
                 <Text className="text-title font-bold text-foreground ml-3">NutriKidney</Text>
               </View>
               <Text

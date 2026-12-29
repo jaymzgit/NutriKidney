@@ -10,21 +10,25 @@ It's configured once in rag/config.py (EMBED_MODEL / EMBED_DIM).
 
 from __future__ import annotations
 
-from rag.config import EMBED_MODEL
+import threading
+
+from rag.config import EMBED_MODEL, ONNX_THREADS
 
 _model = None
+_model_lock = threading.Lock()
 
 
 def _get_model():
     global _model
-    if _model is None:
-        try:
-            from fastembed import TextEmbedding
-        except ImportError as e:
-            raise RuntimeError(
-                "fastembed is not installed. Run: pip install fastembed"
-            ) from e
-        _model = TextEmbedding(model_name=EMBED_MODEL)
+    with _model_lock:  # two first questions at once must not load it twice
+        if _model is None:
+            try:
+                from fastembed import TextEmbedding
+            except ImportError as e:
+                raise RuntimeError(
+                    "fastembed is not installed. Run: pip install fastembed"
+                ) from e
+            _model = TextEmbedding(model_name=EMBED_MODEL, threads=ONNX_THREADS)
     return _model
 
 

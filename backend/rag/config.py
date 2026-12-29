@@ -16,6 +16,10 @@ import os
 EMBED_MODEL = os.getenv("EMBED_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
 EMBED_DIM = int(os.getenv("EMBED_DIM", "384"))
 
+# The ONNX default is one thread per core of the whole machine, even in a container that may use
+# only a few: on 4 CPUs a rerank took 848 ms, against 285 ms with this (2026-12-29).
+ONNX_THREADS = min(4, len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1)
+
 # ── Retrieval ─────────────────────────────────────────
 TOP_K = int(os.getenv("RAG_TOP_K", "6"))
 SIMILARITY_THRESHOLD = float(os.getenv("RAG_SIMILARITY_THRESHOLD", "0.25"))
@@ -41,7 +45,7 @@ LLM_TIMEOUT_S = float(os.getenv("CHAT_TIMEOUT_S", "30"))
 LLM_MAX_TOKENS = int(os.getenv("CHAT_MAX_TOKENS", "900"))
 LLM_TEMPERATURE = float(os.getenv("CHAT_TEMPERATURE", "0.3"))
 
-# ── Rate limiting (per user, in-process) ──────────────
+# ── Rate limiting (per user, cache.py) ────────────────
 RATE_LIMIT_PER_HOUR = int(os.getenv("CHAT_RATE_LIMIT", "20"))
 
 # ── Chat history sent to the LLM ──────────────────────

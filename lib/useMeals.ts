@@ -1,100 +1,50 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { useFocusEffect } from "expo-router";
-import { fetchMeals as fetchMealsRepo, type FetchedMeal } from "./mealsRepo";
-import type { Meal } from "@/components/MealCard";
-import { useOfflineSync, type PendingMeal } from "./offlineQueue";
+import { useAuth } from "./AuthContext";
+import { getMealsState, loadMeals, mealFromPayload, removeMeal, setMealsUser, subscribeMeals } from "./mealsStore";
+import { useOfflineSync } from "./offlineQueue";
 
-function normalize(m: FetchedMeal): Meal {
-  return {
-    id: m.id,
-    method: m.method as Meal["method"],
-    risk_level: m.risk_level as Meal["risk_level"],
-    notes: m.notes ?? undefined,
-    logged_at: m.logged_at,
-    photo_url: m.photo_url ?? undefined,
-    total_calories: m.total_calories,
-    total_potassium: m.total_potassium,
-    total_phosphorus: m.total_phosphorus,
-    total_sodium: m.total_sodium,
-    total_protein: m.total_protein,
-    meal_items: m.meal_items.map((i) => ({
-      food_name: i.food_name,
-      portion_g: i.portion_g,
-      calories: i.calories,
-      potassium: i.potassium_mg,
-      phosphorus: i.phosphorus_mg,
-      sodium: i.sodium_mg,
-      protein: i.protein_g,
-    })),
-  };
-}
+const refetch = () => loadMeals(true);
 
-function fromPending(p: PendingMeal): Meal {
-  const items = p.payload.items;
-  const sum = (k: keyof (typeof items)[number]) => items.reduce((a, i) => a + (Number(i[k]) || 0), 0);
-  return {
-    id: p.clientId,
-    pending: true,
-    method: p.payload.method as Meal["method"],
-    risk_level: p.payload.risk_level ?? undefined,
-    notes: p.payload.notes ?? undefined,
-    logged_at: p.payload.logged_at,
-    total_calories: sum("calories"),
-    total_potassium: sum("potassium_mg"),
-    total_phosphorus: sum("phosphorus_mg"),
-    total_sodium: sum("sodium_mg"),
-    total_protein: sum("protein_g"),
-    meal_items: items.map((i) => ({
-      food_name: i.food_name,
-      portion_g: i.portion_g,
-      calories: i.calories,
-      potassium: i.potassium_mg,
-      phosphorus: i.phosphorus_mg,
-      sodium: i.sodium_mg,
-      protein: i.protein_g,
-    })),
-  };
-}
-
+/**
+ * The user's meals, newest first, including ones still waiting to sync.
+ * `loading` is true only when there is nothing to show yet, so use it for the
+ * skeleton. `refreshing` means the list on screen is being updated.
+ */
 export function useMeals() {
+  const uid = useAuth().user?.id ?? null;
   const { pending } = useOfflineSync();
-  const [meals, setMeals] = useState<Meal[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const state = useSyncExternalStore(subscribeMeals, getMealsState, getMealsState);
 
-  const fetchMeals = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await fetchMealsRepo();
-      setMeals(data.map(normalize));
-    } catch (e: any) {
-      setError(e?.message || "Failed to load meals");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  useEffect(() => setMealsUser(uid), [uid]);
 
-  // Refetch whenever the screen regains focus, so totals update after logging.
+  // Totals update after logging: refetch on focus when the list is stale.
   useFocusEffect(
     useCallback(() => {
-      fetchMeals();
-    }, [fetchMeals])
+      setMealsUser(uid);
+      loadMeals();
+    }, [uid])
   );
 
-  // A queued meal just synced → reload so it comes back from the server.
-  const lastPending = useRef(pending.length);
-  useEffect(() => {
-    if (pending.length < lastPending.current) fetchMeals();
-    lastPending.current = pending.length;
-  }, [pending.length, fetchMeals]);
+  const mine = state.uid === uid;
+  const meals = useMemo(() => {
+    const synced = mine ? state.meals : [];
+    const ids = new Set(synced.map((m) => m.id));
+    const local = pending
+      .filter((p) => !ids.has(p.clientId))
+      .map((p) => ({ ...mealFromPayload(p.payload), pending: true }));
+    return [...local, ...synced].sort((a, b) => b.logged_at.localeCompare(a.logged_at));
+  }, [mine, state.meals, pending]);
 
-  // Queued meals appear straight away (optimistic), newest first.
-  const merged = useMemo(() => {
-    const ids = new Set(meals.map((m) => m.id));
-    const local = pending.filter((p) => !ids.has(p.clientId)).map(fromPending);
-    return [...local, ...meals].sort((a, b) => b.logged_at.localeCompare(a.logged_at));
-  }, [meals, pending]);
-
-  return { meals: merged, loading, error, refetch: fetchMeals };
+  const hasData = mine && state.hasData;
+  return {
+    meals,
+    loading: !!uid && !hasData && !state.error,
+    refreshing: hasData && state.loading,
+    /** Set when the last refresh failed. `meals` may still hold the saved list. */
+    error: state.error,
+    hasData,
+    refetch,
+    removeMeal,
+  };
 }

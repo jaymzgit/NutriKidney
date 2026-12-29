@@ -26,8 +26,8 @@ export type ImportedRecipe = {
 
 const key = (uid: string) => `imported_recipes_${uid}`;
 
-export async function importFromUrl(url: string): Promise<Omit<ImportedRecipe, "id" | "importedAt">> {
-  return api.post("/recipes/import", { url });
+export async function importFromUrl(url: string, signal?: AbortSignal): Promise<Omit<ImportedRecipe, "id" | "importedAt">> {
+  return api.post("/recipes/import", { url }, { signal });
 }
 
 /** Same flag rules as backend/routers/recipes.py, for photo imports read on the phone. */
@@ -48,6 +48,7 @@ export function flagIngredients(ingredients: string[]): RecipeFlag[] {
 
 export function useImportedRecipes(userId: string | undefined) {
   const [list, setList] = useState<ImportedRecipe[]>([]);
+  const [loaded, setLoaded] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -56,33 +57,42 @@ export function useImportedRecipes(userId: string | undefined) {
         .then(async (v) => {
           const local: ImportedRecipe[] = v ? JSON.parse(v) : [];
           setList(local);
+          setLoaded(true);
           const cloud = await pullSetting<ImportedRecipe[]>(userId, "imported_recipes", local);
           if (Array.isArray(cloud)) {
             setList(cloud);
             AsyncStorage.setItem(key(userId), JSON.stringify(cloud)).catch(() => {});
           }
         })
-        .catch(() => {});
+        .catch(() => setLoaded(true));
     }, [userId])
   );
 
-  const save = useCallback(
-    async (next: ImportedRecipe[]) => {
+  /** Edits the saved copy, not the one on screen, so Undo works after leaving the screen. */
+  const update = useCallback(
+    async (edit: (saved: ImportedRecipe[]) => ImportedRecipe[]) => {
+      if (!userId) throw new Error("Not signed in");
+      const v = await AsyncStorage.getItem(key(userId));
+      const next = edit(v ? JSON.parse(v) : []);
+      await AsyncStorage.setItem(key(userId), JSON.stringify(next));
       setList(next);
-      if (userId) {
-        await AsyncStorage.setItem(key(userId), JSON.stringify(next));
-        pushSetting(userId, "imported_recipes", next);
-      }
+      pushSetting(userId, "imported_recipes", next);
     },
     [userId]
   );
 
   const add = useCallback(
     (r: Omit<ImportedRecipe, "id" | "importedAt">) =>
-      save([{ ...r, id: `imp-${Date.now()}`, importedAt: new Date().toISOString() }, ...list]),
-    [list, save]
+      update((l) => [{ ...r, id: `imp-${Date.now()}`, importedAt: new Date().toISOString() }, ...l]),
+    [update]
   );
-  const remove = useCallback((id: string) => save(list.filter((r) => r.id !== id)), [list, save]);
+  const remove = useCallback((id: string) => update((l) => l.filter((r) => r.id !== id)), [update]);
+  /** Undo a remove: back in date order, newest first. */
+  const restore = useCallback(
+    (r: ImportedRecipe) =>
+      update((l) => [r, ...l.filter((x) => x.id !== r.id)].sort((a, b) => b.importedAt.localeCompare(a.importedAt))),
+    [update]
+  );
 
-  return { list, add, remove };
+  return { list, loaded, add, remove, restore };
 }

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import type { TextInputProps } from "react-native";
-import { Eye, EyeOff } from "lucide-react-native";
+import { CircleAlert, Eye, EyeOff } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { useTheme } from "@/lib/theme";
 
@@ -13,7 +13,9 @@ type Props = TextInputProps & {
   /** Helper text under the field. */
   hint?: string;
   /** Error text under the field (replaces hint, turns the border red). */
-  error?: string;
+  error?: string | null;
+  /** Unit shown inside the field, e.g. "kg". */
+  suffix?: string;
 };
 
 export default function TextField({
@@ -23,6 +25,7 @@ export default function TextField({
   containerClassName = "",
   hint,
   error,
+  suffix,
   secureTextEntry,
   multiline,
   ...rest
@@ -59,7 +62,8 @@ export default function TextField({
         <TextInput
           placeholderTextColor={colors.mutedForeground}
           selectionColor={colors.primary}
-          accessibilityLabel={rest.accessibilityLabel ?? label}
+          accessibilityLabel={rest.accessibilityLabel ?? (suffix && label ? `${label}, ${suffix}` : label)}
+          accessibilityHint={error || hint}
           secureTextEntry={isPassword && !revealed}
           multiline={multiline}
           className={`flex-1 min-h-[52px] px-4 text-body text-foreground ${
@@ -76,6 +80,11 @@ export default function TextField({
             rest.onBlur?.(e);
           }}
         />
+        {suffix ? (
+          <Text className="text-body text-muted-foreground pr-4" importantForAccessibility="no">
+            {suffix}
+          </Text>
+        ) : null}
         {isPassword ? (
           <Pressable
             onPress={() => setRevealed((r) => !r)}
@@ -92,12 +101,10 @@ export default function TextField({
         ) : null}
       </View>
       {error ? (
-        <Text
-          className="text-caption text-danger mt-2"
-          accessibilityLiveRegion="polite"
-        >
-          {error}
-        </Text>
+        <View className="flex-row items-start mt-2" accessibilityLiveRegion="polite">
+          <CircleAlert size={16} color={colors.danger} style={{ marginTop: 2, marginRight: 6 }} />
+          <Text className="flex-1 text-caption text-danger">{error}</Text>
+        </View>
       ) : hint ? (
         <Text className="text-caption text-muted-foreground mt-2">{hint}</Text>
       ) : null}

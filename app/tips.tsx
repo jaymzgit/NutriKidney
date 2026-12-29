@@ -6,6 +6,7 @@ import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
+import RefreshNote from "@/components/RefreshNote";
 import { useTheme } from "@/lib/theme";
 import { useAuth } from "@/lib/AuthContext";
 import { useMeals } from "@/lib/useMeals";
@@ -27,7 +28,7 @@ export default function Tips() {
   const router = useRouter();
   const { colors } = useTheme();
   const { user } = useAuth();
-  const { meals } = useMeals();
+  const { meals, refreshing, error, hasData, refetch } = useMeals();
 
   const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg, user?.has_diabetes);
   const today = useMemo(() => {
@@ -84,6 +85,7 @@ export default function Tips() {
       }
     >
       <MedicalDisclaimer />
+      {error && hasData ? <RefreshNote onRetry={refetch} busy={refreshing} /> : null}
 
       {forYou.length > 0 ? (
         <>

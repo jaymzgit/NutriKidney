@@ -13,6 +13,7 @@ detector.py; SCAN_PROVIDER=roboflow calls the Roboflow serverless API.
 import base64
 import io
 import os
+import threading
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from PIL import Image, UnidentifiedImageError
@@ -32,13 +33,21 @@ MODEL_ID = "malaysian-food-recognition-ourez/5"
 
 def _get_client():
     if not ROBOFLOW_API_KEY:
-        raise HTTPException(status_code=500, detail="ROBOFLOW_API_KEY not set")
+        print("[scan] ROBOFLOW_API_KEY not set")
+        raise HTTPException(status_code=503, detail="Food detection is not available.")
     from inference_sdk import InferenceHTTPClient
 
     return InferenceHTTPClient(
         api_url="https://serverless.roboflow.com",
         api_key=ROBOFLOW_API_KEY,
     )
+
+# ── Upload limits ───────────────────────────────────
+# main.py rejects a body over MAX_UPLOAD_BYTES before it is stored. A small file
+# can still decode to a huge bitmap, so pixels are checked from the header too.
+MAX_UPLOAD_BYTES = 15 * 1024 * 1024
+MAX_PIXELS = 64_000_000  # fits a 50 MP phone photo (~190 MB decoded)
+_decode_slots = threading.BoundedSemaphore(2)  # photos in memory at once
 
 # ── Response models ─────────────────────────────────
 
@@ -90,8 +99,8 @@ COMPONENT_CLASSES = {
     "fried-egg",
     "fried-chicken",
 }
-DISH_CONTAINMENT = 0.85
-DISH_MIN_CONFIDENCE = 0.35
+DISH_CONTAINMENT = detector.DISH_CONTAINMENT
+DISH_MIN_CONFIDENCE = detector.DISH_MIN_CONFIDENCE
 
 
 def _class_key(name: str) -> str:
@@ -172,13 +181,18 @@ def portion_scale(pred, ref_area: float) -> float:
 
 def _local_predictions(contents: bytes) -> list[dict]:
     """Run detector.py and return Roboflow-shaped dicts (center x/y, w/h in [0,1])."""
-    try:
-        img = Image.open(io.BytesIO(contents))
-        dets, w, h = detector.detect(img)
-    except detector.ModelMissing:
-        raise HTTPException(status_code=503, detail={"code": "model_missing", "message": "Detector weights not found"})
-    except (UnidentifiedImageError, OSError):
-        raise HTTPException(status_code=400, detail="Could not read image")
+    with _decode_slots:
+        try:
+            img = Image.open(io.BytesIO(contents))  # reads the header only
+            if img.width * img.height > MAX_PIXELS:
+                raise HTTPException(status_code=413, detail="Photo is too large. Use a smaller one.")
+            img.load()
+        except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError, ValueError):
+            raise HTTPException(status_code=400, detail="Could not read image")
+        try:
+            dets, w, h = detector.detect(img)
+        except detector.ModelMissing:
+            raise HTTPException(status_code=503, detail={"code": "model_missing", "message": "Detector weights not found"})
     return [{
         "class": d.class_name,
         "confidence": d.confidence,
@@ -195,7 +209,8 @@ def _roboflow_predictions(contents: bytes) -> list:
     try:
         result = client.infer(b64_image, model_id=MODEL_ID)
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Roboflow inference failed: {e}")
+        print(f"[scan] Roboflow failed: {type(e).__name__}")
+        raise HTTPException(status_code=502, detail="Food detection failed. Try again.")
 
     # Parse predictions — classification or detection model
     predictions = result.get("predictions", [])
@@ -214,15 +229,16 @@ def _roboflow_predictions(contents: bytes) -> list:
 # ── POST /scan/detect ───────────────────────────────
 
 @router.post("/detect", response_model=DetectResponse)
-async def detect_food(file: UploadFile = File(...), _user: str = Depends(get_current_user)):
+def detect_food(file: UploadFile = File(...), _user: str = Depends(get_current_user)):
     """
     Accept a meal photo, run the detector (local TFLite or Roboflow), and
     return detected food items with nutrient data from the food database.
+    Sync on purpose: decoding and inference block, so this runs in the thread pool.
     """
     if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="File must be an image")
 
-    contents = await file.read()
+    contents = file.file.read()
     if SCAN_PROVIDER == "roboflow":
         predictions = _roboflow_predictions(contents)
     else:
@@ -247,15 +263,15 @@ async def detect_food(file: UploadFile = File(...), _user: str = Depends(get_cur
             continue
         if not class_name:
             continue
-        if class_name in seen:
-            # Same class again — keep only if clearly a different instance
-            # (we can't tell instances apart without box geometry); skip
-            # duplicates with near-identical confidence to avoid double-count.
+        box = _pred_box(pred)
+        if box is None and class_name in seen:
+            # Same class again without a box, so we can't tell instances apart:
+            # skip near-identical confidence to avoid double-count. With boxes,
+            # NMS has already removed duplicates (same as lib/yolo.ts).
             if abs(conf - seen[class_name]) < 0.05:
                 continue
         seen[class_name] = conf
 
-        box = _pred_box(pred)
         bbox = BBox(x=box[0], y=box[1], w=box[2] - box[0], h=box[3] - box[1]) if box else None
 
         # Only the trained dishes: an exact class label, never a near match

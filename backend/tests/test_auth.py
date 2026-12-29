@@ -5,6 +5,7 @@ import time
 import unittest
 from unittest import mock
 
+import httpx
 import jwt
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from fastapi.testclient import TestClient
@@ -38,6 +39,9 @@ class AuthTests(unittest.TestCase):
         patcher = mock.patch.object(auth, "_fetch_jwks", return_value=JWKS)
         patcher.start()
         self.addCleanup(patcher.stop)
+        self.fetch = auth._fetch_jwks
+        auth._jwks.update(keys={}, fetched=None, tried=None)
+        self.addCleanup(auth._jwks.update, keys={}, fetched=None, tried=None)
         self.client = TestClient(app)
 
     def me(self, tok):
@@ -62,6 +66,40 @@ class AuthTests(unittest.TestCase):
         for name, tok in bad.items():
             with self.subTest(name):
                 self.assertEqual(self.me(tok).status_code, 401)
+
+    def test_error_text_does_not_describe_the_failure(self):
+        self.assertEqual(self.me("abc").json(), {"detail": "Invalid token"})
+
+    def test_rotated_key_is_picked_up_without_a_restart(self):
+        self.fetch.return_value = {"keys": JWKS["keys"][1:]}
+        self.assertEqual(self.me(token(EC_KEY, "ES256", "ec")).status_code, 401)
+        self.fetch.return_value = JWKS
+        auth._jwks["tried"] -= auth.JWKS_MIN_REFETCH_S + 1
+        self.assertEqual(self.me(token(EC_KEY, "ES256", "ec")).status_code, 200)
+
+    def test_revoked_key_stops_working_after_the_ttl(self):
+        self.assertEqual(self.me(token(EC_KEY, "ES256", "ec")).status_code, 200)
+        self.fetch.return_value = {"keys": JWKS["keys"][1:]}
+        auth._jwks["fetched"] -= auth.JWKS_TTL_S + 1
+        auth._jwks["tried"] -= auth.JWKS_TTL_S + 1
+        self.assertEqual(self.me(token(EC_KEY, "ES256", "ec")).status_code, 401)
+
+    def test_unknown_keys_do_not_refetch_every_time(self):
+        for i in range(5):
+            self.me(token(EC_KEY, "ES256", f"nope{i}"))
+        self.assertEqual(self.fetch.call_count, 1)
+
+    def test_supabase_down(self):
+        self.fetch.side_effect = httpx.ConnectError("down")
+        self.assertEqual(self.me(token(EC_KEY, "ES256", "ec")).status_code, 503)
+        # Keys we already have keep working.
+        self.fetch.side_effect = None
+        auth._jwks["tried"] = None
+        self.assertEqual(self.me(token(EC_KEY, "ES256", "ec")).status_code, 200)
+        self.fetch.side_effect = httpx.ConnectError("down")
+        auth._jwks["fetched"] -= auth.JWKS_TTL_S + 1
+        auth._jwks["tried"] = None
+        self.assertEqual(self.me(token(EC_KEY, "ES256", "ec")).status_code, 200)
 
 
 if __name__ == "__main__":

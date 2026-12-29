@@ -11,7 +11,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#0B6E4F"
     },
     "ios": {
       "supportsTablet": true,
@@ -20,16 +20,16 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundImage": "./assets/adaptive-icon-bg.png",
-        "backgroundColor": "#12A06F"
+        "monochromeImage": "./assets/adaptive-icon-mono.png",
+        "backgroundColor": "#0B6E4F"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "package": "com.nutrikidney.app",
       "permissions": [
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.CAMERA",
+        "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
         "android.permission.RECORD_AUDIO"
       ]
     },
@@ -42,7 +42,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "NutriKidney needs camera access to scan your meals."
+          "cameraPermission": "NutriKidney needs camera access to scan your meals.",
+          "recordAudioAndroid": false
         }
       ],
       [
@@ -53,8 +54,27 @@
       ],
       "react-native-fast-tflite",
       "./plugins/withNoCompressTflite",
+      "./plugins/withoutBarcodeScanner",
       "expo-asset",
-      "expo-font"
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "node_modules/@expo-google-fonts/figtree/400Regular/Figtree_400Regular.ttf",
+            "node_modules/@expo-google-fonts/figtree/600SemiBold/Figtree_600SemiBold.ttf"
+          ]
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "extraProguardRules": "-keep class com.margelo.nitro.** { *; }\n-keep class org.tensorflow.lite.** { *; }\n-dontwarn com.google.mlkit.**\n-dontwarn org.tensorflow.lite.**"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
@@ -64,12 +84,6 @@
       "eas": {
         "projectId": "c2dd0144-d6d1-443e-9fc2-a16ca68b3268"
       }
-    },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
-    "updates": {
-      "url": "https://u.expo.dev/c2dd0144-d6d1-443e-9fc2-a16ca68b3268"
     }
   }
 }

@@ -5,12 +5,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from dotenv import load_dotenv
 from pathlib import Path
 
 # Load environment variables from root .env
 load_dotenv(Path(__file__).parent.parent / ".env")
 
+import cache
 import detector
 from routers import auth, chat, food, logs, rag, recipes, scan
 
@@ -38,6 +40,48 @@ CORS_ORIGINS = [
     o.strip() for o in os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS).split(",") if o.strip()
 ]
 
+
+class BodyLimit:
+    """413 for large bodies, before FastAPI stores them (multipart goes to disk first)."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        limit = scan.MAX_UPLOAD_BYTES if scope["path"].startswith("/scan/") else 1024 * 1024
+        length = next((v for k, v in scope["headers"] if k == b"content-length"), b"0")
+        seen, started = 0, False
+        too_large = JSONResponse({"detail": "Upload is too large."}, status_code=413)
+        if length.isdigit() and int(length) > limit:
+            return await too_large(scope, receive, send)
+
+        async def counted():  # chunked uploads have no Content-Length
+            nonlocal seen
+            message = await receive()
+            seen += len(message.get("body", b""))
+            if seen > limit:
+                raise _BodyTooLarge
+            return message
+
+        async def tracked(message):
+            nonlocal started
+            started = True
+            await send(message)
+
+        try:
+            await self.app(scope, counted, tracked)
+        except _BodyTooLarge:
+            if not started:
+                await too_large(scope, receive, send)
+
+
+class _BodyTooLarge(BaseException):  # not an Exception, so body parsers can't turn it into a 400
+    pass
+
+
+app.add_middleware(BodyLimit)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
@@ -64,5 +108,6 @@ async def health():
         "status": "ok",
         "scan_provider": scan.SCAN_PROVIDER,
         "model_version": detector.model_version(),
+        "cache": cache.backend(),
         "uptime_s": round(time.time() - STARTED_AT),
     }

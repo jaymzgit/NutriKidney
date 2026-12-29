@@ -3,29 +3,35 @@ routers/recipes.py — import a recipe from a web page (PLAN.md 8.15).
 
 POST /recipes/import {url}
   → {title, url, servings, ingredients[], steps[], nutrition{}, flags[]}
+POST /recipes/import/jobs {url} → 202 {job_id, status}, then
+GET  /recipes/import/jobs/{job_id} → {job_id, status, result, error}
+  Same work in the background (jobs.py), for slow websites. See backend/README.md.
 
 Reads schema.org Recipe JSON-LD (what most recipe sites publish). Nutrition
 is only what the page states (schema.org has no potassium/phosphorus), so the
 app shows those as unknown and flags kidney-relevant ingredients instead.
 
 The server fetches a user-supplied URL, so it guards against SSRF: http(s)
-only, every resolved address must be public, redirects are followed manually
-(max 3) and re-checked, 10 s timeout, 2 MB cap.
+only, every resolved address must be public, the connection goes to the address
+that was checked (so DNS can't change in between), redirects are followed
+manually (max 3) and re-checked, 10 s per read, 25 s in total, 2 MB cap.
 """
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import json
 import re
 import socket
-from typing import Optional
+from typing import Literal, Optional
 from urllib.parse import urljoin, urlparse
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+import jobs
 from routers.auth import get_current_user
 from routers.chat import _check_rate_limit
 
@@ -33,6 +39,7 @@ router = APIRouter()
 
 MAX_BYTES = 2 * 1024 * 1024
 TIMEOUT_S = 10
+TOTAL_TIMEOUT_S = 25
 MAX_REDIRECTS = 3
 UA = "NutriKidney-recipe-import/1.0"
 
@@ -68,25 +75,31 @@ class ImportedRecipe(BaseModel):
 
 # ── SSRF guard ───────────────────────────────────────
 
-def _check_public(url: str) -> None:
+def _check_public(url: str) -> str:
+    """The public IP address to connect to. Raises 400 for anything else."""
     p = urlparse(url)
     if p.scheme not in ("http", "https") or not p.hostname:
         raise HTTPException(status_code=400, detail="Use a normal http(s) web address.")
     try:
-        infos = socket.getaddrinfo(p.hostname, p.port or (443 if p.scheme == "https" else 80))
-    except socket.gaierror:
+        infos = socket.getaddrinfo(p.hostname, p.port or (443 if p.scheme == "https" else 80), type=socket.SOCK_STREAM)
+    except (OSError, ValueError):  # unknown host, bad port, bad IDN
         raise HTTPException(status_code=400, detail="That website couldn't be found.")
     for info in infos:
         ip = ipaddress.ip_address(info[4][0])
         if not ip.is_global or ip.is_multicast:
             raise HTTPException(status_code=400, detail="That address isn't allowed.")
+    return infos[0][4][0]
 
 
 async def _fetch(url: str) -> str:
     async with httpx.AsyncClient(timeout=TIMEOUT_S, follow_redirects=False, headers={"User-Agent": UA}) as client:
         for _ in range(MAX_REDIRECTS + 1):
-            _check_public(url)
-            async with client.stream("GET", url) as r:
+            ip = await asyncio.to_thread(_check_public, url)
+            target = httpx.URL(url)
+            async with client.stream(
+                "GET", target.copy_with(host=ip),
+                headers={"Host": target.netloc.decode()}, extensions={"sni_hostname": target.host},
+            ) as r:
                 if r.is_redirect:
                     url = urljoin(url, r.headers.get("location", ""))
                     continue
@@ -94,7 +107,7 @@ async def _fetch(url: str) -> str:
                     raise HTTPException(status_code=502, detail=f"The website answered {r.status_code}.")
                 if "html" not in r.headers.get("content-type", ""):
                     raise HTTPException(status_code=422, detail="That link isn't a web page.")
-                body = b""
+                body = bytearray()
                 async for chunk in r.aiter_bytes():
                     body += chunk
                     if len(body) > MAX_BYTES:
@@ -121,19 +134,26 @@ def _find_recipe(node) -> Optional[dict]:
     return None
 
 
+# Patterns here must stay linear on hostile pages: one slow regex blocks the whole process.
+LD_JSON_RE = re.compile(r"<script\b[^<>]{0,500}application/ld\+json[^<>]{0,500}>", re.I)
+SCRIPT_END_RE = re.compile(r"</script", re.I)
+
+
 def extract_recipe(html: str) -> Optional[dict]:
-    for m in re.finditer(r'<script[^>]+application/ld\+json[^>]*>(.*?)</script>', html, re.S | re.I):
+    pos = 0
+    while (start := LD_JSON_RE.search(html, pos)) and (end := SCRIPT_END_RE.search(html, start.end())):
+        pos = end.end()
         try:
-            data = json.loads(m.group(1).strip())
-        except ValueError:
+            r = _find_recipe(json.loads(html[start.end():end.start()].strip()))
+        except (ValueError, RecursionError):
             continue
-        if (r := _find_recipe(data)) is not None:
+        if r is not None:
             return r
     return None
 
 
 def _text(v) -> str:
-    return re.sub(r"<[^>]+>", "", str(v or "")).strip()
+    return re.sub(r"<[^<>]+>", "", str(v or "")).strip()
 
 
 def _steps(v) -> list[str]:
@@ -179,8 +199,10 @@ def flag_ingredients(ingredients: list[str]) -> list[Flag]:
 
 
 def to_imported(r: dict, url: str) -> ImportedRecipe:
-    ingredients = [_text(i) for i in (r.get("recipeIngredient") or r.get("ingredients") or []) if _text(i)]
-    n = r.get("nutrition") or {}
+    raw = r.get("recipeIngredient") or r.get("ingredients") or []
+    ingredients = [t for i in (raw if isinstance(raw, list) else [raw]) if (t := _text(i))]
+    n = r.get("nutrition")
+    n = n if isinstance(n, dict) else {}
     y = r.get("recipeYield")
     return ImportedRecipe(
         title=_text(r.get("name")) or "Imported recipe",
@@ -201,15 +223,50 @@ def to_imported(r: dict, url: str) -> ImportedRecipe:
     )
 
 
-@router.post("/import", response_model=ImportedRecipe)
-async def import_recipe(req: ImportRequest, user_id: str = Depends(get_current_user)):
-    _check_rate_limit(user_id)
+async def _import(url: str) -> ImportedRecipe:
     try:
-        html = await _fetch(req.url.strip())
-    except httpx.HTTPError as e:
+        async with asyncio.timeout(TOTAL_TIMEOUT_S):
+            html = await _fetch(url)
+    except (httpx.HTTPError, httpx.InvalidURL, TimeoutError) as e:
         print(f"[recipes] fetch failed: {type(e).__name__}")
         raise HTTPException(status_code=502, detail="Couldn't open that page.")
-    recipe = extract_recipe(html)
-    if recipe is None:
+
+    def parse() -> Optional[ImportedRecipe]:
+        recipe = extract_recipe(html)
+        return to_imported(recipe, url) if recipe else None
+
+    if (imported := await asyncio.to_thread(parse)) is None:
         raise HTTPException(status_code=422, detail="No recipe found on that page. Try the recipe's own page.")
-    return to_imported(recipe, req.url.strip())
+    return imported
+
+
+@router.post("/import", response_model=ImportedRecipe)
+async def import_recipe(req: ImportRequest, user_id: str = Depends(get_current_user)):
+    await asyncio.to_thread(_check_rate_limit, user_id)
+    return await _import(req.url.strip())
+
+
+# ── Background import ────────────────────────────────
+
+class JobError(BaseModel):
+    status: int  # the status the sync route would have answered
+    detail: str
+
+
+class ImportJob(BaseModel):
+    job_id: str
+    status: Literal["queued", "running", "done", "error"]
+    result: Optional[ImportedRecipe] = None
+    error: Optional[JobError] = None
+
+
+@router.post("/import/jobs", response_model=ImportJob, status_code=202)
+def submit_import(req: ImportRequest, user_id: str = Depends(get_current_user)):
+    _check_rate_limit(user_id)
+    url = req.url.strip()
+    return ImportJob(job_id=jobs.submit(user_id, lambda: asyncio.run(_import(url)).model_dump()), status="queued")
+
+
+@router.get("/import/jobs/{job_id}", response_model=ImportJob)
+def import_status(job_id: str, user_id: str = Depends(get_current_user)):
+    return ImportJob(job_id=job_id, **jobs.status(user_id, job_id))

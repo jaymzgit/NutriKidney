@@ -1,7 +1,9 @@
 import "../global.css";
 import { Stack, useRouter, useSegments } from "expo-router";
+import type { Href } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useEffect } from "react";
 import { useFonts } from "expo-font";
@@ -11,10 +13,11 @@ import { AuthProvider, useAuth } from "@/lib/AuthContext";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { ToastProvider } from "@/components/Toast";
 import { OfflineSyncProvider } from "@/lib/offlineQueue";
+import WaitState from "@/components/WaitState";
 import { loadModel } from "@/lib/yolo";
 
 function AuthGate() {
-  const { isAuthenticated, isLoadingAuth } = useAuth();
+  const { isAuthenticated, isLoadingAuth, isRecovering, user } = useAuth();
   const { colors } = useTheme();
   const segments = useSegments();
   const router = useRouter();
@@ -22,17 +25,41 @@ function AuthGate() {
   useEffect(() => {
     if (isLoadingAuth) return;
     const inAuthGroup = segments[0] === "(auth)";
+    // Opening a reset link signs the user in, but they still have to choose a password.
+    const resetting = (segments as string[])[1] === "reset-password";
     if (!isAuthenticated && !inAuthGroup) {
       router.replace("/(auth)/login");
-    } else if (isAuthenticated && inAuthGroup) {
+    } else if (isRecovering) {
+      if (!resetting) router.replace("/(auth)/reset-password");
+    } else if (isAuthenticated && inAuthGroup && !resetting) {
       router.replace("/(tabs)");
     }
-  }, [isAuthenticated, isLoadingAuth, segments, router]);
+  }, [isAuthenticated, isLoadingAuth, isRecovering, segments, router]);
+
+  // Google skips the sign-up questions, so ask once, after Home has opened.
+  const inTabs = segments[0] === "(tabs)";
+  const askProfile = !!user && user.app_metadata?.provider === "google" && !user.ckd_stage;
+  const userId = user?.id;
+  useEffect(() => {
+    if (!inTabs || !askProfile || isRecovering) return;
+    const key = `profile_prompt_${userId}`;
+    let cancelled = false;
+    AsyncStorage.getItem(key)
+      .then((seen) => {
+        if (seen || cancelled) return;
+        AsyncStorage.setItem(key, "1").catch(() => {});
+        router.push("/welcome" as Href);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [inTabs, askProfile, isRecovering, userId, router]);
 
   if (isLoadingAuth) {
     return (
       <View className="flex-1 items-center justify-center bg-background">
-        <ActivityIndicator size="large" color={colors.primary} />
+        <WaitState title="Opening NutriKidney" />
       </View>
     );
   }

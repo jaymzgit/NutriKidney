@@ -2,8 +2,8 @@
 rag/retrieval.py — hybrid BM25 + dense retrieval with optional reranking
 (PLAN.md W3.2, W4.1, W4.2).
 
-  1. BM25 over every kb_chunks row (in-memory index, rebuilt when the row
-     count / max id changes).
+  1. BM25 over every kb_chunks row (in-memory index, rebuilt when the
+     knowledge base version changes).
   2. Dense: pgvector top-N via store.match().
   3. Fuse: hybrid = W_BM25 × bm25_norm + W_DENSE × cosine (both 0–1).
   4. Rerank top-N hybrid with a cross-encoder (fastembed TextCrossEncoder,
@@ -19,9 +19,13 @@ from __future__ import annotations
 import math
 import os
 import re
+import threading
+import time
 from collections import Counter
 
+import cache
 from rag import store
+from rag.config import EMBED_MODEL, ONNX_THREADS
 from rag.embed import embed_query
 
 W_BM25 = float(os.getenv("RAG_W_BM25", "0.7"))
@@ -103,34 +107,48 @@ class BM25:
 
 # ── BM25 index cache ─────────────────────────────────
 
+# The knowledge base changes only when someone runs the ingest scripts, so each
+# process asks for its version at most once a minute and downloads the chunks
+# only when that version changed. A manual UPDATE in SQL needs a restart.
+VERSION_CHECK_S = 60
+
+_index_lock = threading.Lock()
 _index: dict = {"version": None, "rows": [], "bm25": None}
+_seen: dict = {"version": None, "checked": 0.0}
 
 
-def _corpus_version(rows: list[dict]) -> tuple:
-    return (len(rows), max((r["id"] for r in rows), default=0))
+def kb_version() -> str:
+    """Version of the knowledge base, at most VERSION_CHECK_S old. Also part of every cache key."""
+    if _seen["version"] is None or time.monotonic() - _seen["checked"] > VERSION_CHECK_S:
+        _seen["version"] = store.kb_version()
+        _seen["checked"] = time.monotonic()
+    return _seen["version"]
 
 
 def _load_index() -> tuple[list[dict], BM25 | None]:
-    rows = store.all_chunks()
-    version = _corpus_version(rows)
-    if _index["version"] != version:
-        _index["rows"] = rows
-        _index["bm25"] = BM25([tokenize(r["content"]) for r in rows]) if rows else None
-        _index["version"] = version
-    return _index["rows"], _index["bm25"]
+    version = kb_version()
+    with _index_lock:
+        if _index["version"] != version:
+            rows = store.all_chunks()
+            _index["rows"] = rows
+            _index["bm25"] = BM25([tokenize(r["content"]) for r in rows]) if rows else None
+            _index["version"] = version
+        return _index["rows"], _index["bm25"]
 
 
 # ── Reranker ─────────────────────────────────────────
 
 _reranker = None
+_reranker_lock = threading.Lock()
 
 
 def _get_reranker():
     global _reranker
-    if _reranker is None:
-        from fastembed.rerank.cross_encoder import TextCrossEncoder
+    with _reranker_lock:
+        if _reranker is None:
+            from fastembed.rerank.cross_encoder import TextCrossEncoder
 
-        _reranker = TextCrossEncoder(model_name=RERANK_MODEL)
+            _reranker = TextCrossEncoder(model_name=RERANK_MODEL, threads=ONNX_THREADS)
     return _reranker
 
 
@@ -197,3 +215,18 @@ def retrieve(query: str, top_k: int = 5, mode: str = "hybrid+rerank") -> list[di
     if mode == "hybrid+rerank":
         return rerank(query, candidates, top_k)
     return candidates[:top_k]
+
+
+CACHE_TTL_S = 3600
+
+
+def retrieve_cached(query: str, top_k: int = 5) -> list[dict]:
+    """retrieve() for the chat. Eval and /rag/query call retrieve() so they measure the real thing."""
+    k = cache.key("retrieval", kb_version(), " ".join(query.lower().split()), top_k,
+                  EMBED_MODEL, RERANK_MODEL if RERANK_ENABLED else None, W_BM25, W_DENSE, CANDIDATES)
+    hits = cache.get(k)
+    if hits is None:
+        hits = retrieve(query, top_k=top_k)
+        if hits:
+            cache.set(k, hits, CACHE_TTL_S)
+    return hits

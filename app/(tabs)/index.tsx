@@ -14,7 +14,6 @@ import {
   Lightbulb,
   ScanText,
   Trophy,
-  Utensils,
 } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { useAuth } from "@/lib/AuthContext";
@@ -42,10 +41,12 @@ import SectionDivider from "@/components/SectionDivider";
 import Banner from "@/components/Banner";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import SyncStatusBanner from "@/components/SyncStatusBanner";
-import { approxNumber } from "@/lib/estimate";
-import EmptyState from "@/components/EmptyState";
+import { approx, approxNumber } from "@/lib/estimate";
+import { useOfflineSync } from "@/lib/offlineQueue";
 import ErrorState from "@/components/ErrorState";
-import LoadingState from "@/components/LoadingState";
+import Skeleton, { Bone } from "@/components/Skeleton";
+import RefreshNote from "@/components/RefreshNote";
+import Button from "@/components/Button";
 import References from "@/components/References";
 
 /** Shortcut to a tool — half width, or full width for the odd one out. */
@@ -77,11 +78,38 @@ function Tile({
   );
 }
 
+/** Same shapes as the hero and nutrient card, so nothing jumps when meals arrive. */
+function HomeSkeleton() {
+  return (
+    <Skeleton label="Loading today's meals">
+      <View className="bg-card border border-border rounded-lg p-4 mb-4 items-center">
+        <Bone className="h-6 w-2/3" />
+        <Bone className="h-5 w-1/2 mt-3 mb-6" />
+        <Bone className="h-[208px] w-[208px] rounded-full mb-6" />
+      </View>
+      <View className="bg-card border border-border rounded-md p-5 mb-4">
+        <Bone className="h-5 w-1/2" />
+        {[0, 1, 2, 3].map((i) => (
+          <View key={i} className="mt-6">
+            <View className="flex-row justify-between">
+              <Bone className="h-5 w-1/3" />
+              <Bone className="h-5 w-1/3" />
+            </View>
+            <Bone className="h-2 w-full my-2" />
+            <Bone className="h-4 w-1/4" />
+          </View>
+        ))}
+      </View>
+    </Skeleton>
+  );
+}
+
 export default function Home() {
   const { user } = useAuth();
   const router = useRouter();
   const { colors } = useTheme();
-  const { meals, loading, error, refetch } = useMeals();
+  const { meals, loading, refreshing: updating, error, hasData, refetch } = useMeals();
+  const { isOnline } = useOfflineSync();
   const [refreshing, setRefreshing] = useState(false);
   const [tipOpen, setTipOpen] = useState(false);
 
@@ -199,7 +227,12 @@ export default function Home() {
     [ckdStage, user?.has_diabetes, user?.has_hypertension, totals, limits]
   );
 
-  const initialLoad = loading && meals.length === 0 && !refreshing;
+  // What to watch next: the nutrient nearest its limit, while none is over.
+  const nearest = nutrients.reduce((a, b) => (b.current / b.limit > a.current / a.limit ? b : a));
+  const heroDetail =
+    todayScore != null && hasStage && over === 0
+      ? `Closest to its limit: ${nearest.label.toLowerCase()}, ${approx(nearest.limit - nearest.current, nearest.unit)} left today`
+      : undefined;
 
   return (
     <Screen
@@ -223,11 +256,11 @@ export default function Home() {
         <Pressable
           onPress={() => router.navigate("/streak")}
           accessibilityRole="button"
-          accessibilityLabel={`${streak} day streak. Open streak calendar`}
+          accessibilityLabel={hasData ? `${streak} day streak. Open streak calendar` : "Open streak calendar"}
           className="flex-row items-center min-h-touch px-3 active:opacity-70"
         >
           <Flame size={20} color={streak > 0 ? colors.flame : colors.mutedForeground} />
-          <Text className="text-body font-bold text-foreground ml-1">{streak}</Text>
+          <Text className="text-body font-bold text-foreground ml-1">{hasData ? streak : "–"}</Text>
         </Pressable>
         <Pressable
           onPress={() => router.navigate("/(tabs)/profile")}
@@ -245,10 +278,10 @@ export default function Home() {
       <MedicalDisclaimer />
       <SyncStatusBanner />
 
-      {initialLoad ? (
-        <LoadingState label="Loading today's meals…" />
-      ) : error ? (
-        <Card>
+      {loading ? (
+        <HomeSkeleton />
+      ) : !hasData ? (
+        <Card className="mb-4">
           <ErrorState
             title="Couldn't load your meals"
             message="Your daily totals can't be shown right now. Check your connection and try again."
@@ -257,10 +290,12 @@ export default function Home() {
         </Card>
       ) : (
         <>
+          {error && isOnline ? <RefreshNote onRetry={refetch} busy={updating} /> : null}
           <KidneyScoreHero
             score={todayScore}
             title={heroTitle}
             message={heroMessage}
+            detail={heroDetail}
             items={nutrients}
             isUnknown={!hasStage}
           />
@@ -272,6 +307,12 @@ export default function Home() {
               message="See which foods and what to swap"
               onPress={() => router.push("/alerts")}
             />
+          ) : null}
+
+          {todayMeals.length === 0 ? (
+            <Button icon={Camera} onPress={() => router.navigate("/(tabs)/scan")} className="mb-4">
+              Log a meal
+            </Button>
           ) : null}
 
           {/* Nutrients */}
@@ -302,71 +343,11 @@ export default function Home() {
             <NutrientGrid isUnknown={!ckdStage} items={nutrients} />
           </Card>
 
-          <SectionDivider label="Track today" />
-          <QuestList quests={quests} />
-
-          <FluidCard
-            total={fluids.total}
-            goal={fluids.goal}
-            count={fluids.entries.length}
-            onAdd={fluids.add}
-            onUndo={fluids.undo}
-          />
-
-          <SectionDivider label="Explore" />
-          {tip ? (
-            <Card padded={false} className="mb-4 bg-mango-soft border-mango-soft">
-              <Pressable
-                onPress={() => setTipOpen((o) => !o)}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: tipOpen }}
-                accessibilityHint={tipOpen ? "Hides the tip" : "Shows the tip"}
-                className="p-4 active:opacity-80"
-              >
-                <View className="flex-row items-center mb-1">
-                  <Lightbulb size={20} color={colors.mango} />
-                  <Text className="flex-1 text-caption text-muted-foreground ml-2">Tip of the day</Text>
-                  {tipOpen ? <ChevronUp size={20} color={colors.mutedForeground} /> : <ChevronDown size={20} color={colors.mutedForeground} />}
-                </View>
-                <Text className="text-body font-bold text-foreground">{tip.title}</Text>
-                {tipOpen ? (
-                  <>
-                    <Text className="text-caption text-foreground mt-1">{tip.body}</Text>
-                    {tip.reason ? (
-                      <Text className="text-caption font-bold text-muted-foreground mt-2">Why: {tip.reason}</Text>
-                    ) : null}
-                  </>
-                ) : null}
-              </Pressable>
-              {tipOpen ? (
-                <Pressable
-                  onPress={() => router.navigate("/tips")}
-                  accessibilityRole="link"
-                  className="flex-row items-center min-h-touch px-4 border-t border-border active:opacity-80"
-                >
-                  <Text className="flex-1 text-caption font-bold text-primary">All tips for you</Text>
-                  <ChevronRight size={18} color={colors.primary} />
-                </Pressable>
-              ) : null}
-            </Card>
-          ) : null}
-
-          {/* Shortcuts */}
-          <View className="flex-row flex-wrap -mx-1 mb-4">
-            <Tile icon={ChefHat} tone="bandung" label="Recipes" onPress={() => router.navigate("/recipes")} />
-            <Tile icon={CalendarDays} tone="primary" label="Meal plan" onPress={() => router.navigate("/meal-plan")} />
-            <Tile icon={Trophy} tone="mango" label="Achievements" onPress={() => router.navigate("/achievements")} />
-            <Tile icon={BookOpen} tone="telang" label="Diet tips" onPress={() => router.navigate("/tips")} />
-            <Tile icon={ScanText} tone="primary" label="Label check" onPress={() => router.navigate("/label-check")} />
-            <Tile icon={Flame} tone="mango" label="Streak calendar" onPress={() => router.navigate("/streak")} />
-            <Tile icon={FileText} tone="telang" label="Doctor report" wide onPress={() => router.navigate("/report")} />
-          </View>
-
           {/* Today's meals */}
-          <SectionDivider label="Logged today" />
-          <Card>
+          <Card className="mb-4">
             <SectionTitle
               title="Today's meals"
+              className="mb-1"
               action={
                 todayMeals.length > 0 ? (
                   <Text className="text-caption font-bold text-muted-foreground">
@@ -376,16 +357,9 @@ export default function Home() {
               }
             />
             {todayMeals.length === 0 ? (
-              <EmptyState
-                icon={Utensils}
-                title="Nothing logged yet today"
-                message="Take a photo of your meal and we'll check it against your limits."
-                action={{
-                  label: "Log a meal",
-                  icon: Camera,
-                  onPress: () => router.navigate("/(tabs)/scan"),
-                }}
-              />
+              <Text className="text-body text-muted-foreground mt-2">
+                Take a photo of your meal and we'll check it against your limits.
+              </Text>
             ) : (
               todayMeals.map((meal, i) => (
                 <View key={meal.id} className={i > 0 ? "border-t border-border" : ""}>
@@ -393,9 +367,79 @@ export default function Home() {
                 </View>
               ))
             )}
+            {meals.length > 0 ? (
+              <Pressable
+                onPress={() => router.navigate("/(tabs)/history")}
+                accessibilityRole="link"
+                className="flex-row items-center min-h-touch mt-2 -mb-3 border-t border-border active:opacity-70"
+              >
+                <Text className="flex-1 text-caption font-bold text-primary">All meals in History</Text>
+                <ChevronRight size={18} color={colors.primary} />
+              </Pressable>
+            ) : null}
           </Card>
         </>
       )}
+
+      <SectionDivider label="Track today" />
+      {hasData ? <QuestList quests={quests} /> : null}
+
+      <FluidCard
+        total={fluids.total}
+        goal={fluids.goal}
+        count={fluids.entries.length}
+        onAdd={fluids.add}
+        onUndo={fluids.undo}
+      />
+
+      <SectionDivider label="Explore" />
+      {tip ? (
+        <Card padded={false} className="mb-4 bg-mango-soft border-mango-soft">
+          <Pressable
+            onPress={() => setTipOpen((o) => !o)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: tipOpen }}
+            accessibilityHint={tipOpen ? "Hides the tip" : "Shows the tip"}
+            className="p-4 active:opacity-80"
+          >
+            <View className="flex-row items-center mb-1">
+              <Lightbulb size={20} color={colors.mango} />
+              <Text className="flex-1 text-caption text-muted-foreground ml-2">Tip of the day</Text>
+              {tipOpen ? <ChevronUp size={20} color={colors.mutedForeground} /> : <ChevronDown size={20} color={colors.mutedForeground} />}
+            </View>
+            <Text className="text-body font-bold text-foreground">{tip.title}</Text>
+            {tipOpen ? (
+              <>
+                <Text className="text-caption text-foreground mt-1">{tip.body}</Text>
+                {tip.reason ? (
+                  <Text className="text-caption font-bold text-muted-foreground mt-2">Why: {tip.reason}</Text>
+                ) : null}
+              </>
+            ) : null}
+          </Pressable>
+          {tipOpen ? (
+            <Pressable
+              onPress={() => router.navigate("/tips")}
+              accessibilityRole="link"
+              className="flex-row items-center min-h-touch px-4 border-t border-border active:opacity-80"
+            >
+              <Text className="flex-1 text-caption font-bold text-primary">All tips for you</Text>
+              <ChevronRight size={18} color={colors.primary} />
+            </Pressable>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {/* Shortcuts */}
+      <View className="flex-row flex-wrap -mx-1 mb-4">
+        <Tile icon={ChefHat} tone="bandung" label="Recipes" onPress={() => router.navigate("/recipes")} />
+        <Tile icon={CalendarDays} tone="primary" label="Meal plan" onPress={() => router.navigate("/meal-plan")} />
+        <Tile icon={Trophy} tone="mango" label="Achievements" onPress={() => router.navigate("/achievements")} />
+        <Tile icon={BookOpen} tone="telang" label="Diet tips" onPress={() => router.navigate("/tips")} />
+        <Tile icon={ScanText} tone="primary" label="Label check" onPress={() => router.navigate("/label-check")} />
+        <Tile icon={Flame} tone="mango" label="Streak calendar" onPress={() => router.navigate("/streak")} />
+        <Tile icon={FileText} tone="telang" label="Doctor report" wide onPress={() => router.navigate("/report")} />
+      </View>
       <References keys={["Haron 2022", "MyFCD", "MOH CPG 2018", "ASEAN FCD 2014", "Yeo 2021", "TKPI", "KDIGO 2024", "KDOQI 2020", "USDA FDC"]} note="Food values come from Malaysian food data first, then Singapore, Indonesia, Thailand and the US; daily limits follow kidney nutrition guidelines." />
     </Screen>
   );

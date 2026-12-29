@@ -208,6 +208,8 @@ pyyaml==6.0.4
     #   supervision
 realtime==2.34.1
     # via supabase
+redis==8.2.1
+    # via -r backend/requirements.txt
 requests==2.34.2
     # via
     #   fastembed

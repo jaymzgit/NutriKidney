@@ -104,7 +104,7 @@ export type Detection = {
 // ── Model state ─────────────────────────────────────
 
 type TFModel = {
-  runSync(inputs: ArrayBuffer[]): ArrayBuffer[];
+  run(inputs: ArrayBuffer[]): Promise<ArrayBuffer[]>;
 };
 
 type ModelLayout = {
@@ -115,6 +115,8 @@ type ModelLayout = {
 };
 
 let _model: TFModel | null = null;
+/** The model has one set of buffers, so a new scan waits for a cancelled one to finish. */
+let _lastRun: Promise<unknown> = Promise.resolve();
 let _layout: ModelLayout = {
   inputSize: DEFAULT_INPUT_SIZE,
   channelFirst: false,
@@ -213,7 +215,7 @@ async function preprocessImage(uri: string): Promise<{
   const response = await fetch(resized.uri);
   const arrayBuffer = await response.arrayBuffer();
   const bytes = new Uint8Array(arrayBuffer);
-  const { data } = decodeJpeg(bytes, { useTArray: true, formatAsRGBA: true });
+  const { data } = decodeJpeg(bytes, { useTArray: true, formatAsRGBA: false });
 
   // Build a padded canvas (gray 114/255 like Ultralytics default).
   // The pixel layout follows the model input: NCHW (PyTorch export) or NHWC.
@@ -225,7 +227,7 @@ async function preprocessImage(uri: string): Promise<{
   if (_layout.channelFirst) {
     for (let y = 0; y < newH; y++) {
       for (let x = 0; x < newW; x++) {
-        const src = (y * newW + x) * 4; // RGBA source
+        const src = (y * newW + x) * 3; // RGB source
         const dstX = padX + x;
         const dstY = padY + y;
         const idx = dstY * size + dstX; // one plane per channel
@@ -237,7 +239,7 @@ async function preprocessImage(uri: string): Promise<{
   } else {
     for (let y = 0; y < newH; y++) {
       for (let x = 0; x < newW; x++) {
-        const src = (y * newW + x) * 4; // RGBA source
+        const src = (y * newW + x) * 3; // RGB source
         const dstX = padX + x;
         const dstY = padY + y;
         const idx = (dstY * size + dstX) * 3; // interleaved RGB
@@ -558,7 +560,11 @@ export async function detectFood(imageUri: string): Promise<{
 
   const { input, origWidth, origHeight, letterbox } =
     await preprocessImage(imageUri);
-  const outputs = _model.runSync([input.buffer as ArrayBuffer]);
+  // Off the JS thread: runSync froze the screen, so Cancel could not be pressed.
+  const model = _model;
+  const run = _lastRun.then(() => model.run([input.buffer as ArrayBuffer]));
+  _lastRun = run.catch(() => {});
+  const outputs = await run;
   const detections = postProcess(
     outputs[0],
     origWidth,
