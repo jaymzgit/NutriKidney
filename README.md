@@ -201,14 +201,14 @@ flowchart TD
         A1 & A2 <--> Redis
     end
     subgraph Supabase
-        direction LR
         DB[(Accounts<br/>and meals)]
         KB[(Chatbot documents<br/>pgvector)]
     end
-    Phone -- "chat, recipe import, backup scan" --> LB
+    LLM[Gemini<br/>writes chat answers]
     Phone -- "sign-in and meals" --> DB
-    Server -- "document search" --> KB
-    Server -- "write the answer" --> LLM[Gemini]
+    Phone -- "chat, recipes,<br/>backup scan" --> LB
+    Server --> KB
+    Server --> LLM
 ```
 
 Daily use needs only the phone. Scanning, limits and logging do not go through the backend.
