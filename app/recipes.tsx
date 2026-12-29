@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { ChevronDown, ChevronUp, Clock, Download, Leaf, SearchX, Trash2, Utensils } from "lucide-react-native";
-import IconSpot, { SLOT_TONE } from "@/components/IconSpot";
+import { ChevronDown, ChevronUp, Clock, Download, SearchX, Trash2 } from "lucide-react-native";
+import RecipePhoto from "@/components/RecipePhoto";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
@@ -21,6 +21,7 @@ import { checkAllergies, checkRecipe } from "@/lib/allergies";
 import { matchesSearch } from "@/lib/textMatch";
 import { useImportedRecipes, type ImportedRecipe } from "@/lib/importedRecipes";
 import { useTheme } from "@/lib/theme";
+import { useDebounced, useThrottled } from "@/lib/timing";
 import { useAuth } from "@/lib/AuthContext";
 import { getLimitsForStage } from "@/lib/ckdLimits";
 import { SLOTS, SLOT_LABEL, type MealSlot } from "@/lib/mealTargets";
@@ -44,7 +45,9 @@ export default function Recipes() {
   const toast = useToast();
   const allergies = user?.food_allergies;
   const [filter, setFilterState] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
+  const [typed, setQuery] = useState("");
+  const query = useDebounced(typed);
+  const open = useThrottled((id: string) => router.push({ pathname: "/recipe/[id]", params: { id } }));
 
   // Open on the filter used last time.
   useEffect(() => {
@@ -103,7 +106,7 @@ export default function Recipes() {
       <MedicalDisclaimer />
 
       <AllergyListNote {...checkAllergies(allergies, [])} />
-      <SearchBar value={query} onChangeText={setQuery} placeholder="Search a dish or ingredient" />
+      <SearchBar value={typed} onChangeText={setQuery} placeholder="Search a dish or ingredient" />
 
       <View className="flex-row flex-wrap mb-2" accessibilityRole="radiogroup">
         {FILTERS.map((f) => (
@@ -136,14 +139,14 @@ export default function Recipes() {
           <Card
             key={r.id}
             className="mb-3"
-            onPress={() => router.push({ pathname: "/recipe/[id]", params: { id: r.id } })}
+            onPress={() => open(r.id)}
             accessibilityLabel={`${r.title}. ${
               allergy.hits.length ? `Allergy warning: ${allergy.hits.flatMap((h) => h.foods).join(", ")}. ` : ""
             }${r.summary}`}
             accessibilityHint="Opens the recipe"
           >
             <View className="flex-row items-start">
-              <IconSpot icon={slot ? Utensils : Leaf} tone={slot ? SLOT_TONE[slot] : "primary"} />
+              <RecipePhoto recipe={r} size={88} />
               <View className="flex-1 ml-3">
                 <Text className="text-body font-bold text-foreground">{r.title}</Text>
                 <Text className="text-caption text-muted-foreground mt-1">{r.summary}</Text>
@@ -185,14 +188,14 @@ export default function Recipes() {
       ) : null}
       {mine.map((r) => {
         const allergy = checkAllergies(allergies, [r.title, ...r.ingredients, ...r.steps]);
-        const open = openId === r.id;
-        const Chevron = open ? ChevronUp : ChevronDown;
+        const isOpen = openId === r.id;
+        const Chevron = isOpen ? ChevronUp : ChevronDown;
         return (
           <Card key={r.id} className="mb-3">
             <Pressable
-              onPress={() => setOpenId(open ? null : r.id)}
+              onPress={() => setOpenId(isOpen ? null : r.id)}
               accessibilityRole="button"
-              accessibilityState={{ expanded: open }}
+              accessibilityState={{ expanded: isOpen }}
               className="flex-row items-center min-h-touch active:opacity-70"
             >
               <View className="flex-1">
@@ -203,8 +206,8 @@ export default function Recipes() {
               </View>
               <Chevron size={20} color={colors.mutedForeground} />
             </Pressable>
-            {open ? null : <AllergyTag check={allergy} className="mt-2" />}
-            {open ? (
+            {isOpen ? null : <AllergyTag check={allergy} className="mt-2" />}
+            {isOpen ? (
               <View className="mt-3">
                 <AllergyNotice check={allergy} />
                 <RecipeFlags flags={r.flags} />

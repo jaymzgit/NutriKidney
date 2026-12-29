@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { ChevronRight, RefreshCw, Repeat, Utensils } from "lucide-react-native";
+import { ChevronRight, RefreshCw, Repeat } from "lucide-react-native";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
@@ -13,7 +13,7 @@ import { AllergyListNote, AllergyTag } from "@/components/AllergyNotice";
 import { useToast } from "@/components/Toast";
 import { checkAllergies, checkRecipe } from "@/lib/allergies";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
-import IconSpot, { SLOT_TONE } from "@/components/IconSpot";
+import RecipePhoto from "@/components/RecipePhoto";
 import RecipeFit from "@/components/RecipeFit";
 import { useTheme } from "@/lib/theme";
 import { useAuth } from "@/lib/AuthContext";
@@ -110,7 +110,7 @@ export default function MealPlanScreen() {
               accessibilityHint="Opens the recipe"
               className="flex-row items-center active:opacity-70"
             >
-              <IconSpot icon={Utensils} tone={SLOT_TONE[slot]} />
+              <RecipePhoto recipe={r} size={72} />
               <View className="flex-1 mx-3">
                 <Text className="text-caption font-bold text-muted-foreground">{SLOT_LABEL[slot]}</Text>
                 <Text className="text-body font-bold text-foreground">{r.title}</Text>
@@ -143,7 +143,10 @@ export default function MealPlanScreen() {
                       o.id === r.id ? "border-primary bg-primary-soft" : "border-border"
                     }`}
                   >
-                    <Text className="text-body font-bold text-foreground">{o.title}</Text>
+                    <View className="flex-row items-center">
+                      <RecipePhoto recipe={o} size={48} />
+                      <Text className="flex-1 text-body font-bold text-foreground ml-3">{o.title}</Text>
+                    </View>
                     {user?.ckd_stage ? <RecipeFit recipe={o} limits={limits} slot={slot} className="mt-1" /> : null}
                     <AllergyTag check={checkRecipe(allergies, o)} className="mt-1" />
                   </Pressable>
