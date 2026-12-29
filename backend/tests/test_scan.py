@@ -1,9 +1,12 @@
 """PLAN.md 1.16 — /scan/detect with the local TFLite detector + /health."""
 
 import io
+import re
 import sys
 import types
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from unittest import mock
 
 sys.modules.setdefault("inference_sdk", types.SimpleNamespace(InferenceHTTPClient=object))
@@ -13,6 +16,7 @@ from PIL import Image  # noqa: E402
 
 import detector  # noqa: E402
 from main import app  # noqa: E402
+from routers import scan  # noqa: E402
 from routers.auth import get_current_user  # noqa: E402
 from routers.food import FOOD_DB  # noqa: E402
 
@@ -81,6 +85,52 @@ class ScanTests(unittest.TestCase):
     def test_corrupt_image_is_400(self):
         r = self.c.post("/scan/detect", files={"file": ("a.jpg", b"notajpeg", "image/jpeg")})
         self.assertEqual(r.status_code, 400)
+
+    def test_upload_and_pixel_limits(self):
+        with mock.patch.object(scan, "MAX_UPLOAD_BYTES", 1000):
+            r = self.c.post("/scan/detect", files={"file": ("a.jpg", jpeg(), "image/jpeg")})
+            self.assertEqual(r.status_code, 413)
+            chunked = self.c.post("/scan/detect", content=(b"x" * 400 for _ in range(5)),
+                                  headers={"Content-Type": "multipart/form-data; boundary=b"})
+            self.assertEqual(chunked.status_code, 413)
+        with mock.patch.object(scan, "MAX_PIXELS", 640 * 480 - 1):
+            r = self.c.post("/scan/detect", files={"file": ("a.jpg", jpeg(), "image/jpeg")})
+            self.assertEqual(r.status_code, 413)
+        self.assertEqual(self.c.post("/recipes/import", content=b"x" * 1_100_000).status_code, 413)
+
+    def test_truncated_image_is_400(self):
+        r = self.c.post("/scan/detect", files={"file": ("a.jpg", jpeg()[:400], "image/jpeg")})
+        self.assertEqual(r.status_code, 400)
+
+    def test_two_portions_with_the_same_confidence_both_count(self):
+        preds = [{"class": "Nasi Lemak", "confidence": 0.9, "x": x, "y": 0.5, "width": 0.3, "height": 0.3} for x in (0.2, 0.8)]
+        with mock.patch("routers.scan._local_predictions", return_value=preds):
+            r = self.c.post("/scan/detect", files={"file": ("a.jpg", jpeg(), "image/jpeg")})
+        self.assertEqual(len(r.json()["items"]), 2)
+
+    def test_provider_error_text_stays_on_the_server(self):
+        client = mock.Mock()
+        client.infer.side_effect = RuntimeError("secret-key in url")
+        with mock.patch.object(scan, "SCAN_PROVIDER", "roboflow"), mock.patch.object(scan, "_get_client", return_value=client):
+            r = self.c.post("/scan/detect", files={"file": ("a.jpg", jpeg(), "image/jpeg")})
+        self.assertEqual(r.status_code, 502)
+        self.assertNotIn("secret", r.text)
+
+    def test_parallel_scans_agree(self):
+        img = Image.effect_noise((640, 480), 80).convert("RGB")
+        want = detector.detect(img, conf=0.001)
+        with ThreadPoolExecutor(8) as pool:
+            for got in pool.map(lambda _: detector.detect(img, conf=0.001), range(16)):
+                self.assertEqual(got, want)
+
+
+class DishRuleTests(unittest.TestCase):
+    def test_same_thresholds_as_the_phone(self):
+        ts = (Path(__file__).resolve().parents[2] / "lib" / "yolo.ts").read_text()
+        for name in ("DISH_CONTAINMENT", "DISH_MIN_CONFIDENCE", "CONFIDENCE_THRESHOLD", "IOU_THRESHOLD"):
+            phone = float(re.search(rf"const {name} = ([\d.]+)", ts).group(1))
+            self.assertEqual(getattr(detector, name), phone, name)
+            self.assertEqual(getattr(scan, name, phone), phone, name)
 
 
 class DecodeTests(unittest.TestCase):

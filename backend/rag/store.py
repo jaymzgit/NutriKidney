@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import os
 
-from supabase import Client, create_client
+import httpx
+from supabase import Client, ClientOptions, create_client
 
 from rag.chunking import Chunk
 from rag.config import EMBED_DIM, SIMILARITY_THRESHOLD, TOP_K
@@ -25,7 +26,12 @@ def get_client() -> Client:
         key = os.getenv("SUPABASE_KEY", "")
         if not url or not key:
             raise RuntimeError("SUPABASE_URL / SUPABASE_KEY not set in backend/.env")
-        _client = create_client(url, key)
+        # One client for all request threads: HTTP/1.1 with a pool (the default is a single
+        # HTTP/2 connection and a 120 s timeout). Connecting is retried once.
+        _client = create_client(url, key, ClientOptions(httpx_client=httpx.Client(
+            timeout=15, follow_redirects=True,
+            transport=httpx.HTTPTransport(retries=1, limits=httpx.Limits(max_connections=40, max_keepalive_connections=20)),
+        )))
     return _client
 
 
@@ -36,6 +42,15 @@ def count_chunks() -> int:
         return int(res.count or 0)
     except Exception:
         return 0
+
+
+def kb_version() -> str:
+    """Changes whenever chunks are added or removed. One tiny query; raises when the DB is down."""
+    res = (
+        get_client().table("kb_chunks").select("id", count="exact")
+        .order("id", desc=True).limit(1).execute()
+    )
+    return f"{int(res.count or 0)}-{res.data[0]['id'] if res.data else 0}"
 
 
 def kb_ready() -> bool:

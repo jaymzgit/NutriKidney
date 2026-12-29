@@ -11,6 +11,8 @@ POST /chat { message, history[], ckd_stage }
   3. free-tier LLM in JSON mode with the retrieved context
   4. citation validator (rag/answer.py) drops uncited/invented claims
      an off-topic question that passed step 0 gets the off-topic reply here
+     A question without history may be answered from cache.py instead of steps
+     1–4; step 0 and the rate limit always run first.
   5. return { reply, citations[] (only the ones used), refusal, escalate, category }
 
 Degrades gracefully:
@@ -21,22 +23,25 @@ Logs carry decision metadata only — never the message text.
 
 from __future__ import annotations
 
-import time
-from collections import defaultdict, deque
+import hashlib
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+import cache
 from routers.auth import get_current_user
 from rag import llm, store
 from rag.answer import JSON_INSTRUCTIONS, NO_SOURCE_REPLY, validate
-from rag.config import RATE_LIMIT_PER_HOUR
+from rag.config import DEFAULT_MODELS, RATE_LIMIT_PER_HOUR, resolve_provider
 from rag.guardrails import classify
-from rag.prompts import build_messages
-from rag.retrieval import retrieve
+from rag.prompts import SYSTEM_TEMPLATE, build_messages
+from rag.retrieval import kb_version
+from rag.retrieval import retrieve_cached as retrieve
 
 RAG_TOP_K = 5
+ANSWER_TTL_S = 3600
+PROMPT_VERSION = hashlib.sha256((SYSTEM_TEMPLATE + JSON_INSTRUCTIONS).encode()).hexdigest()[:12]
 
 router = APIRouter()
 
@@ -72,22 +77,31 @@ class ChatResponse(BaseModel):
     escalate: bool = False
 
 
-# ── In-process per-user rate limit ────────────────────
-# Fine for a single worker; swap for Redis/Postgres if the backend scales out.
-_hits: dict[str, deque] = defaultdict(deque)
-
+# ── Per-user rate limit (shared by replicas when Redis is on) ──
 
 def _check_rate_limit(user_id: str) -> None:
-    now = time.time()
-    window = _hits[user_id]
-    while window and now - window[0] > 3600:
-        window.popleft()
-    if len(window) >= RATE_LIMIT_PER_HOUR:
+    if not cache.allow("chat", user_id, RATE_LIMIT_PER_HOUR):
         raise HTTPException(
             status_code=429,
             detail=f"Rate limit: {RATE_LIMIT_PER_HOUR} messages/hour. Try again later.",
         )
-    window.append(now)
+
+
+def _answer_key(req: ChatRequest) -> tuple[str, str] | None:
+    """(cache key, provider), or None when this answer must not be shared.
+
+    History makes an answer personal. The stage, model, prompt and knowledge
+    base version are in the key, so a change to any of them starts fresh.
+    """
+    if req.history:
+        return None
+    try:
+        provider = resolve_provider()[0]
+        question = " ".join(req.message.lower().split())
+        return cache.key("answer", kb_version(), PROMPT_VERSION, provider, DEFAULT_MODELS[provider],
+                         req.ckd_stage, question), provider
+    except Exception:  # no LLM key or the database is down: the normal path reports it
+        return None
 
 
 # ── POST /chat ────────────────────────────────────────
@@ -111,6 +125,11 @@ def chat(  # sync: retrieval + LLM block, so FastAPI runs this in its thread poo
         )
 
     _check_rate_limit(user_id)
+
+    cached = _answer_key(req)
+    if cached and (hit := cache.get(cached[0])):
+        print("[chat] answered from cache")
+        return ChatResponse(**hit)
 
     # 1. Hybrid retrieval + rerank.
     chunks: list[dict] = []
@@ -140,6 +159,11 @@ def chat(  # sync: retrieval + LLM block, so FastAPI runs this in its thread poo
     )
     try:
         raw = llm.complete(system + JSON_INSTRUCTIONS, messages, json_mode=True)
+        result = validate(raw, n_sources=len(chunks))
+        if not result.parse_ok:  # now and then the model returns broken JSON: ask once more
+            print("[chat] unreadable reply, asking again")
+            raw = llm.complete(system + JSON_INSTRUCTIONS, messages, json_mode=True)
+            result = validate(raw, n_sources=len(chunks))
     except Exception as e:
         if not (isinstance(e, RuntimeError) or llm.is_retryable(e)):
             print(f"[chat] LLM error: {type(e).__name__}")
@@ -148,12 +172,11 @@ def chat(  # sync: retrieval + LLM block, so FastAPI runs this in its thread poo
         print(f"[chat] LLM failed: {type(e).__name__}")
         raise HTTPException(
             status_code=503,
-            detail="Assistant temporarily unavailable — check backend/.env LLM key or free-tier quota.",
+            detail="Assistant temporarily unavailable. Try again in a minute.",
             headers={"Retry-After": "60"},
         )
 
-    # 4. Validate citations; keep only the sources actually used.
-    result = validate(raw, n_sources=len(chunks))
+    # 4. Citations were validated above; keep only the sources actually used.
     print(
         f"[chat] answered refs={result.used_refs} dropped={result.dropped_claims} "
         f"parse_ok={result.parse_ok} refusal={result.refusal}"
@@ -173,7 +196,7 @@ def chat(  # sync: retrieval + LLM block, so FastAPI runs this in its thread poo
             )
         )
 
-    return ChatResponse(
+    response = ChatResponse(
         reply=result.reply,
         citations=citations,
         retrieval=retrieval,
@@ -182,3 +205,7 @@ def chat(  # sync: retrieval + LLM block, so FastAPI runs this in its thread poo
         refusal=result.refusal,
         escalate=result.escalate,
     )
+    # Only sourced answers from the model named in the key: no refusals, no backup provider.
+    if cached and not response.refusal and not response.escalate and response.provider == cached[1]:
+        cache.set(cached[0], response.model_dump(), ANSWER_TTL_S)
+    return response

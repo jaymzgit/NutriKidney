@@ -1,8 +1,39 @@
+-- ############################################################
+-- ##  DANGER: THIS FILE DELETES EVERY USER'S DATA.          ##
+-- ##  It DROPS profiles, meals, weights, labs, medications  ##
+-- ##  and appointments, then creates empty tables.          ##
+-- ##  Run it ONCE, on a NEW project. NEVER on a live one:   ##
+-- ##  change a live database with migrations/*.sql.         ##
+-- ############################################################
 -- NutriKidney Supabase schema
--- Run in Supabase SQL Editor (Dashboard → SQL Editor → New query)
+-- Run in Supabase SQL Editor (Dashboard → SQL Editor → New query),
+-- then run migrations/*.sql.
 
 -- ============================================================
--- Drop all existing app tables (safe to re-run)
+-- Stop here if any user already has a profile or a meal.
+-- To wipe a test project on purpose, run in the same query:
+--   set nutrikidney.wipe_all_user_data = 'yes';
+-- ============================================================
+do $$
+declare
+  t text;
+  found boolean;
+begin
+  if current_setting('nutrikidney.wipe_all_user_data', true) = 'yes' then
+    return;
+  end if;
+  foreach t in array array['profiles', 'meal_logs', 'weight_history', 'lab_results', 'medications', 'appointments'] loop
+    if to_regclass('public.' || t) is not null then
+      execute format('select exists (select 1 from public.%I)', t) into found;
+      if found then
+        raise exception 'STOPPED: public.% has user data and schema.sql would delete it. Use migrations/*.sql instead.', t;
+      end if;
+    end if;
+  end loop;
+end $$;
+
+-- ============================================================
+-- Drop all existing app tables (DELETES ALL DATA IN THEM)
 -- ============================================================
 drop table if exists
   meal_items,

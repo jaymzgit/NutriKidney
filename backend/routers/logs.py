@@ -9,23 +9,20 @@ Endpoints:
   DELETE /logs/meals/{id}  — delete a meal log
 """
 
+import datetime as dt
+from typing import Optional
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from typing import Optional
-import os
-from supabase import create_client, Client
-from datetime import datetime, timezone
 
+from rag.store import get_client
 from routers.auth import get_current_user
 
 router = APIRouter()
 
-# ── Supabase client ──────────────────────────────────
-SUPABASE_URL = os.getenv("SUPABASE_URL", "")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY", "")
-
-def get_supabase() -> Client:
-    return create_client(SUPABASE_URL, SUPABASE_KEY)
+# Handlers are sync on purpose: the Supabase client blocks, so FastAPI runs
+# them in its thread pool. The client is shared (rag/store.py).
 
 # ── Models ───────────────────────────────────────────
 
@@ -73,13 +70,13 @@ class MealOut(BaseModel):
 # ── POST /logs/meals ─────────────────────────────────
 
 @router.post("/meals", response_model=CreateMealResponse)
-async def create_meal(req: CreateMealRequest, user_id: str = Depends(get_current_user)):
+def create_meal(req: CreateMealRequest, user_id: str = Depends(get_current_user)):
     """Create a meal log with food items."""
     if not req.items:
         raise HTTPException(status_code=400, detail="At least one food item is required")
 
-    sb = get_supabase()
-    now = datetime.now(timezone.utc).isoformat()
+    sb = get_client()
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
 
     meal_result = sb.table("meal_logs").insert({
         "user_id": user_id,
@@ -111,9 +108,14 @@ async def create_meal(req: CreateMealRequest, user_id: str = Depends(get_current
             "logged_at": now,
         })
 
-    items_result = sb.table("meal_items").insert(items_data).execute()
-
-    if not items_result.data:
+    try:
+        saved = sb.table("meal_items").insert(items_data).execute().data
+    except Exception as e:
+        print(f"[logs] saving items failed: {type(e).__name__}")
+        saved = None
+    if not saved:
+        # Don't leave an empty meal behind.
+        sb.table("meal_logs").delete().eq("id", meal_id).execute()
         raise HTTPException(status_code=500, detail="Failed to create meal items")
 
     return CreateMealResponse(
@@ -125,25 +127,26 @@ async def create_meal(req: CreateMealRequest, user_id: str = Depends(get_current
 # ── GET /logs/meals ──────────────────────────────────
 
 @router.get("/meals", response_model=list[MealOut])
-async def get_meals(
-    date: Optional[str] = Query(None, description="Filter by date (YYYY-MM-DD). Omit for all meals."),
+def get_meals(
+    date: Optional[dt.date] = Query(None, description="Filter by UTC date (YYYY-MM-DD). Omit for all dates."),
+    limit: int = Query(200, ge=1, le=500, description="Meals per page, newest first."),
+    offset: int = Query(0, ge=0, description="Meals to skip. A page shorter than limit is the last one."),
     user_id: str = Depends(get_current_user),
 ):
     """Get meals for the authenticated user, optionally filtered by date."""
-    sb = get_supabase()
-
-    query = sb.table("meal_logs").select(
+    query = get_client().table("meal_logs").select(
         "id, method, risk_level, notes, logged_at, meal_items(*)"
-    ).eq("user_id", user_id).order("logged_at", desc=True)
+    ).eq("user_id", user_id).order("logged_at", desc=True).order("id")
 
     if date:
-        query = query.gte("logged_at", f"{date}T00:00:00Z").lt("logged_at", f"{date}T23:59:59Z")
+        query = query.gte("logged_at", f"{date}T00:00:00Z").lt("logged_at", f"{date + dt.timedelta(days=1)}T00:00:00Z")
 
-    result = query.execute()
+    result = query.range(offset, offset + limit - 1).execute()
 
     meals = []
     for row in result.data or []:
-        items = row.get("meal_items") or []
+        # Nutrient columns may be null in the database: leave those out so they count as 0.
+        items = [{k: v for k, v in i.items() if v is not None} for i in row.get("meal_items") or []]
         meals.append(MealOut(
             id=row["id"],
             method=row["method"],
@@ -163,17 +166,10 @@ async def get_meals(
 # ── DELETE /logs/meals/{meal_id} ─────────────────────
 
 @router.delete("/meals/{meal_id}")
-async def delete_meal(meal_id: str, user_id: str = Depends(get_current_user)):
-    """Delete a meal log and its items. Only the owner can delete."""
-    sb = get_supabase()
-
-    # Verify ownership
-    check = sb.table("meal_logs").select("id").eq("id", meal_id).eq("user_id", user_id).execute()
-    if not check.data:
+def delete_meal(meal_id: UUID, user_id: str = Depends(get_current_user)):
+    """Delete a meal log. Only the owner can delete. Its items go with it (on delete cascade)."""
+    gone = get_client().table("meal_logs").delete().eq("id", str(meal_id)).eq("user_id", user_id).execute()
+    if not gone.data:
         raise HTTPException(status_code=404, detail="Meal not found")
 
-    # Delete items first (foreign key), then the meal
-    sb.table("meal_items").delete().eq("meal_id", meal_id).execute()
-    sb.table("meal_logs").delete().eq("id", meal_id).execute()
-
-    return {"status": "deleted", "meal_id": meal_id}
+    return {"status": "deleted", "meal_id": str(meal_id)}

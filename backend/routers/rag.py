@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+import cache
 from routers.auth import get_current_user
 from routers.chat import _check_rate_limit
 from rag import llm, retrieval, store
@@ -79,7 +80,11 @@ def rag_query(req: RagQuery, user_id: str = Depends(get_current_user)):
 
 @router.get("/status")
 def rag_status():  # sync: count_chunks() is a blocking DB call
-    n = store.count_chunks()
+    k = cache.key("status")
+    n = cache.get(k)  # open to anyone, so don't let it query the database every time
+    if n is None:
+        n = store.count_chunks()
+        cache.set(k, n, 30)
     return {
         "ok": n > 0 and llm.provider_name() != "none",
         "kb_chunks": n,
