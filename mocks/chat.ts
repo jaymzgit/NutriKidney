@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { api } from "@/lib/api";
+import { api, friendlyError, isCancelled } from "@/lib/api";
 
 export type ChatMessage = {
   id: string;
@@ -16,6 +16,8 @@ export type ChatMessage = {
   fromCache?: boolean;
   /** Canned keyword reply (offline, no cached answer). */
   canned?: boolean;
+  /** Why the assistant's own answer is missing (with fromCache or canned), in plain words. */
+  problem?: string;
 };
 
 export type ChatCitation = {
@@ -138,11 +140,16 @@ function cannedReply(message: string, context: ChatContext): string {
  * keyword replies when the backend is unreachable, has no LLM key, or the
  * free-tier quota is exhausted — the user always gets a reply.
  * Keep this signature: the chat screen depends on it.
+ *
+ * Aborting `signal` rejects with an AbortError and gives no reply. It only stops
+ * the phone waiting: the server may still finish the answer and count it
+ * towards the hourly limit.
  */
 export async function sendChatMessage(
   message: string,
   history: ChatMessage[],
-  context: ChatContext = {}
+  context: ChatContext = {},
+  signal?: AbortSignal
 ): Promise<ChatMessage> {
   try {
     const data = await api.post<ChatApiResponse>("/chat", {
@@ -150,7 +157,7 @@ export async function sendChatMessage(
       // Send only recent turns; the backend trims further before prompting.
       history: history.slice(-8).map((m) => ({ role: m.role, text: m.text })),
       ckd_stage: context.ckdStage ?? null,
-    });
+    }, { signal });
     if (cacheable(message, data)) writeCache(message, data);
     return {
       id: newId(),
@@ -161,7 +168,8 @@ export async function sendChatMessage(
       escalate: data.escalate,
       createdAt: new Date().toISOString(),
     };
-  } catch (e: any) {
+  } catch (e) {
+    if (isCancelled(e) || signal?.aborted) throw e;
     // 429 = rate limited; other errors = offline / no key / quota.
     // Prefer a cached real answer to the same question, else a canned reply.
     console.log("[chat] API unavailable, using cache/canned reply");
@@ -173,6 +181,7 @@ export async function sendChatMessage(
         text: hit.reply,
         citations: hit.citations?.length ? hit.citations : undefined,
         fromCache: true,
+        problem: friendlyError(e),
         createdAt: new Date().toISOString(),
       };
     }
@@ -181,6 +190,7 @@ export async function sendChatMessage(
       role: "assistant",
       text: cannedReply(message, context),
       canned: true,
+      problem: friendlyError(e),
       createdAt: new Date().toISOString(),
     };
   }

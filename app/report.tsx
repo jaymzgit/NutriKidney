@@ -9,6 +9,10 @@ import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
 import SectionTitle from "@/components/SectionTitle";
 import SegmentedControl from "@/components/SegmentedControl";
+import Skeleton, { Bone } from "@/components/Skeleton";
+import ErrorState from "@/components/ErrorState";
+import RefreshNote from "@/components/RefreshNote";
+import { useToast } from "@/components/Toast";
 import Button from "@/components/Button";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import { useAuth } from "@/lib/AuthContext";
@@ -28,7 +32,9 @@ const RANGES: { value: Range; label: string }[] = [
 export default function DoctorReport() {
   const router = useRouter();
   const { user } = useAuth();
-  const { meals } = useMeals();
+  const toast = useToast();
+  const { meals, loading, refreshing, error, hasData, refetch } = useMeals();
+  const waiting = meals.filter((m) => m.pending).length;
   const fluids = useFluids(user?.id);
   const [range, setRange] = useState<Range>("30");
   const [fluidDays, setFluidDays] = useState<Record<string, number>>({});
@@ -61,8 +67,8 @@ export default function DoctorReport() {
       } else {
         Alert.alert("Report saved", uri);
       }
-    } catch (e: any) {
-      Alert.alert("Couldn't create the report", e?.message || "Please try again.");
+    } catch {
+      toast("Couldn't create the report.", "danger", { action: { label: "Retry", onPress: share }, durationMs: 8000 });
     } finally {
       setBusy(false);
     }
@@ -72,14 +78,41 @@ export default function DoctorReport() {
     <Screen
       header={<ScreenHeader title="Doctor report" subtitle="Nutrient trends as a PDF" onBack={() => router.back()} />}
       footer={
-        <Button icon={FileDown} onPress={share} loading={busy}>
-          Create PDF and share
-        </Button>
+        hasData ? (
+          <Button icon={FileDown} onPress={share} loading={busy} loadingLabel="Creating PDF…">
+            Create PDF and share
+          </Button>
+        ) : undefined
       }
     >
       <MedicalDisclaimer />
+      {error && hasData ? <RefreshNote onRetry={refetch} busy={refreshing} /> : null}
       <SegmentedControl options={RANGES} value={range} onChange={setRange} className="mb-4" />
 
+      {loading ? (
+        <Skeleton label="Loading your averages">
+          <View className="bg-card rounded-md border border-border p-5 mb-4">
+            <Bone className="h-5 w-2/3 mb-4" />
+            {[0, 1, 2, 3, 4].map((i) => (
+              <View key={i} className="flex-row justify-between py-1">
+                <Bone className="h-5 w-1/4" />
+                <Bone className="h-5 w-1/2" />
+              </View>
+            ))}
+          </View>
+        </Skeleton>
+      ) : !hasData ? (
+        <Card className="mb-4">
+          <ErrorState title="Couldn't load your meals" onRetry={refetch} />
+        </Card>
+      ) : summary.loggedDays === 0 ? (
+        <Card className="mb-4">
+          <SectionTitle title={`No meals in the last ${days} days`} className="mb-2" />
+          <Text className="text-body text-foreground">
+            {days < 90 ? "Choose a longer period above, or log a meal to start your report." : "Log a meal to start your report."}
+          </Text>
+        </Card>
+      ) : (
       <Card className="mb-4">
         <SectionTitle title={`Daily averages · ${summary.loggedDays} logged day${summary.loggedDays === 1 ? "" : "s"}`} />
         {KIDNEY_NUTRIENTS.map((n) => (
@@ -100,6 +133,12 @@ export default function DoctorReport() {
           </Text>
         </View>
       </Card>
+      )}
+      {waiting > 0 ? (
+        <Text className="text-caption text-muted-foreground mb-4">
+          {waiting} meal{waiting === 1 ? " is" : "s are"} waiting to sync and not in this report yet.
+        </Text>
+      ) : null}
 
       <Card>
         <SectionTitle title="Included in the PDF" />

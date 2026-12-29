@@ -1,12 +1,15 @@
 import { useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { ChevronLeft, ChevronRight, Flame, Calendar, Trophy } from "lucide-react-native";
+import { Camera, ChevronLeft, ChevronRight, Flame, Calendar, Trophy } from "lucide-react-native";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
 import EmptyState from "@/components/EmptyState";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
+import Skeleton, { Bone } from "@/components/Skeleton";
+import ErrorState from "@/components/ErrorState";
+import RefreshNote from "@/components/RefreshNote";
 import IconButton from "@/components/IconButton";
 import { useTheme } from "@/lib/theme";
 import { useMeals } from "@/lib/useMeals";
@@ -21,7 +24,7 @@ const MONTH_NAMES = [
 export default function StreakScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { meals, loading, error } = useMeals();
+  const { meals, loading, refreshing, error, hasData, refetch } = useMeals();
 
   const stats = useMemo(() => computeStreaks(meals), [meals]);
 
@@ -49,7 +52,42 @@ export default function StreakScreen() {
       };
     });
 
-  if (meals.length === 0 && !loading && !error) {
+  if (!hasData) {
+    return (
+      <Screen
+        header={
+          <ScreenHeader
+            title="Logging streak"
+            subtitle="Days you've logged a meal, in a row"
+            onBack={() => router.back()}
+          />
+        }
+      >
+        <MedicalDisclaimer />
+        {loading ? (
+          <Skeleton label="Loading your streak">
+            <View className="flex-row mb-4 -mx-1">
+              {[0, 1, 2].map((i) => (
+                <View key={i} className="flex-1 mx-1 bg-card rounded-md border border-border p-5">
+                  <Bone className="h-5 w-5" />
+                  <Bone className="h-6 w-1/2 mt-2" />
+                  <Bone className="h-9 w-full mt-2" />
+                </View>
+              ))}
+            </View>
+            <Bone className="h-16 w-full rounded-md mb-4" />
+            <Bone className="h-[320px] w-full rounded-md" />
+          </Skeleton>
+        ) : (
+          <Card>
+            <ErrorState title="Couldn't load your streak" onRetry={refetch} />
+          </Card>
+        )}
+      </Screen>
+    );
+  }
+
+  if (meals.length === 0) {
     return (
       <Screen
         header={
@@ -64,10 +102,10 @@ export default function StreakScreen() {
         <EmptyState
           icon={Flame}
           title="No streak yet"
-          message="Log a meal today — your streak starts now and grows every day you log."
+          message="Log a meal today. Your streak starts now and grows every day you log."
           action={{
             label: "Log a meal",
-            icon: Flame,
+            icon: Camera,
             onPress: () => router.navigate("/(tabs)/scan"),
           }}
         />
@@ -92,9 +130,7 @@ export default function StreakScreen() {
       }
     >
       <MedicalDisclaimer />
-      {error ? (
-        <Text className="text-caption text-danger mb-4">{error}</Text>
-      ) : null}
+      {error ? <RefreshNote onRetry={refetch} busy={refreshing} /> : null}
 
       {/* Stats */}
       <View className="flex-row mb-4">
@@ -231,7 +267,7 @@ export default function StreakScreen() {
 
       <Text className="text-caption text-muted-foreground">
         A day counts once you log at least one meal. Today stays streak-safe
-        until midnight — log before the day ends to keep it going.
+        until midnight. Log before the day ends to keep it going.
       </Text>
     </Screen>
   );

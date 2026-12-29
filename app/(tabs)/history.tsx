@@ -1,14 +1,16 @@
-import { useCallback, useMemo, useState } from "react";
-import { Alert, RefreshControl, Text, View } from "react-native";
+import { useCallback, useDeferredValue, useMemo, useState } from "react";
+import { RefreshControl, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { Camera, Utensils } from "lucide-react-native";
+import { Camera, SearchX, Utensils } from "lucide-react-native";
 import MealHistoryItem from "@/components/MealHistoryItem";
-import type { Meal } from "@/components/MealCard";
+import { METHOD_META, type Meal } from "@/components/MealCard";
 import { useAuth } from "@/lib/AuthContext";
 import { getLimitsForStage } from "@/lib/ckdLimits";
 import type { KidneyNutrient } from "@/lib/mealTargets";
 import { useMeals } from "@/lib/useMeals";
-import { deleteMeal } from "@/lib/mealsRepo";
+import { UNDO_MS } from "@/lib/mealsStore";
+import { friendlyError } from "@/lib/api";
+import { matchesSearch } from "@/lib/textMatch";
 import { useOfflineSync } from "@/lib/offlineQueue";
 import { useTheme } from "@/lib/theme";
 import { approx, approxNumber } from "@/lib/estimate";
@@ -19,7 +21,11 @@ import { STATUS } from "@/components/StatusBadge";
 import { levelForRatio } from "@/components/Plate";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
-import LoadingState from "@/components/LoadingState";
+import Skeleton, { Bone } from "@/components/Skeleton";
+import RefreshNote from "@/components/RefreshNote";
+import SearchBar from "@/components/SearchBar";
+import Button from "@/components/Button";
+import { useToast } from "@/components/Toast";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import SyncStatusBanner from "@/components/SyncStatusBanner";
 
@@ -51,12 +57,51 @@ const nutrientInfo: { key: KidneyNutrient; limitKey: keyof DayTotals; label: str
   { key: "protein", limitKey: "protein", label: "Protein", unit: "g" },
 ];
 
+/** Days shown at first and added by each "Show older days". */
+const DAYS_STEP = 14;
+
+/** Shaped like one day: heading, day total, three meals. */
+function HistorySkeleton() {
+  return (
+    <Skeleton label="Loading your meals">
+      <Bone className="h-12 w-full mb-4" />
+      <Bone className="h-6 w-1/3 mb-3" />
+      <View className="bg-card rounded-md border border-border p-5 mb-3">
+        <Bone className="h-5 w-full mb-3" />
+        <View className="flex-row flex-wrap -mx-2 -mb-2">
+          {[0, 1, 2, 3].map((i) => (
+            <View key={i} className="w-1/2 px-2 py-2">
+              <Bone className="h-4 w-2/3" />
+              <Bone className="h-5 w-1/2 mt-2" />
+              <Bone className="h-2 w-full mt-2" />
+            </View>
+          ))}
+        </View>
+      </View>
+      <View className="bg-card rounded-md border border-border">
+        {[0, 1, 2].map((i) => (
+          <View key={i} className={`flex-row items-center px-4 py-4 ${i > 0 ? "border-t border-border" : ""}`}>
+            <Bone className="h-14 w-14 rounded-full" />
+            <View className="flex-1 ml-4">
+              <Bone className="h-5 w-2/3" />
+              <Bone className="h-4 w-1/2 mt-2" />
+            </View>
+          </View>
+        ))}
+      </View>
+    </Skeleton>
+  );
+}
+
 export default function MealHistory() {
   const { user } = useAuth();
   const router = useRouter();
   const { colors } = useTheme();
-  const { meals, loading, error, refetch } = useMeals();
-  const { removePending } = useOfflineSync();
+  const toast = useToast();
+  const { meals, loading, refreshing: updating, error, hasData, refetch, removeMeal } = useMeals();
+  const { isOnline, pending, logMeal, removePending } = useOfflineSync();
+  const [query, setQuery] = useState("");
+  const [daysShown, setDaysShown] = useState(DAYS_STEP);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const [refreshing, setRefreshing] = useState(false);
@@ -66,28 +111,40 @@ export default function MealHistory() {
     setRefreshing(false);
   }, [refetch]);
 
-  const handleDelete = useCallback(async (mealId: string) => {
-    try {
-      const meal = meals.find((m) => m.id === mealId);
-      if (meal?.pending) {
-        await removePending(mealId);
-        setExpandedId(null);
-        return;
-      }
-      await deleteMeal(mealId);
-      setExpandedId(null);
-      refetch();
-    } catch (e: any) {
-      Alert.alert("Error", e?.message || "Failed to delete meal");
+  // The meal leaves the list at once. Undo replaces an "Are you sure?" question.
+  const handleDelete = (meal: Meal) => {
+    setExpandedId(null);
+    const failed = (e: unknown) =>
+      toast(`Meal not deleted. ${friendlyError(e)}`, "danger", {
+        action: { label: "Retry", onPress: () => handleDelete(meal) },
+        durationMs: 8000,
+      });
+
+    const queued = pending.find((p) => p.clientId === meal.id);
+    let undo: () => void;
+    if (queued) {
+      removePending(meal.id).catch(failed);
+      // A new id, so it can't clash with an upload that was already under way.
+      undo = () => {
+        logMeal({ ...queued.payload, id: undefined }).catch(() =>
+          toast("Couldn't bring the meal back. Please log it again.", "danger")
+        );
+      };
+    } else {
+      const putBack = removeMeal(meal.id, failed);
+      undo = () => {
+        if (!putBack()) toast("Too late to undo. The meal is already deleted.", "info");
+      };
     }
-  }, [refetch, meals, removePending]);
+    toast("Meal deleted", "info", { action: { label: "Undo", onPress: undo }, durationMs: UNDO_MS });
+  };
 
   const ckdStage = user?.ckd_stage ?? null;
   const weightKg = user?.weight_kg ?? null;
   const limits = getLimitsForStage(ckdStage, weightKg, user?.has_diabetes);
 
   const groupedMeals = useMemo(() => {
-    const groups: { label: string; meals: Meal[]; totals: DayTotals }[] = [];
+    const groups: { key: string; label: string; meals: Meal[]; totals: DayTotals }[] = [];
     const buckets: Record<string, Meal[]> = {};
     const order: string[] = [];
 
@@ -116,9 +173,11 @@ export default function MealHistory() {
           weekday: "long",
           day: "numeric",
           month: "long",
+          // Without the year, last December looks like this December.
+          year: new Date(dateStr).getFullYear() === new Date().getFullYear() ? undefined : "numeric",
         });
 
-      groups.push({ label, meals: dayMeals, totals: sumDay(dayMeals) });
+      groups.push({ key: dateStr, label, meals: dayMeals, totals: sumDay(dayMeals) });
     });
 
     return groups;
@@ -127,14 +186,39 @@ export default function MealHistory() {
   const toggle = (id: string) =>
     setExpandedId((prev) => (prev === id ? null : id));
 
-  const initialLoad = loading && meals.length === 0 && !refreshing;
+  // Typing stays smooth while a long history is searched.
+  const term = useDeferredValue(query);
+  const searching = term.trim().length > 0;
+  const found = useMemo(() => {
+    if (!searching) return groupedMeals;
+    return groupedMeals
+      .map((g) => ({
+        ...g,
+        meals: g.meals.filter((m) =>
+          matchesSearch(term, [
+            g.label,
+            m.notes,
+            METHOD_META[m.method || ""]?.label,
+            ...(m.meal_items ?? []).map((i) => i.food_name),
+          ])
+        ),
+      }))
+      .filter((g) => g.meals.length > 0);
+  }, [groupedMeals, term, searching]);
+  const foundCount = found.reduce((a, g) => a + g.meals.length, 0);
 
   return (
     <Screen
       header={
         <ScreenHeader
           title="Meal history"
-          subtitle={meals.length > 0 ? `${meals.length} meal${meals.length > 1 ? "s" : ""} logged` : undefined}
+          subtitle={
+            !hasData || meals.length === 0
+              ? undefined
+              : searching
+              ? `${foundCount} of ${meals.length} meals match`
+              : `${meals.length} meal${meals.length > 1 ? "s" : ""} logged`
+          }
         />
       }
       refreshControl={
@@ -149,9 +233,9 @@ export default function MealHistory() {
     >
       <MedicalDisclaimer />
       <SyncStatusBanner />
-      {initialLoad ? (
-        <LoadingState label="Loading your meals…" />
-      ) : error ? (
+      {loading ? (
+        <HistorySkeleton />
+      ) : !hasData ? (
         <Card>
           <ErrorState title="Couldn't load your meals" onRetry={refetch} />
         </Card>
@@ -170,13 +254,33 @@ export default function MealHistory() {
         </Card>
       ) : (
         <>
-          {groupedMeals.map(({ label: dateLabel, meals: dayMeals, totals }) => (
-          <View key={dateLabel} className="mb-6">
+          {error && isOnline ? <RefreshNote onRetry={refetch} busy={updating} /> : null}
+          <SearchBar
+            value={query}
+            onChangeText={(t) => {
+              setQuery(t);
+              setDaysShown(DAYS_STEP);
+            }}
+            placeholder="Search a food or day"
+          />
+          {found.length === 0 ? (
+            <Card>
+              <EmptyState
+                icon={SearchX}
+                title="No meals match"
+                message={`Nothing in your history matches "${term.trim()}". Try one word, such as nasi or Monday.`}
+                action={{ label: "Clear search", onPress: () => setQuery("") }}
+              />
+            </Card>
+          ) : null}
+          {found.slice(0, daysShown).map(({ key: dayKey, label: dateLabel, meals: dayMeals, totals }) => (
+          <View key={dayKey} className="mb-6">
             <Text className="text-title font-bold text-foreground mb-3" accessibilityRole="header">
               {dateLabel}
             </Text>
 
             {/* Daily nutrient summary */}
+            {searching ? null : (
             <Card className="mb-3">
               <View className="flex-row items-baseline justify-between mb-3">
                 <Text className="text-body font-bold text-foreground">Day total</Text>
@@ -223,6 +327,7 @@ export default function MealHistory() {
                 })}
               </View>
             </Card>
+            )}
 
             {/* Meal list */}
             <Card padded={false} className="overflow-hidden">
@@ -236,13 +341,18 @@ export default function MealHistory() {
                     isExpanded={expandedId === meal.id}
                     onToggle={() => toggle(meal.id)}
                     photoUrl={meal.photo_url}
-                    onDelete={() => handleDelete(meal.id)}
+                    onDelete={() => handleDelete(meal)}
                   />
                 </View>
               ))}
             </Card>
           </View>
           ))}
+          {found.length > daysShown ? (
+            <Button variant="outline" onPress={() => setDaysShown((n) => n + DAYS_STEP)}>
+              Show older days
+            </Button>
+          ) : null}
         </>
       )}
     </Screen>

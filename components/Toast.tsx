@@ -12,11 +12,15 @@ import { AlertOctagon, CheckCircle2, Info } from "lucide-react-native";
 import { useTheme } from "@/lib/theme";
 
 type Tone = "success" | "danger" | "info";
-type ToastData = { id: number; message: string; tone: Tone };
+type ToastOptions = {
+  /** One short button, e.g. Undo or Retry. */
+  action?: { label: string; onPress: () => void };
+  durationMs?: number;
+};
+type ToastData = { id: number; message: string; tone: Tone } & ToastOptions;
+type ShowToast = (message: string, tone?: Tone, options?: ToastOptions) => void;
 
-const ToastContext = createContext<((message: string, tone?: Tone) => void) | undefined>(
-  undefined
-);
+const ToastContext = createContext<ShowToast | undefined>(undefined);
 
 const DURATION_MS = 3500;
 
@@ -24,17 +28,19 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<ToastData | null>(null);
   const idRef = useRef(0);
 
-  const show = useCallback((message: string, tone: Tone = "success") => {
+  const show = useCallback<ShowToast>((message, tone = "success", options) => {
     idRef.current += 1;
-    setToast({ id: idRef.current, message, tone });
-    AccessibilityInfo.announceForAccessibility(message);
+    setToast({ id: idRef.current, message, tone, ...options });
+    AccessibilityInfo.announceForAccessibility(
+      options?.action ? `${message}. ${options.action.label} button available.` : message
+    );
   }, []);
 
   return (
     <ToastContext.Provider value={show}>
       {children}
       {toast ? (
-        <ToastView key={toast.id} toast={toast} onDone={() => setToast(null)} />
+        <ToastView key={toast.id} toast={toast} onDone={() => setToast((t) => (t?.id === toast.id ? null : t))} />
       ) : null}
     </ToastContext.Provider>
   );
@@ -57,9 +63,9 @@ function ToastView({ toast, onDone }: { toast: ToastData; onDone: () => void }) 
     if (!reduceMotion) {
       Animated.timing(anim, { toValue: 1, duration: 300, easing: Easing.bezier(0.22, 1, 0.36, 1), useNativeDriver: true }).start();
     }
-    const t = setTimeout(hide, DURATION_MS);
+    const t = setTimeout(hide, toast.durationMs ?? DURATION_MS);
     return () => clearTimeout(t);
-  }, [anim, hide, reduceMotion]);
+  }, [anim, hide, reduceMotion, toast.durationMs]);
 
   const Icon = { success: CheckCircle2, danger: AlertOctagon, info: Info }[toast.tone];
   const iconColor = { success: colors.primary, danger: colors.danger, info: colors.info }[
@@ -79,11 +85,8 @@ function ToastView({ toast, onDone }: { toast: ToastData; onDone: () => void }) 
           ],
         }}
       >
-        <Pressable
-          onPress={hide}
-          accessibilityRole="alert"
-          accessibilityHint="Tap to dismiss"
-          className="flex-row items-center bg-card border border-border rounded-md px-4 py-4 self-center w-full max-w-[600px]"
+        <View
+          className="flex-row items-center bg-card border border-border rounded-md pl-4 pr-2 self-center w-full max-w-[600px]"
           style={{
             shadowColor: colors.shadow,
             shadowOpacity: 0.18,
@@ -92,11 +95,28 @@ function ToastView({ toast, onDone }: { toast: ToastData; onDone: () => void }) 
             elevation: 8,
           }}
         >
-          <Icon size={24} color={iconColor} />
-          <Text className="flex-1 ml-3 text-body font-bold text-foreground">
-            {toast.message}
-          </Text>
-        </Pressable>
+          <Pressable
+            onPress={hide}
+            accessibilityRole="alert"
+            accessibilityHint="Tap to dismiss"
+            className="flex-1 flex-row items-center py-4 pr-2 active:opacity-70"
+          >
+            <Icon size={24} color={iconColor} />
+            <Text className="flex-1 ml-3 text-body font-bold text-foreground">{toast.message}</Text>
+          </Pressable>
+          {toast.action ? (
+            <Pressable
+              onPress={() => {
+                toast.action?.onPress();
+                hide();
+              }}
+              accessibilityRole="button"
+              className="min-h-touch min-w-touch px-3 items-center justify-center rounded-sm active:bg-primary-soft"
+            >
+              <Text className="text-body font-bold text-primary">{toast.action.label}</Text>
+            </Pressable>
+          ) : null}
+        </View>
       </Animated.View>
     </View>
   );

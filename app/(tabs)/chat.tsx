@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   Alert,
-  Animated,
   Keyboard,
+  Linking,
   Pressable,
   ScrollView,
   Text,
@@ -11,15 +11,13 @@ import {
 } from "react-native";
 import {
   AlertCircle,
-  BookOpen,
-  ChevronDown,
-  ChevronUp,
   CloudOff,
   Phone,
   RefreshCw,
   RotateCcw,
   Send,
   ShieldCheck,
+  X,
 } from "lucide-react-native";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
@@ -27,6 +25,8 @@ import IconButton from "@/components/IconButton";
 import Button from "@/components/Button";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import Banner from "@/components/Banner";
+import Disclosure from "@/components/Disclosure";
+import WaitState from "@/components/WaitState";
 import { useOfflineSync } from "@/lib/offlineQueue";
 import { useAuth } from "@/lib/AuthContext";
 import { useTheme } from "@/lib/theme";
@@ -37,7 +37,7 @@ import {
   createUserMessage,
   sendChatMessage,
 } from "@/mocks/chat";
-import type { ChatMessage } from "@/mocks/chat";
+import type { ChatCitation, ChatMessage } from "@/mocks/chat";
 
 function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString("en-US", {
@@ -47,77 +47,46 @@ function formatTime(iso: string) {
   });
 }
 
-/** Collapsed "Sources" card: snippet, heading and verification note per source (W6.2). */
-function SourcesCard({ citations }: { citations: NonNullable<ChatMessage["citations"]> }) {
+/** The source names always show; page, quote and verification note open on tap (W6.2). */
+function Sources({ citations }: { citations: ChatCitation[] }) {
   const { colors } = useTheme();
-  const [open, setOpen] = useState(false);
-  const Chevron = open ? ChevronUp : ChevronDown;
   return (
-    <View className="mt-2 border-t border-border pt-2">
-      <Pressable
-        onPress={() => setOpen((o) => !o)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        className="flex-row items-center min-h-touch active:opacity-70"
-      >
-        <BookOpen size={16} color={colors.primary} />
-        <Text className="flex-1 text-caption font-bold text-primary ml-1">
-          {citations.length} source{citations.length > 1 ? "s" : ""}
-        </Text>
-        <Chevron size={16} color={colors.primary} />
-      </Pressable>
-      {open
-        ? citations.map((c) => (
-            <View key={c.ref} className="bg-muted rounded-sm p-3 mb-2">
-              <Text className="text-caption font-bold text-foreground">
-                [{c.ref}] {c.source}
-                {c.page ? ` · p.${c.page}` : ""}
-              </Text>
-              {c.heading ? <Text className="text-caption text-muted-foreground">{c.heading}</Text> : null}
-              {c.snippet ? <Text className="text-caption text-foreground mt-1">"{c.snippet}…"</Text> : null}
-              {c.verification_note ? (
-                <View className="flex-row items-center mt-1">
-                  <ShieldCheck size={14} color={colors.primary} />
-                  <Text className="flex-1 text-caption text-primary ml-1">{c.verification_note}</Text>
-                </View>
-              ) : null}
-            </View>
-          ))
-        : null}
-    </View>
-  );
-}
-
-function CitationChips({ citations }: { citations: NonNullable<ChatMessage["citations"]> }) {
-  return (
-    <View className="flex-row flex-wrap mt-2" accessibilityLabel="Sources">
+    <Disclosure
+      title={`${citations.length} source${citations.length > 1 ? "s" : ""}`}
+      summary={citations.map((c) => `[${c.ref}] ${c.source}`).join(" · ")}
+      className="mt-2 border-t border-border"
+    >
       {citations.map((c) => (
-        <View
-          key={c.ref}
-          className="bg-muted rounded-sm px-3 py-1 mr-2 mb-2"
-          accessible
-          accessibilityLabel={`Source ${c.ref}: ${c.source}${c.page ? `, page ${c.page}` : ""}`}
-        >
-          <Text className="text-caption text-foreground" numberOfLines={1}>
+        <View key={c.ref} className="bg-muted rounded-sm p-3 mb-2">
+          <Text className="text-caption font-bold text-foreground">
             [{c.ref}] {c.source}
-            {c.page ? ` p.${c.page}` : ""}
-            {c.heading ? ` · ${c.heading}` : ""}
+            {c.page ? ` · p.${c.page}` : ""}
           </Text>
+          {c.heading ? <Text className="text-caption text-muted-foreground">{c.heading}</Text> : null}
+          {c.snippet ? <Text className="text-caption text-foreground mt-1">"{c.snippet}…"</Text> : null}
+          {c.verification_note ? (
+            <View className="flex-row items-center mt-1">
+              <ShieldCheck size={14} color={colors.primary} />
+              <Text className="flex-1 text-caption text-primary ml-1">{c.verification_note}</Text>
+            </View>
+          ) : null}
         </View>
       ))}
-    </View>
+    </Disclosure>
   );
 }
 
-function Bubble({ message }: { message: ChatMessage }) {
+/** Only ever from a tap. Opens the phone's dialler with 999 filled in; the user makes the call. */
+const callEmergency = () =>
+  Linking.openURL("tel:999").catch(() =>
+    Alert.alert("We couldn't open your phone app", "Dial 999 from your phone.")
+  );
+
+function Bubble({ message, onRetry }: { message: ChatMessage; onRetry?: () => void }) {
   const { colors } = useTheme();
   const isUser = message.role === "user";
   return (
-    <View
-      className={`flex-row mb-4 ${isUser ? "justify-end" : "justify-start"}`}
-      accessible
-      accessibilityLabel={`${isUser ? "You" : "Assistant"} said: ${message.text}`}
-    >
+    <View className={`flex-row mb-4 ${isUser ? "justify-end" : "justify-start"}`}>
       <View className="max-w-[88%]">
         <View
           className={`px-4 py-3 rounded-lg ${
@@ -129,24 +98,16 @@ function Bubble({ message }: { message: ChatMessage }) {
           <Text
             className={`text-body ${isUser ? "text-primary-foreground" : "text-foreground"}`}
             selectable
+            accessibilityLabel={`${isUser ? "You" : "Assistant"} said: ${message.text}`}
           >
             {message.text}
           </Text>
           {!isUser && message.citations?.length ? (
-            <>
-              <CitationChips citations={message.citations} />
-              <SourcesCard citations={message.citations} />
-            </>
+            <Sources citations={message.citations} />
           ) : null}
           {!isUser && message.escalate ? (
             <Pressable
-              // Demo build: must never dial. Before real use, open "tel:999" here.
-              onPress={() =>
-                Alert.alert(
-                  "Demo: no call was made",
-                  "This demo app cannot call 999. In a real emergency, dial 999 from your phone."
-                )
-              }
+              onPress={callEmergency}
               accessibilityRole="button"
               accessibilityLabel="Call 999 emergency"
               className="flex-row items-center justify-center bg-danger rounded-md min-h-touch mt-3 active:opacity-80"
@@ -158,9 +119,14 @@ function Bubble({ message }: { message: ChatMessage }) {
           {!isUser && (message.fromCache || message.canned) ? (
             <Text className="text-caption text-muted-foreground mt-2">
               {message.fromCache
-                ? "Saved answer from earlier — couldn't reach the assistant."
-                : "Couldn't reach the assistant. Quick answer, not checked against sources."}
+                ? `${message.problem} This is a saved answer from earlier.`
+                : `${message.problem} This is a quick answer, not checked against sources.`}
             </Text>
+          ) : null}
+          {onRetry ? (
+            <Button variant="outline" size="sm" icon={RefreshCw} onPress={onRetry} className="mt-3">
+              Ask again
+            </Button>
           ) : null}
         </View>
         <Text
@@ -173,57 +139,22 @@ function Bubble({ message }: { message: ChatMessage }) {
   );
 }
 
-function TypingIndicator() {
-  const { colors, reduceMotion } = useTheme();
-  const dots = useRef([0, 1, 2].map(() => new Animated.Value(0.3))).current;
-
-  useEffect(() => {
-    if (reduceMotion) return;
-    const loop = Animated.loop(
-      Animated.stagger(
-        160,
-        dots.map((d) =>
-          Animated.sequence([
-            Animated.timing(d, { toValue: 1, duration: 300, useNativeDriver: true }),
-            Animated.timing(d, { toValue: 0.3, duration: 300, useNativeDriver: true }),
-          ])
-        )
-      )
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [dots, reduceMotion]);
-
+function Question({ text, onPress }: { text: string; onPress: () => void }) {
   return (
-    <View
-      className="flex-row mb-4"
-      accessible
-      accessibilityLabel="Assistant is typing"
-      accessibilityLiveRegion="polite"
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      className="min-h-touch justify-center bg-telang-soft rounded-md px-4 py-3 mb-2 active:opacity-70"
     >
-      <View className="flex-row items-center bg-card border border-border rounded-lg rounded-bl-sm px-4 py-4">
-        {dots.map((d, i) => (
-          <Animated.View
-            key={i}
-            style={{
-              width: 10,
-              height: 10,
-              borderRadius: 5,
-              marginHorizontal: 3,
-              backgroundColor: colors.mutedForeground,
-              opacity: reduceMotion ? 1 : d,
-            }}
-          />
-        ))}
-      </View>
-    </View>
+      <Text className="text-body text-foreground">{text}</Text>
+    </Pressable>
   );
 }
 
 export default function Chat() {
   const { user } = useAuth();
   const { isOnline } = useOfflineSync();
-  const { colors } = useTheme();
+  const { colors, reduceMotion } = useTheme();
   const { space } = useTabBar();
   const scrollRef = useRef<ScrollView>(null);
 
@@ -233,42 +164,60 @@ export default function Chat() {
   const [failedId, setFailedId] = useState<string | null>(null);
   const [greetingAt] = useState(() => new Date().toISOString());
 
+  // The question being answered. A cancelled one no longer matches, so a late reply is dropped.
+  const asking = useRef<ChatMessage | null>(null);
+  const abort = useRef<AbortController | null>(null);
+
   const request = useCallback(
     async (userMsg: ChatMessage, history: ChatMessage[]) => {
+      asking.current = userMsg;
+      const { signal } = (abort.current = new AbortController());
       setFailedId(null);
       setSending(true);
       try {
         const reply = await sendChatMessage(userMsg.text, history, {
           ckdStage: user?.ckd_stage,
-        });
-        setMessages((prev) => [...prev, reply]);
+        }, signal);
+        if (asking.current === userMsg) setMessages([...history, userMsg, reply]);
       } catch {
-        setFailedId(userMsg.id);
+        if (asking.current === userMsg) setFailedId(userMsg.id);
       } finally {
-        setSending(false);
+        if (asking.current === userMsg) {
+          asking.current = null;
+          setSending(false);
+        }
       }
     },
     [user?.ckd_stage]
   );
 
-  const send = useCallback(
-    (text: string) => {
-      const trimmed = text.trim();
-      if (!trimmed || sending) return;
-      const userMsg = createUserMessage(trimmed);
-      const history = messages;
-      setMessages((prev) => [...prev, userMsg]);
-      setInput("");
-      Keyboard.dismiss();
-      request(userMsg, history);
-    },
-    [messages, request, sending]
-  );
+  const send = (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed || sending) return;
+    const userMsg = createUserMessage(trimmed);
+    setMessages([...messages, userMsg]);
+    if (text === input) setInput(""); // a suggested question keeps what was being typed
+    Keyboard.dismiss();
+    request(userMsg, messages);
+  };
 
-  const retry = () => {
-    const idx = messages.findIndex((m) => m.id === failedId);
-    if (idx < 0) return;
-    request(messages[idx], messages.slice(0, idx));
+  /** Ask the question at `index` again, replacing the reply it got. */
+  const retry = (index: number) => {
+    const userMsg = { ...messages[index] };
+    const history = messages.slice(0, index);
+    setMessages([...history, userMsg]);
+    request(userMsg, history);
+  };
+
+  /** Stop waiting and give the question back, so it can be changed. */
+  const cancel = () => {
+    const userMsg = asking.current;
+    if (!userMsg) return;
+    asking.current = null;
+    abort.current?.abort();
+    setSending(false);
+    setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
+    setInput((typed) => [userMsg.text, typed].filter(Boolean).join("\n"));
   };
 
   const clearChat = () =>
@@ -283,6 +232,17 @@ export default function Chat() {
       },
     ]);
 
+  // Follow new messages, but stay put when the reader opens a source.
+  const scrolledFor = useRef("");
+  const followNewMessages = () => {
+    const now = `${messages.length}-${sending}-${failedId}`;
+    if (messages.length === 0 || scrolledFor.current === now) return;
+    scrolledFor.current = now;
+    scrollRef.current?.scrollToEnd({ animated: !reduceMotion });
+  };
+
+  const last = messages.length - 1;
+  const unasked = SUGGESTED_QUESTIONS.filter((q) => !messages.some((m) => m.text === q));
   const canSend = input.trim().length > 0 && !sending;
 
   return (
@@ -291,7 +251,7 @@ export default function Chat() {
       header={
         <ScreenHeader
           title="Diet assistant"
-          subtitle="General guidance only — not medical advice"
+          subtitle="General guidance only, not medical advice"
           right={
             messages.length > 0 ? (
               <IconButton
@@ -312,16 +272,16 @@ export default function Chat() {
         keyboardShouldPersistTaps="handled"
         onLayout={() => {
           // The keyboard shrinks this list: keep the latest message in view.
-          if (messages.length > 0) scrollRef.current?.scrollToEnd({ animated: true });
+          if (messages.length > 0) scrollRef.current?.scrollToEnd({ animated: !reduceMotion });
         }}
-        onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+        onContentSizeChange={followNewMessages}
       >
         <MedicalDisclaimer />
         {!isOnline ? (
           <Banner
             tone="caution"
             icon={CloudOff}
-            title="Offline — showing cached answers"
+            title="You're offline. Showing saved answers"
             message="Questions you asked before are answered from your phone. New questions get a quick offline reply."
           />
         ) : null}
@@ -341,30 +301,27 @@ export default function Chat() {
               Try asking
             </Text>
             {SUGGESTED_QUESTIONS.map((q) => (
-              <Pressable
-                key={q}
-                onPress={() => send(q)}
-                accessibilityRole="button"
-                className="min-h-touch justify-center bg-telang-soft rounded-md px-4 py-3 mb-2 active:opacity-70"
-              >
-                <Text className="text-body text-foreground">{q}</Text>
-              </Pressable>
+              <Question key={q} text={q} onPress={() => send(q)} />
             ))}
           </View>
         ) : null}
 
-        {messages.map((m) => (
+        {messages.map((m, i) => (
           <View key={m.id}>
-            <Bubble message={m} />
+            <Bubble
+              message={m}
+              // The assistant was out of reach: offer the real answer again.
+              onRetry={i === last && i > 0 && !sending && (m.canned || m.fromCache) ? () => retry(i - 1) : undefined}
+            />
             {m.id === failedId ? (
               <View className="items-end mb-4 -mt-2">
                 <View className="flex-row items-center mb-2">
                   <AlertCircle size={16} color={colors.danger} />
                   <Text className="text-caption font-bold text-danger ml-1">
-                    Not sent — check your connection
+                    Not sent. Check your connection
                   </Text>
                 </View>
-                <Button variant="outline" size="sm" icon={RefreshCw} onPress={retry}>
+                <Button variant="outline" size="sm" icon={RefreshCw} onPress={() => retry(i)}>
                   Try again
                 </Button>
               </View>
@@ -372,8 +329,39 @@ export default function Chat() {
           </View>
         ))}
 
-        {sending ? <TypingIndicator /> : null}
+        {sending ? (
+          <View className="bg-card border border-border rounded-lg rounded-bl-sm px-3 mb-4">
+            <WaitState
+              title="Looking for an answer"
+              slowAfterMs={8000}
+              slowMessage="This is taking longer than usual. You can keep waiting, or cancel and change your question."
+              actions={[{ label: "Cancel", icon: X, onPress: cancel }]}
+            />
+          </View>
+        ) : null}
+
+        {messages.length > 0 && !sending && !failedId && unasked.length > 0 ? (
+          <Disclosure title="More questions to ask">
+            {unasked.map((q) => (
+              <Question key={q} text={q} onPress={() => send(q)} />
+            ))}
+          </Disclosure>
+        ) : null}
       </ScrollView>
+
+      {/* Always on screen: an offline reply can't recognise an emergency. */}
+      <View className="flex-row items-center px-[16px] pt-2 border-t border-border">
+        <Text className="flex-1 mr-3 text-caption font-bold text-danger">Emergency? Call 999. Don't wait for a chat reply.</Text>
+        <Button
+          variant="destructive-outline"
+          size="sm"
+          icon={Phone}
+          onPress={callEmergency}
+          accessibilityLabel="Open the phone app with 999"
+        >
+          Phone
+        </Button>
+      </View>
 
       {/* Composer */}
       <View className="flex-row items-end px-[16px] pt-2" style={{ paddingBottom: 12 + space }}>
@@ -385,6 +373,7 @@ export default function Chat() {
           selectionColor={colors.primary}
           accessibilityLabel="Your question"
           multiline
+          maxLength={4000}
           className="flex-1 min-h-[52px] rounded-lg bg-card border border-input px-4 py-3 text-body text-foreground"
           style={{ maxHeight: 128, textAlignVertical: "center" }}
         />
@@ -394,7 +383,7 @@ export default function Chat() {
           accessibilityRole="button"
           accessibilityLabel="Send message"
           accessibilityState={{ disabled: !canSend }}
-          className={`h-12 w-12 ml-2 rounded-full items-center justify-center bg-primary ${
+          className={`h-12 w-12 ml-2 rounded-full items-center justify-center bg-primary active:opacity-70 ${
             canSend ? "" : "opacity-40"
           }`}
         >

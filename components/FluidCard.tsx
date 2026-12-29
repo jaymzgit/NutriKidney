@@ -57,7 +57,7 @@ export default function FluidCard({
       </View>
       <Text className={`text-caption mt-3 ${over ? "text-caution font-bold" : "text-muted-foreground"}`}>
         {over
-          ? "Over your fluid goal — check with your care team if you're unsure."
+          ? "Over your fluid goal. Check with your care team if you're unsure."
           : "Includes soup, tea, ice and jelly. Your care team sets your goal."}
       </Text>
       <View className="flex-row mt-4 -mx-1">

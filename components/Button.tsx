@@ -15,6 +15,8 @@ type Props = Omit<PressableProps, "children" | "style"> & {
   variant?: Variant;
   size?: "md" | "sm";
   loading?: boolean;
+  /** Said while loading, e.g. "Saving…". Keeps the button from going blank. */
+  loadingLabel?: string;
   icon?: LucideIcon;
   className?: string;
   textClassName?: string;
@@ -36,6 +38,7 @@ export default function Button({
   variant = "primary",
   size = "md",
   loading,
+  loadingLabel,
   disabled,
   icon: Icon,
   className = "",
@@ -59,13 +62,16 @@ export default function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       disabled={disabled || loading}
-      className={`${height} rounded-md flex-row items-center justify-center active:opacity-80 ${
+      className={`${height} rounded-md flex-row items-center justify-center active:opacity-80 active:scale-[0.98] ${
         v.container
       } ${disabled || loading ? "opacity-50" : ""} ${className}`}
       {...rest}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={iconColor} />
+        <View className="flex-row items-center justify-center">
+          <ActivityIndicator size="small" color={iconColor} />
+          {loadingLabel ? <Text className={`text-body font-bold ml-2 ${v.text}`}>{loadingLabel}</Text> : null}
+        </View>
       ) : typeof children === "string" ? (
         <View className="flex-row items-center justify-center">
           {Icon ? <Icon size={20} color={iconColor} /> : null}

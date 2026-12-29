@@ -12,6 +12,7 @@ export default function KidneyScoreHero({
   score,
   title,
   message,
+  detail,
   items,
   isUnknown,
 }: {
@@ -19,6 +20,8 @@ export default function KidneyScoreHero({
   score: number | null;
   title: string;
   message: string;
+  /** What to watch next, e.g. the nutrient nearest its limit. */
+  detail?: string;
   /** Clockwise from the top right. */
   items: [NutrientGridItem, NutrientGridItem, NutrientGridItem, NutrientGridItem];
   isUnknown: boolean;
@@ -49,10 +52,14 @@ export default function KidneyScoreHero({
     <View
       className="bg-hero rounded-lg p-4 mb-4"
       accessible
-      accessibilityLabel={`${title}. ${message} ${
+      accessibilityLabel={`${title}. ${message}. ${detail ? `${detail}. ` : ""}${
         score == null ? "No Kidney Score yet." : `Kidney Score ${score} out of 100.`
       } ${isUnknown ? "" : items.map((it, i) => `${it.label} ${Math.round(ratios[i] * 100)} percent of limit`).join(", ")}`}
     >
+      {/* The answer comes first, the plate shows why. */}
+      <Text className="text-title font-bold text-hero-foreground text-center">{title}</Text>
+      <Text className="text-body text-hero-foreground text-center mt-1 mb-4">{message}</Text>
+
       <View className="flex-row justify-between">
         {corner(3, false)}
         {corner(0, true)}
@@ -69,9 +76,7 @@ export default function KidneyScoreHero({
         {corner(2, false)}
         {corner(1, true)}
       </View>
-
-      <Text className="text-title font-bold text-hero-foreground text-center mt-5">{title}</Text>
-      <Text className="text-body text-hero-foreground text-center mt-1">{message}</Text>
+      {detail ? <Text className="text-body font-bold text-hero-foreground text-center mt-4">{detail}</Text> : null}
     </View>
   );
 }

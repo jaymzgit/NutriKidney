@@ -4,13 +4,15 @@
  * The suggestion picks, for each slot, the recipe with the best meal Kidney
  * Score against that slot's target. The patient can swap any slot.
  */
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect } from "expo-router";
 import { RECIPES, recipeById, type Recipe } from "@/data/recipes";
 import type { NutrientLimits } from "./ckdLimits";
 import { SLOTS, mealTargets, type KidneyTotals, type MealSlot } from "./mealTargets";
 import { kidneyScore } from "./gamification";
+import { useAuth } from "./AuthContext";
+import { checkRecipe } from "./allergies";
 import { pullSetting, pushSetting } from "./cloudSync";
 
 export type MealPlan = Record<MealSlot, string>;
@@ -32,13 +34,15 @@ export function optionsForSlot(slot: MealSlot, limits: NutrientLimits): Recipe[]
   );
 }
 
-export function suggestPlan(limits: NutrientLimits): MealPlan {
+/** Best fit per slot, passing over recipes that list a saved allergy when another one is available. */
+export function suggestPlan(limits: NutrientLimits, allergies?: string | null): MealPlan {
   // Avoid the same recipe for lunch and dinner.
   const used = new Set<string>();
   const plan = {} as MealPlan;
   for (const slot of SLOTS) {
     const opts = optionsForSlot(slot, limits);
-    const pick = opts.find((r) => !used.has(r.id)) ?? opts[0];
+    const clear = opts.filter((r) => !checkRecipe(allergies, r).hits.length);
+    const pick = clear.find((r) => !used.has(r.id)) ?? clear[0] ?? opts.find((r) => !used.has(r.id)) ?? opts[0];
     plan[slot] = pick.id;
     used.add(pick.id);
   }
@@ -65,6 +69,10 @@ export function planTotals(plan: MealPlan): KidneyTotals & { calories: number } 
 export function useMealPlan(userId: string | undefined, limits: NutrientLimits) {
   const [plan, setPlanState] = useState<MealPlan | null>(null);
   const [custom, setCustom] = useState(false);
+  const allergies = useAuth().user?.food_allergies;
+  // Always the latest, so a refocus after changing Settings uses the new stage and allergies.
+  const suggest = useRef(() => suggestPlan(limits, allergies));
+  suggest.current = () => suggestPlan(limits, allergies);
 
   useFocusEffect(
     useCallback(() => {
@@ -74,7 +82,7 @@ export function useMealPlan(userId: string | undefined, limits: NutrientLimits) 
           const isValid = (p: MealPlan | null | undefined): p is MealPlan =>
             !!p && SLOTS.every((s) => recipeById(p[s]));
           const saved = v ? (JSON.parse(v) as MealPlan) : null;
-          setPlanState(isValid(saved) ? saved : suggestPlan(limits));
+          setPlanState(isValid(saved) ? saved : suggest.current());
           setCustom(isValid(saved));
           const cloud = await pullSetting<MealPlan | null>(userId, "meal_plan", saved);
           if (isValid(cloud)) {
@@ -83,15 +91,14 @@ export function useMealPlan(userId: string | undefined, limits: NutrientLimits) 
             AsyncStorage.setItem(planKey(userId), JSON.stringify(cloud)).catch(() => {});
           }
         })
-        .catch(() => setPlanState(suggestPlan(limits)));
-      // limits is derived per render; stage/weight changes come with a refocus.
+        .catch(() => setPlanState((p) => p ?? suggest.current()));
     }, [userId])
   );
 
   const setSlot = useCallback(
     (slot: MealSlot, recipeId: string) => {
       setPlanState((p) => {
-        const next = { ...(p ?? suggestPlan(limits)), [slot]: recipeId };
+        const next = { ...(p ?? suggest.current()), [slot]: recipeId };
         if (userId) {
           AsyncStorage.setItem(planKey(userId), JSON.stringify(next)).catch(() => {});
           pushSetting(userId, "meal_plan", next);
@@ -100,18 +107,31 @@ export function useMealPlan(userId: string | undefined, limits: NutrientLimits) 
       });
       setCustom(true);
     },
-    [userId, limits]
+    [userId]
+  );
+
+  /** Put a whole plan back, for Undo. */
+  const restore = useCallback(
+    (next: MealPlan) => {
+      setPlanState(next);
+      setCustom(true);
+      if (userId) {
+        AsyncStorage.setItem(planKey(userId), JSON.stringify(next)).catch(() => {});
+        pushSetting(userId, "meal_plan", next);
+      }
+    },
+    [userId]
   );
 
   const reset = useCallback(() => {
-    const next = suggestPlan(limits);
+    const next = suggest.current();
     setPlanState(next);
     setCustom(false);
     if (userId) {
       AsyncStorage.removeItem(planKey(userId)).catch(() => {});
       pushSetting(userId, "meal_plan", null);
     }
-  }, [userId, limits]);
+  }, [userId]);
 
-  return { plan, custom, setSlot, reset };
+  return { plan, custom, setSlot, restore, reset };
 }

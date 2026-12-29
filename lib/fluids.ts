@@ -22,6 +22,14 @@ export function useFluids(userId: string | undefined) {
   const [entries, setEntries] = useState<number[]>([]);
   const [goal, setGoalState] = useState(DEFAULT_FLUID_GOAL_ML);
   const [day, setDay] = useState(() => dayKey(new Date()));
+  // Latest entries, so two quick taps both count.
+  const latest = useRef<number[]>([]);
+  /** Goes up on every tap, so a slower cloud answer can't replace a newer drink. */
+  const edits = useRef(0);
+  const show = useCallback((list: number[]) => {
+    latest.current = list;
+    setEntries(list);
+  }, []);
 
   // Reload on focus: another screen may have changed the goal, or the day rolled over.
   useFocusEffect(
@@ -29,20 +37,21 @@ export function useFluids(userId: string | undefined) {
       if (!userId) return;
       const today = dayKey(new Date());
       setDay(today);
+      const before = edits.current;
       AsyncStorage.multiGet([entriesKey(userId, today), goalKey(userId)])
         .then(async ([[, e], [, g]]) => {
           const localEntries: number[] = e ? JSON.parse(e) : [];
           const n = Number(g);
           const localGoal = g && n > 0 ? n : DEFAULT_FLUID_GOAL_ML;
-          setEntries(localEntries);
+          if (edits.current === before) show(localEntries);
           setGoalState(localGoal);
           // Cloud copy (another phone, or a reinstall) replaces it unless local is unsynced.
           const [cloudEntries, cloudGoal] = await Promise.all([
             pullFluids(userId, today, localEntries),
             pullSetting<number>(userId, "fluid_goal_ml", localGoal),
           ]);
-          if (cloudEntries) {
-            setEntries(cloudEntries);
+          if (cloudEntries && edits.current === before) {
+            show(cloudEntries);
             AsyncStorage.setItem(entriesKey(userId, today), JSON.stringify(cloudEntries)).catch(() => {});
           }
           if (cloudGoal && cloudGoal > 0) {
@@ -51,22 +60,23 @@ export function useFluids(userId: string | undefined) {
           }
         })
         .catch(() => {});
-    }, [userId])
+    }, [userId, show])
   );
 
   const save = useCallback(
     (next: number[]) => {
-      setEntries(next);
+      edits.current++;
+      show(next);
       if (userId) {
         AsyncStorage.setItem(entriesKey(userId, day), JSON.stringify(next)).catch(() => {});
         pushFluids(userId, day, next);
       }
     },
-    [userId, day]
+    [userId, day, show]
   );
 
-  const add = useCallback((ml: number) => save([...entries, ml]), [entries, save]);
-  const undo = useCallback(() => save(entries.slice(0, -1)), [entries, save]);
+  const add = useCallback((ml: number) => save([...latest.current, ml]), [save]);
+  const undo = useCallback(() => save(latest.current.slice(0, -1)), [save]);
 
   // Debounced: the goal ruler emits every 100 mL notch while dragging.
   const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);

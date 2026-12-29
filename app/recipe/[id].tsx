@@ -9,6 +9,8 @@ import SectionTitle from "@/components/SectionTitle";
 import Chip from "@/components/Chip";
 import EmptyState from "@/components/EmptyState";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
+import AllergyNotice from "@/components/AllergyNotice";
+import { checkRecipe } from "@/lib/allergies";
 import RecipeFit from "@/components/RecipeFit";
 import { useAuth } from "@/lib/AuthContext";
 import { getLimitsForStage } from "@/lib/ckdLimits";
@@ -30,7 +32,10 @@ export default function RecipeDetail() {
   if (!recipe) {
     return (
       <Screen header={<ScreenHeader title="Recipe" onBack={() => router.back()} />}>
-        <EmptyState icon={ChefHat} title="Recipe not found" />
+        <EmptyState icon={ChefHat} title="Recipe not found"
+          message="It may have been removed."
+          action={{ label: "See all recipes", onPress: () => router.replace("/recipes") }}
+        />
       </Screen>
     );
   }
@@ -48,6 +53,7 @@ export default function RecipeDetail() {
       header={<ScreenHeader title={recipe.title} subtitle={`${recipe.minutes} min · ${recipe.servings} serving${recipe.servings > 1 ? "s" : ""}`} onBack={() => router.back()} />}
     >
       <MedicalDisclaimer />
+      <AllergyNotice check={checkRecipe(user?.food_allergies, recipe)} />
 
       <Text className="text-body text-foreground mb-4">{recipe.summary}</Text>
 
@@ -105,7 +111,7 @@ export default function RecipeDetail() {
 
       <View className="bg-primary-soft rounded-md p-4">
         <View className="flex-row items-center mb-2">
-                    <Text className="text-body font-bold text-primary">Why it's kidney-friendly</Text>
+          <Text className="text-body font-bold text-primary">Why it's kidney-friendly</Text>
         </View>
         {recipe.kidneyTips.map((t) => (
           <Text key={t} className="text-caption text-foreground mb-1">• {t}</Text>

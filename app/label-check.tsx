@@ -1,15 +1,15 @@
-import { useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { Text } from "react-native";
 import { useRouter } from "expo-router";
 import { CheckCircle2, ScanText } from "lucide-react-native";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
-import SectionTitle from "@/components/SectionTitle";
 import Banner from "@/components/Banner";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
-import { useTheme } from "@/lib/theme";
+import TextField from "@/components/TextField";
+import { markAdditiveCodes, parseIngredients } from "@/components/labelText";
 import { CATEGORY_ADVICE, findAdditives, type AdditiveCategory } from "@/lib/additives";
+import { useField } from "@/lib/useField";
 
 const CAT: Record<AdditiveCategory, { label: string; tone: "danger" | "caution" | "info" }> = {
   phosphate: { label: "Phosphate additives", tone: "danger" },
@@ -19,9 +19,8 @@ const CAT: Record<AdditiveCategory, { label: string; tone: "danger" | "caution" 
 
 export default function LabelCheck() {
   const router = useRouter();
-  const { colors } = useTheme();
-  const [text, setText] = useState("");
-  const hits = text.trim().length > 2 ? findAdditives(text) : [];
+  const ingredients = useField(parseIngredients);
+  const hits = ingredients.value ? findAdditives(markAdditiveCodes(ingredients.value)) : [];
   const cats = (Object.keys(CAT) as AdditiveCategory[]).filter((c) => hits.some((h) => h.category === c));
 
   return (
@@ -29,24 +28,22 @@ export default function LabelCheck() {
       <MedicalDisclaimer />
 
       <Card className="mb-4">
-        <SectionTitle title="Ingredients" />
-        <TextInput
-          value={text}
-          onChangeText={setText}
+        <TextField
+          label="Ingredients"
+          {...ingredients.props}
           placeholder="Type or paste the ingredients list, e.g. chicken, water, salt, sodium tripolyphosphate (INS 451)…"
-          placeholderTextColor={colors.mutedForeground}
-          selectionColor={colors.primary}
-          multiline
           accessibilityLabel="Ingredients list"
-          className="min-h-[120px] rounded-sm border border-input px-4 py-3 text-body text-foreground mb-3"
-          style={{ textAlignVertical: "top" }}
+          autoCorrect={false}
+          multiline
+          style={{ minHeight: 120, textAlignVertical: "top" }}
+          containerClassName="mb-3"
         />
         <Text className="text-caption text-muted-foreground">
           Always compare with the packet.
         </Text>
       </Card>
 
-      {text.trim().length > 2 ? (
+      {ingredients.valid ? (
         hits.length === 0 ? (
           <Banner tone="success" icon={CheckCircle2} title="No phosphate or potassium additives found" message="Still check the sodium and potassium per serving on the nutrition table." />
         ) : (
@@ -61,7 +58,6 @@ export default function LabelCheck() {
           ))
         )
       ) : null}
-
     </Screen>
   );
 }

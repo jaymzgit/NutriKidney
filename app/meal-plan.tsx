@@ -8,7 +8,10 @@ import Card from "@/components/Card";
 import SectionTitle from "@/components/SectionTitle";
 import Button from "@/components/Button";
 import Banner from "@/components/Banner";
-import LoadingState from "@/components/LoadingState";
+import Skeleton, { Bone } from "@/components/Skeleton";
+import { AllergyListNote, AllergyTag } from "@/components/AllergyNotice";
+import { useToast } from "@/components/Toast";
+import { checkAllergies, checkRecipe } from "@/lib/allergies";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import IconSpot, { SLOT_TONE } from "@/components/IconSpot";
 import RecipeFit from "@/components/RecipeFit";
@@ -25,25 +28,43 @@ export default function MealPlanScreen() {
   const { colors } = useTheme();
   const { user } = useAuth();
   const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg, user?.has_diabetes);
-  const { plan, custom, setSlot, reset } = useMealPlan(user?.id, limits);
+  const { plan, custom, setSlot, restore, reset } = useMealPlan(user?.id, limits);
+  const toast = useToast();
+  const allergies = user?.food_allergies;
   const [swapping, setSwapping] = useState<MealSlot | null>(null);
 
   if (!plan) {
     return (
       <Screen header={<ScreenHeader title="My meal plan" onBack={() => router.back()} />}>
-        <LoadingState label="Building your plan…" />
+        <MedicalDisclaimer />
+        <Skeleton label="Loading your meal plan">
+          <Bone className="h-[232px] w-full rounded-md mb-4" />
+          {SLOTS.map((s) => (
+            <View key={s} className="bg-card rounded-md border border-border p-5 mb-4">
+              <View className="flex-row items-center">
+                <Bone className="h-10 w-10" />
+                <View className="flex-1 mx-3">
+                  <Bone className="h-4 w-1/4" />
+                  <Bone className="h-5 w-3/4 mt-2" />
+                </View>
+              </View>
+              <Bone className="h-12 w-full rounded-md mt-4" />
+            </View>
+          ))}
+        </Skeleton>
       </Screen>
     );
   }
 
   const totals = planTotals(plan);
+  const undoTo = custom ? () => restore(plan) : reset;
 
   return (
     <Screen
       header={
         <ScreenHeader
           title="My meal plan"
-          subtitle={custom ? "Your own plan — change any meal" : "Suggested for your limits — change any meal"}
+          subtitle={custom ? "Your own plan. Change any meal." : "Suggested for your limits. Change any meal."}
           onBack={() => router.back()}
         />
       }
@@ -53,6 +74,8 @@ export default function MealPlanScreen() {
       {!user?.ckd_stage ? (
         <Banner tone="info" title="Set your CKD stage" message="Plans are matched to the limits for your stage." onPress={() => router.navigate("/settings?tab=health")} />
       ) : null}
+
+      <AllergyListNote {...checkAllergies(allergies, [])} />
 
       {/* Plan totals vs daily limits */}
       <Card className="mb-4">
@@ -71,7 +94,7 @@ export default function MealPlanScreen() {
           );
         })}
         <Text className="text-caption text-muted-foreground mt-2">
-          Calories may be low for your needs — add extra rice, bread or noodles if your dietitian advises.
+          Calories may be low for your needs. Add extra rice, bread or noodles if your dietitian advises.
         </Text>
       </Card>
 
@@ -84,6 +107,7 @@ export default function MealPlanScreen() {
             <Pressable
               onPress={() => router.push({ pathname: "/recipe/[id]", params: { id: r.id } })}
               accessibilityRole="link"
+              accessibilityHint="Opens the recipe"
               className="flex-row items-center active:opacity-70"
             >
               <IconSpot icon={Utensils} tone={SLOT_TONE[slot]} />
@@ -94,10 +118,11 @@ export default function MealPlanScreen() {
               <ChevronRight size={20} color={colors.mutedForeground} />
             </Pressable>
             {user?.ckd_stage ? <RecipeFit recipe={r} limits={limits} slot={slot} className="mt-2" /> : null}
+            <AllergyTag check={checkRecipe(allergies, r)} className="mt-2" />
             <View className="flex-row mt-3 -mx-1">
               <View className="flex-1 mx-1">
                 <Button size="sm" variant="outline" icon={Repeat} onPress={() => setSwapping(open ? null : slot)}>
-                  {open ? "Close" : "Swap"}
+                  {open ? "Close" : `Change ${SLOT_LABEL[slot].toLowerCase()}`}
                 </Button>
               </View>
             </View>
@@ -107,8 +132,10 @@ export default function MealPlanScreen() {
                   <Pressable
                     key={o.id}
                     onPress={() => {
-                      setSlot(slot, o.id);
                       setSwapping(null);
+                      if (o.id === r.id) return;
+                      setSlot(slot, o.id);
+                      toast(`${SLOT_LABEL[slot]} changed`, "success", { action: { label: "Undo", onPress: undoTo }, durationMs: 5000 });
                     }}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: o.id === r.id }}
@@ -118,6 +145,7 @@ export default function MealPlanScreen() {
                   >
                     <Text className="text-body font-bold text-foreground">{o.title}</Text>
                     {user?.ckd_stage ? <RecipeFit recipe={o} limits={limits} slot={slot} className="mt-1" /> : null}
+                    <AllergyTag check={checkRecipe(allergies, o)} className="mt-1" />
                   </Pressable>
                 ))}
               </View>
@@ -127,7 +155,12 @@ export default function MealPlanScreen() {
       })}
 
       {custom ? (
-        <Button variant="ghost" icon={RefreshCw} onPress={reset}>
+        <Button variant="ghost" icon={RefreshCw}
+          onPress={() => {
+            reset();
+            toast("Suggested plan is back", "success", { action: { label: "Undo", onPress: () => restore(plan) }, durationMs: 5000 });
+          }}
+        >
           Go back to the suggested plan
         </Button>
       ) : null}

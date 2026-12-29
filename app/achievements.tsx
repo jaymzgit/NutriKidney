@@ -6,6 +6,9 @@ import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
+import Skeleton, { Bone } from "@/components/Skeleton";
+import ErrorState from "@/components/ErrorState";
+import RefreshNote from "@/components/RefreshNote";
 import { useTheme } from "@/lib/theme";
 import { useAuth } from "@/lib/AuthContext";
 import { useMeals } from "@/lib/useMeals";
@@ -17,7 +20,7 @@ export default function Achievements() {
   const router = useRouter();
   const { colors } = useTheme();
   const { user } = useAuth();
-  const { meals } = useMeals();
+  const { meals, loading, refreshing, error, hasData, refetch } = useMeals();
   const hasStage = !!user?.ckd_stage;
   const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg, user?.has_diabetes);
 
@@ -39,13 +42,31 @@ export default function Achievements() {
       header={
         <ScreenHeader
           title="Achievements"
-          subtitle={`${earned} of ${badges.length} badges earned`}
+          subtitle={hasData ? `${earned} of ${badges.length} badges earned` : undefined}
           onBack={() => router.back()}
         />
       }
     >
       <MedicalDisclaimer />
 
+      {loading ? (
+        <Skeleton label="Loading your achievements">
+          <Bone className="h-[196px] w-full rounded-md mb-4" />
+          <View className="flex-row flex-wrap -mx-1">
+            {[0, 1, 2, 3].map((i) => (
+              <View key={i} className="w-1/2 p-1">
+                <Bone className="h-[200px] w-full rounded-md" />
+              </View>
+            ))}
+          </View>
+        </Skeleton>
+      ) : !hasData ? (
+        <Card>
+          <ErrorState title="Couldn't load your achievements" onRetry={refetch} />
+        </Card>
+      ) : (
+      <>
+      {error ? <RefreshNote onRetry={refetch} busy={refreshing} /> : null}
       <Card className="mb-4">
         <Text className="text-caption text-muted-foreground">Level {lvl.level}</Text>
         <Text className="text-title font-bold text-foreground">{lvl.name}</Text>
@@ -105,6 +126,8 @@ export default function Achievements() {
           );
         })}
       </View>
+      </>
+      )}
     </Screen>
   );
 }
