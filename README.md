@@ -1,7 +1,10 @@
 <a id="readme-top"></a>
 
 <p align="center">
-  <img src="assets/icon.png" alt="NutriKidney logo" width="112" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/wordmark-dark.svg" />
+    <img src="assets/brand/wordmark.svg" alt="NutriKidney logo" width="360" />
+  </picture>
 </p>
 
 <h1 align="center">NutriKidney</h1>
@@ -40,7 +43,7 @@ People with CKD have to watch their potassium, phosphorus, sodium and protein, b
   <tr>
     <td align="center" width="33%"><img alt="Home screen with a Kidney Score of 100 and a plate ring and bars for sodium, potassium, phosphorus and protein" src="docs/screenshots/home.jpg" /></td>
     <td align="center" width="33%"><img alt="Review screen with a box around a detected roti canai, 95% confidence, and a button to log the meal" src="docs/screenshots/review.jpg" /></td>
-    <td align="center" width="33%"><img alt="Home screen warning that sodium is at 113% of the daily limit" src="docs/screenshots/limits.jpg" /></td>
+    <td align="center" width="33%"><img alt="Home screen warning that sodium is at 109% of the daily limit" src="docs/screenshots/limits.jpg" /></td>
   </tr>
   <tr>
     <td align="center"><sub><b>Home</b><br />today against your limits</sub></td>
@@ -48,7 +51,7 @@ People with CKD have to watch their potassium, phosphorus, sodium and protein, b
     <td align="center"><sub><b>Warning</b><br />when a limit is passed</sub></td>
   </tr>
   <tr>
-    <td align="center"><img alt="Nutrient alert showing sodium about 300 mg over the limit, the food that caused it, and a suggested swap" src="docs/screenshots/alerts.jpg" /></td>
+    <td align="center"><img alt="Nutrient alert showing sodium about 220 mg over the limit, the food that caused it, and a suggested swap" src="docs/screenshots/alerts.jpg" /></td>
     <td align="center"><img alt="Chatbot explaining how to lower potassium in vegetables, with numbered sources" src="docs/screenshots/chat.jpg" /></td>
     <td align="center"><img alt="Meal history grouped by day, with daily nutrient totals" src="docs/screenshots/history.jpg" /></td>
   </tr>
@@ -264,6 +267,8 @@ eas build --platform android --profile preview
 <details>
 <summary><b>Host the backend on Hugging Face Spaces</b></summary>
 <br />
+
+New Docker Spaces need a [Hugging Face PRO](https://huggingface.co/pricing) subscription. The Space is public, but `.env` is never uploaded.
 
 ```bash
 uvx --from huggingface_hub hf auth login

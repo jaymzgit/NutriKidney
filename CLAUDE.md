@@ -84,7 +84,6 @@ Two apps in one repo:
 | expo-image-manipulator | ~14.0.8 | Image resize for model input (640×640) |
 | expo-web-browser | ~15.0.11 | Google OAuth redirect |
 | expo-linking | ~8.0.12 | Deep link handling (nutrikidney://auth-callback) |
-| expo-auth-session | ~7.0.11 | OAuth session management |
 | expo-dev-client | ~6.0.21 | Custom dev client (required for native modules) |
 | expo-system-ui | ~6.0.9 | System UI style configuration |
 | react-native-reanimated | ~4.1.1 | Animations |
@@ -100,7 +99,7 @@ Two apps in one repo:
 | expo-status-bar | ~3.0.9 | Status bar styling |
 | expo-crypto | ~15.0.9 | Crypto utilities |
 | @react-native-community/netinfo | 11.4.1 | Online/offline detection for the meal queue |
-| expo-blur | ~15.0.8 | Frosted floating tab bar (native: needs a new build) |
+| expo-build-properties | ~1.0.10 | Android code and resource shrinking (R8) in release builds |
 | expo-font, @expo-google-fonts/figtree | ~14.0.12, ^0.4.1 | Figtree typeface |
 | expo-print | ~15.0.8 | HTML → PDF doctor report |
 | expo-sharing | ~14.0.8 | Share the PDF report |
@@ -136,6 +135,7 @@ Two apps in one repo:
 ```
 app/                          # Expo Router screens (file-based routing)
   _layout.tsx                 # Root navigator + AuthGate (redirects based on auth state)
+  welcome.tsx                 # Asked once: health profile for people who joined with Google (skippable)
   alerts.tsx                  # Nutrient alerts full page (exceeded limits + swap suggestions)
   streak.tsx                  # Logging streak calendar
   achievements.tsx            # Level, XP and badges (derived from meals — lib/gamification.ts)
@@ -147,13 +147,14 @@ app/                          # Expo Router screens (file-based routing)
   (auth)/                     # Unauthenticated screens
     _layout.tsx               # Stack navigator, headerShown: false
     login.tsx                 # Email/password + Google OAuth
-    register.tsx              # 4-step registration (account → about → health → lifestyle)
+    register.tsx              # 5-step registration (account → about → health → lifestyle → check answers)
+    auth-callback.tsx         # Where Google sends the user back (nutrikidney://auth-callback)
     forgot-password.tsx       # Password reset request
     reset-password.tsx        # New password entry (from email link)
   (tabs)/                     # Main app (authenticated)
     _layout.tsx               # Tabs + TabBarContext; bar itself is components/FloatingTabBar.tsx
     index.tsx                 # Dashboard — day plate, nutrient rows, quests, fluids, today's meals
-    scan.tsx                  # Meal logging — Scan (camera + YOLO) and Manual (search) modes
+    scan.tsx                  # Meal logging shell; camera, search, cart and review live in components/scan/
     history.tsx               # Meal history grouped by date, daily totals, expandable cards, pull-to-refresh
     chat.tsx                  # CKD diet assistant chat — MOCK backend
     profile.tsx               # Search bar (lib/appSearch.ts), hero + XP, body stats, weight chart, plan, settings links
@@ -165,7 +166,11 @@ lib/                          # Shared utilities (imported via @/lib/*)
   yolo.ts                     # On-device YOLO26 TFLite inference pipeline
   foodDb.ts                   # Local food database — exact class match, manual search, nutrient scaling
   ckdLimits.ts                # CKD nutrient limits engine (KDOQI guidelines)
-  useMeals.ts                 # Hook: fetches /logs/meals, returns { meals, loading, refetch }
+  useMeals.ts                 # Hook over mealsStore.ts: shared, optimistic list of meals
+  queueCore.ts                # Pure offline-queue rules (used by offlineQueue.tsx)
+  parseInput.ts / useField.ts # Tolerant input parsing and inline validation for forms
+  authLink.ts                 # Reads Google and password-reset links (PKCE code or tokens)
+  allergies.ts / textMatch.ts # Allergy warnings in recipe text (warns only, never says safe); forgiving search
   useNutrientAlerts.ts        # Hook: compares today's real meals to CKD limits, returns alerts
   mealsRepo.ts                # Direct Supabase client for meal CRUD (createMeal, deleteMeal)
   riskEngine.js               # getRiskLevel() — safe/caution/danger based on % of limits
@@ -191,9 +196,10 @@ components/                   # Reusable UI components
   KeyboardAvoider.tsx         # Keeps inputs above the keyboard — used by Screen, AuthLayout, register
   Button.tsx                  # Variants: primary/outline/ghost/destructive-outline
   TextField.tsx               # Label + icon + optional right slot text input
-  ScrollPicker.tsx            # Numeric picker — tap-to-unlock, snap scroll to select
+  Skeleton.tsx / WaitState.tsx / Disclosure.tsx # Loading shapes, named waits with a way out, show-more sections
+  auth/ profile/ scan/ settings/ # Pieces of the matching screens
   NutrientGrid.tsx            # Home: one row per nutrient Na/K/P/protein (amount, bar, status icon + word)
-  FloatingTabBar.tsx          # Floating frosted pill (expo-blur), icons + labels, green Log button
+  FloatingTabBar.tsx          # Floating pill, icons + labels, green Log button
   Plate.tsx                   # Day plate (rim quarter per nutrient), MealPlate (photo + status rim), levelForRatio()
   NutrientAlert.tsx           # Red alert card (excess amount, offending food, swap suggestion)
   MedicalDisclaimer.tsx       # Collapsible "This is an assistant, not medical advice" — top of every screen
@@ -222,12 +228,15 @@ backend/                      # FastAPI service
     rag.py                    # POST /rag/query (eval/debug retrieval), GET /rag/status
     recipes.py                # POST /recipes/import — schema.org Recipe JSON-LD from a URL (SSRF-guarded)
   detector.py                 # Server copy of the lib/yolo.ts pipeline (LiteRT) — keep constants in sync
+  cache.py                    # Cache + per-user rate limits + job state: Redis when REDIS_URL is set, else in-process
+  jobs.py                     # Background jobs with polling (recipe import); not durable. Contract in backend/README.md
+  loadtest/                   # Load test with stubbed Supabase and LLM; results in loadtest/README.md
   rag/guardrails.py           # Pre-LLM classifier: emergency / injection / dosing / diagnosis / off-topic; fixed replies for greetings and app how-to
   rag/answer.py               # Structured-output prompt + validator ("no citation → no claim"); `off_topic` flag catches off-topic questions the rules let through
   rag/retrieval.py            # search_query() (drops "with ckd stage 3", translates common Malay diet words) → BM25 + pgvector fusion, fastembed cross-encoder rerank
   rag/ingest_foods.py         # One kb chunk per food_db.json entry
   rag/migrations/002_metadata.sql  # kb_chunks doc_id/section/verification_note
-  migrations/                 # 002 user_fluids + user_settings — run in Supabase SQL editor
+  migrations/                 # 002 user_fluids + user_settings, 004 indexes + RLS (not yet run on the live project) — run in Supabase SQL editor. schema.sql is for a NEW project only: it drops tables
   tests/                      # unittest suites (no pytest)
   eval/redteam/               # 43 guardrail prompts; `python -m eval.redteam` (`--prompts scope_prompts.json`: 50 off-topic / unlisted-food prompts, needs --live to be meaningful)
   eval/fresh_questions.jsonl  # 20 unseen questions for the claim check; used once on 2026-12-23, write new ones after any chatbot change
@@ -265,7 +274,7 @@ npx expo prebuild              # generate native android/ios projects (required 
 npx expo run:android           # local APK build + install (requires Android SDK locally)
 ```
 
-No test runner, linter, or formatter configured. Don't invent commands.
+`npm run typecheck` runs tsc. `npm test` runs `tests/*.test.mjs` in plain Node, so only pure `lib/` logic can be tested there. No linter or formatter.
 
 ## Building the APK (EAS Build)
 
@@ -303,12 +312,20 @@ What happens:
 
 First build generates an Android Keystore automatically (stored on EAS servers). Subsequent builds reuse it.
 
+### Keeping the app small and quick
+- `babel.config.js` points each `lucide-react-native` import at its own icon file. Without it all 1,700 icons are bundled.
+- Release builds use R8 and resource shrinking (`expo-build-properties` in `app.json`). A new native library may need a keep rule there, so open a real release build after adding one.
+- `preview` builds for arm64 phones only. `production` also builds armeabi-v7a, and Google Play sends each phone its own part.
+- `plugins/withoutBarcodeScanner.js` leaves out Google's barcode scanner, which expo-camera bundles and this app never uses.
+- Do not turn on Metro `inlineRequires`: Worklets then fails and the sign-up screen is blank.
+
 ### Build profiles explained (`eas.json`)
 
 | Profile | `distribution` | Purpose |
 |---------|----------------|---------|
 | `development` | `internal` | Dev client with Metro connection. For active development. |
 | `preview` | `internal` | Standalone APK for testing. No Metro needed. |
+| `emulator` | `internal` | Same as preview, for an x86_64 Android emulator. |
 | `production` | Play Store | Signed AAB for Google Play submission. Auto-increments `versionCode`. |
 
 ### Common commands
@@ -394,17 +411,17 @@ End-to-end: Camera → YOLO26 → Food DB match → Portion estimation → Revie
 
 1. **Model loading** (`lib/yolo.ts`): `loadModel()` lazy-loads `assets/models/food_detect.tflite` via `react-native-fast-tflite`. Called once on scan screen mount. Requires custom dev client (APK), not Expo Go.
 
-2. **Image capture** (`app/(tabs)/scan.tsx`): CameraView or ImagePicker captures photo. URI passed to `detectFood()`.
+2. **Image capture** (`components/scan/CameraScreen.tsx`, `useMealScan.ts`): CameraView or ImagePicker captures photo. URI passed to `detectFood()`.
 
 3. **Preprocessing** (`lib/yolo.ts` → `preprocessImage`): Resize to 640×640 via expo-image-manipulator → fetch URI as ArrayBuffer → decode JPEG via `jpeg-js` → convert to NHWC Float32Array normalized [0,1] (R,G,B interleaved per pixel).
 
-4. **Inference** (`lib/yolo.ts` → `detectFood`): Runs TFLite model synchronously via `model.runSync()`. Output tensor shape: `[1, max_dets, 6]` — NMS output format `[x1, y1, x2, y2, score, class_idx]`, coordinates normalized to [0,1].
+4. **Inference** (`lib/yolo.ts` → `detectFood`): Runs the TFLite model with `await model.run()`, one at a time. Do not use `runSync`: it freezes the screen, so Cancel can't be pressed. Output tensor shape: `[1, max_dets, 6]` — NMS output format `[x1, y1, x2, y2, score, class_idx]`, coordinates normalized to [0,1].
 
 5. **Post-processing** (`lib/yolo.ts` → `postProcess`): Reads the exported model's input/output shapes at load time (NCHW or NHWC, 640 or 800 input, NMS `[1, N, 6]` or raw `[1, 4+C, anchors]`). Applies confidence threshold (0.25), reverses the letterbox, and runs Non-Maximum Suppression (IoU threshold 0.3). `CLASS_NAMES` array (37 Malaysian foods, model order) must match the model's training class order and `food_db.json` `class_label` values.
 
 6. **Food DB cross-reference** (`lib/foodDb.ts` → `matchFood`): Exact match of the detector's `className` to a `class_label` (case, `-` and `_` ignored). There is no fuzzy or vector matching, so a scanned dish can never take another dish's nutrients; an unknown class is dropped, as on the server.
 
-7. **Portion estimation** (`app/(tabs)/scan.tsx`): Bounding box area as proxy for portion size:
+7. **Portion estimation** (`components/scan/`): Bounding box area as proxy for portion size:
    ```
    areaFraction = (bbox.width × bbox.height) / (imageWidth × imageHeight)
    portionScale = clamp(0.5, areaFraction / food.ref_area, 2.0)
@@ -414,7 +431,7 @@ End-to-end: Camera → YOLO26 → Food DB match → Portion estimation → Revie
 
 8. **Nutrient scaling** (`lib/foodDb.ts` → `scaleFood`): All 7 nutrients (calories, K, P, Na, protein, carbs, fat) scale linearly: `scaled = base × (estimatedPortion / food.portion_g)`.
 
-9. **Review screen** (`app/(tabs)/scan.tsx`): Shows captured image with colored bounding box overlays (absolutely-positioned Views). Per-item cards show portion ±5g adjustment, 7-nutrient grid. User can add/remove items before logging; "Missing a food?" searches the 37 dishes (`added: true`, no confidence shown). A photo with no detections also opens this screen.
+9. **Review screen** (`components/scan/ReviewScreen.tsx`): Shows captured image with colored bounding box overlays (absolutely-positioned Views). Per-item cards show portion ±5g adjustment, 7-nutrient grid. User can add/remove items before logging; "Missing a food?" searches the 37 dishes (`added: true`, no confidence shown). A photo with no detections also opens this screen.
 
 10. **Logging**: Cart submitted via `createMeal()` in `lib/mealsRepo.ts` (direct Supabase client, bypasses FastAPI). Scan photo URI persisted to AsyncStorage keyed by `meal_photo_${mealId}`.
 
@@ -422,7 +439,7 @@ End-to-end: Camera → YOLO26 → Food DB match → Portion estimation → Revie
 
 ### Manual search flow
 
-`app/(tabs)/scan.tsx` Manual mode → `searchFoods()` from `lib/foodDb.ts` → word search (every typed word must appear in the name or an alias) in `food_db.json` → results displayed → tap to add to cart with default portion → adjust → log. Fully offline, no backend call.
+`components/scan/FoodSearch.tsx` → `searchFoods()` from `lib/foodDb.ts` → word search (every typed word must appear in the name or an alias) in `food_db.json` → results displayed → tap to add to cart with default portion → adjust → log. Fully offline, no backend call.
 
 ### Food database
 
@@ -480,11 +497,12 @@ print(YOLO("best.pt").names)
 
 ### Registration flow
 
-`app/(auth)/register.tsx` — 4-step wizard:
-1. **Account**: email, password, confirm password → `supabase.auth.signUp()`
-2. **About You**: age (ScrollPicker), gender (toggle), weight (ScrollPicker, kg), height (ScrollPicker, cm)
-3. **Health**: CKD stage (1–5 selector), diabetes (toggle), hypertension (toggle), eGFR (optional)
-4. **Lifestyle**: activity level (selector), dietary preference (selector), allergies (multi-select)
+`app/(auth)/register.tsx` — 5-step wizard:
+1. **Account**: name (optional), email, password (8+ characters), confirm password
+2. **About You**: age, gender, weight (kg), height (cm), all optional
+3. **Health**: CKD stage (1–5 selector), diabetes and hypertension (yes / no / blank), eGFR (optional)
+4. **Lifestyle**: activity level (selector), dietary preference (selector), allergies
+5. **Check your answers** → `supabase.auth.signUp()`
 
 All health/lifestyle data stored as `user_metadata` on the Supabase auth user.
 
@@ -497,12 +515,12 @@ All health/lifestyle data stored as `user_metadata` on the Supabase auth user.
 - `tsconfig.json` intentionally omits `baseUrl` (deprecated in TS 7); `paths` resolve relative to the tsconfig directory.
 - `food_db.json` is shared between frontend (bundled at build time) and backend (loaded at runtime). Changes require both a Metro restart and backend restart to take effect.
 - `CLASS_NAMES` in `lib/yolo.ts` (37 classes, model order): Ang Ku Kueh, Apam Balik, Bak Kut Teh, Cendol, Char Kway Teow, Chee Cheong Fun, Chicken Rice, Chicken-Rendang, Chili Pan Mee, Fish-Soup, Fried-Chicken, Fried-Rice, Hokkien-Mee, Karipap, Lo-Mein, Mee Goreng, Mee-Rebus, Mee-Siam, Murtabak, Nasi Briyani, Nasi Kerabu, Nasi Lemak, Pisang Goreng, Popiah, Porridge, Prawn-Noodle, Roti Canai, Roti Jala, Sarawak Laksa, Satay, Soto, Sweet And Sour Pork, Tepung Pelita, Tom Yum, Wantan Mee, kaya toast, ondeh-ondeh. Must match exact training class order — mismatch = wrong food labels. The model's `metadata.json` (the .tflite is a zip) holds the authoritative `names`.
-- `ScrollPicker` (register) is tap-to-unlock; Profile body stats use `WheelPicker`, which only opens after tapping a tile — both prevent accidental changes while scrolling.
+- Profile body stats use `WheelPicker`, which only opens after tapping a tile, to prevent accidental changes while scrolling.
 
 ## Offline, sync and storage
 
 - **Meals**: always logged through `useOfflineSync().logMeal()` (`lib/offlineQueue.tsx`) — client UUID, AsyncStorage queue per user when offline, FIFO flush on reconnect/foreground with capped backoff. `createMeal` is idempotent by id. Queued meals show as "Waiting to sync".
-- **Call 999** (chat emergency reply): demo build shows an alert and never dials; restore `tel:999` in `app/(tabs)/chat.tsx` before real use.
+- **Call 999** (chat emergency reply): opens the phone's dialler with 999 filled in, only after a tap. It never places the call itself. Warn demo testers.
 - **Chat** (`mocks/chat.ts`, name kept for history): real `POST /chat`; caches the last 5 answers (questions without digits only) for offline; canned replies as last resort.
 - **Fluids, meal plan, imported recipes**: phone first, mirrored to `user_fluids` / `user_settings` by `lib/cloudSync.ts` when the 002 migration has been run.
 

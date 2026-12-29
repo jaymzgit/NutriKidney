@@ -99,6 +99,20 @@ The safety rules in `rag/guardrails.py` run on every message before the cache. R
 
 After `python -m rag.ingest` or `rag.ingest_foods`, every server notices the new knowledge base within 60 seconds and stops using the old answers. A manual `UPDATE` on `kb_chunks` in SQL is not noticed: restart the servers.
 
+### Run Redis on your computer
+
+Needs Docker. Redis is optional: the backend works without it.
+
+```bash
+docker run -d --name nutrikidney-redis -p 127.0.0.1:6379:6379 redis:7-alpine   # first time only
+docker start nutrikidney-redis                                                # after a restart
+docker exec nutrikidney-redis redis-cli ping                                  # answers PONG
+```
+
+Add `REDIS_URL=redis://localhost:6379/0` to the `.env` file in the repo root and restart the backend. `http://localhost:8000/health` then shows `"cache":"redis"`. Remove the line to go back to process memory.
+
+On a cloud host, use a hosted Redis and set its `rediss://` address as the `REDIS_URL` secret.
+
 ## More than one server
 
 ```bash
