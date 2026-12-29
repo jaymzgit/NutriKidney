@@ -3,7 +3,7 @@
  * Bypasses backend — relies on RLS policies on meal_logs / meal_items.
  */
 
-import { supabase } from "./supabase";
+import { readSavedSession, supabase } from "./supabase";
 
 export type NewMealItem = {
   food_name: string;
@@ -94,8 +94,7 @@ async function uploadMealPhoto(
 
 /** Signed-in user id from the local session (works offline, unlike getUser()). */
 export async function currentUserId(): Promise<string> {
-  const { data } = await supabase.auth.getSession();
-  const id = data.session?.user.id;
+  const id = (await readSavedSession())?.user.id;
   if (!id) throw new Error("Not signed in");
   return id;
 }
@@ -173,22 +172,12 @@ export async function createMeal(input: CreateMealInput): Promise<string> {
   return meal_id;
 }
 
+/** Safe to repeat: deleting a meal that is already gone succeeds. RLS limits both deletes to the owner. */
 export async function deleteMeal(meal_id: string): Promise<void> {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
-  if (userErr || !userData.user) throw new Error("Not signed in");
-  const user_id = userData.user.id;
-
-  // Verify ownership before delete
-  const { data: check } = await supabase
-    .from("meal_logs")
-    .select("id")
-    .eq("id", meal_id)
-    .eq("user_id", user_id)
-    .single();
-  if (!check) throw new Error("Meal not found");
-
-  await supabase.from("meal_items").delete().eq("meal_id", meal_id);
-  const { error } = await supabase.from("meal_logs").delete().eq("id", meal_id);
+  const user_id = await currentUserId();
+  const { error: itemsErr } = await supabase.from("meal_items").delete().eq("meal_id", meal_id);
+  if (itemsErr) throw new Error(itemsErr.message);
+  const { error } = await supabase.from("meal_logs").delete().eq("id", meal_id).eq("user_id", user_id);
   if (error) throw new Error(error.message);
 
   // Best-effort photo cleanup
@@ -198,22 +187,28 @@ export async function deleteMeal(meal_id: string): Promise<void> {
     .catch(() => {});
 }
 
+/** Supabase returns at most 1000 rows per request, so longer histories need several. */
+const PAGE_SIZE = 1000;
+
 export async function fetchMeals(): Promise<FetchedMeal[]> {
-  const { data: userData, error: userErr } = await supabase.auth.getUser();
-  if (userErr || !userData.user) throw new Error("Not signed in");
-  const user_id = userData.user.id;
+  const user_id = await currentUserId();
+  const rows: any[] = [];
+  for (;;) {
+    const { data, error } = await supabase
+      .from("meal_logs")
+      .select(
+        "id, method, risk_level, notes, logged_at, photo_url, meal_items(id, food_name, portion_g, calories, potassium_mg, phosphorus_mg, sodium_mg, protein_g, carbs_g, fat_g, confidence)"
+      )
+      .eq("user_id", user_id)
+      .order("logged_at", { ascending: false })
+      .order("id")
+      .range(rows.length, rows.length + PAGE_SIZE - 1);
+    if (error) throw new Error(error.message);
+    rows.push(...(data ?? []));
+    if ((data ?? []).length < PAGE_SIZE) break;
+  }
 
-  const { data, error } = await supabase
-    .from("meal_logs")
-    .select(
-      "id, method, risk_level, notes, logged_at, photo_url, meal_items(id, food_name, portion_g, calories, potassium_mg, phosphorus_mg, sodium_mg, protein_g, carbs_g, fat_g, confidence)"
-    )
-    .eq("user_id", user_id)
-    .order("logged_at", { ascending: false });
-
-  if (error) throw new Error(error.message);
-
-  return (data ?? []).map((row: any) => {
+  return rows.map((row: any) => {
     const items: FetchedMealItem[] = row.meal_items ?? [];
     return {
       id: row.id,
