@@ -239,13 +239,6 @@ venv/bin/python -m eval.run_eval --qa eval/qa_pairs_draft.jsonl   # chatbot sear
 
 </details>
 
-### Known limitations
-
-- Camera scanning in the latest release build, Google sign-in and reset emails have not been tested on a real phone yet.
-- Portion accuracy on Malaysian meals is not measured yet. In the test photos, 6.4% of detections still reached the 2-serving limit.
-- 4 of the 37 dishes (fish soup, popiah, porridge and prawn noodle) have no test photos.
-- Every food value has a published source, but 98 of the 259 nutrient values come from the closest listed dish because no table that could be read has the exact one. No dietitian has checked them. See [where the food values come from](docs/food-data-sources.md).
-
 ## Getting started
 
 ### Prerequisites
