@@ -1,25 +1,16 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, RefreshControl, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import {
-  BookOpen,
-  Camera,
-  CalendarDays,
-  ChefHat,
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  FileText,
-  Flame,
-  Lightbulb,
-  ScanText,
-  Trophy,
-} from "lucide-react-native";
-import type { LucideIcon } from "lucide-react-native";
+import type { Href } from "expo-router";
+import { Camera, ChevronDown, ChevronRight, ChevronUp, Flame, Lightbulb, Search } from "lucide-react-native";
 import { useAuth } from "@/lib/AuthContext";
 import { getLimitsForStage, isTreatmentStage, stageLabel, stageShort } from "@/lib/ckdLimits";
 import { getRiskLevel } from "@/lib/riskEngine";
 import { useTheme } from "@/lib/theme";
+import { useThrottled } from "@/lib/timing";
+import { SECTIONS } from "@/lib/appSections";
+import type { Feature } from "@/lib/appSections";
+import { useCommandPalette } from "@/components/CommandPalette";
 import NutrientGrid from "@/components/NutrientGrid";
 import type { NutrientGridItem } from "@/components/NutrientGrid";
 import MealCard from "@/components/MealCard";
@@ -29,7 +20,7 @@ import { computeStreaks } from "@/lib/streak";
 import { useFluids } from "@/lib/fluids";
 import { dailyQuests, kidneyScore, scoreVerdict } from "@/lib/gamification";
 import { getRecommendations, tipOfTheDay } from "@/lib/recommendations";
-import KidneyScoreHero from "@/components/KidneyScoreHero";
+import KidneyScoreHero, { HERO_GLASS } from "@/components/KidneyScoreHero";
 import QuestList from "@/components/QuestList";
 import FluidCard from "@/components/FluidCard";
 import IconSpot from "@/components/IconSpot";
@@ -49,45 +40,29 @@ import RefreshNote from "@/components/RefreshNote";
 import Button from "@/components/Button";
 import References from "@/components/References";
 
-/** Shortcut to a tool — half width, or full width for the odd one out. */
-function Tile({
-  icon,
-  tone,
-  label,
-  wide = false,
-  onPress,
-}: {
-  icon: LucideIcon;
-  tone: Tone;
-  label: string;
-  wide?: boolean;
-  onPress: () => void;
-}) {
+/** One feature: icon, name and what it is for. */
+function Tile({ item, tone, wide, onPress }: { item: Feature; tone: Tone; wide: boolean; onPress: () => void }) {
   return (
     <View className={`p-1 ${wide ? "w-full" : "w-1/2"}`}>
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={label}
-        className="flex-row items-center rounded-md px-3 min-h-[60px] bg-card border border-border active:opacity-70"
+        accessibilityLabel={`${item.label}. ${item.hint}`}
+        className="flex-1 rounded-md p-4 bg-card border border-border active:opacity-70"
       >
-        <IconSpot icon={icon} tone={tone} />
-        <Text className="flex-1 text-body font-bold text-foreground ml-3">{label}</Text>
+        <IconSpot icon={item.icon} tone={tone} />
+        <Text className="text-body font-bold text-foreground mt-3">{item.label}</Text>
+        <Text className="text-caption text-muted-foreground">{item.hint}</Text>
       </Pressable>
     </View>
   );
 }
 
-/** Same shapes as the hero and nutrient card, so nothing jumps when meals arrive. */
+/** Same shape as the nutrient card, so nothing jumps when meals arrive. */
 function HomeSkeleton() {
   return (
     <Skeleton label="Loading today's meals">
-      <View className="bg-card border border-border rounded-lg p-4 mb-4 items-center">
-        <Bone className="h-6 w-2/3" />
-        <Bone className="h-5 w-1/2 mt-3 mb-6" />
-        <Bone className="h-[208px] w-[208px] rounded-full mb-6" />
-      </View>
-      <View className="bg-card border border-border rounded-md p-5 mb-4">
+      <View className="bg-card border border-border rounded-md p-4 mb-4">
         <Bone className="h-5 w-1/2" />
         {[0, 1, 2, 3].map((i) => (
           <View key={i} className="mt-6">
@@ -112,12 +87,14 @@ export default function Home() {
   const { isOnline } = useOfflineSync();
   const [refreshing, setRefreshing] = useState(false);
   const [tipOpen, setTipOpen] = useState(false);
+  const palette = useCommandPalette();
 
-  const onRefresh = useCallback(async () => {
+  const onRefresh = useThrottled(async () => {
     setRefreshing(true);
     await refetch();
     setRefreshing(false);
-  }, [refetch]);
+  }, 2000);
+  const go = useThrottled((href: string) => router.navigate(href as Href));
 
   const todayMeals = useMemo(() => {
     const today = new Date().toDateString();
@@ -236,6 +213,60 @@ export default function Home() {
 
   return (
     <Screen
+      hero={
+        <KidneyScoreHero
+          loading={loading}
+          score={todayScore}
+          title={hasData || loading ? heroTitle : "Your meals didn't load"}
+          message={hasData || loading ? heroMessage : "Your totals will show once you are connected"}
+          detail={hasData ? heroDetail : undefined}
+          items={nutrients}
+          isUnknown={!hasStage || !hasData}
+          top={
+            <>
+              <View className="flex-row items-center">
+                <View className="flex-1">
+                  <Text className="text-title font-bold text-hero-foreground" accessibilityRole="header">
+                    {greeting}
+                  </Text>
+                  <Text className="text-caption text-hero-foreground">{todayDate}</Text>
+                </View>
+                <Pressable
+                  onPress={() => go("/streak")}
+                  accessibilityRole="button"
+                  accessibilityLabel={hasData ? `${streak} day streak. Open streak calendar` : "Open streak calendar"}
+                  className="flex-row items-center min-h-touch px-3 active:opacity-70"
+                >
+                  <Flame size={20} color={colors.heroForeground} fill={streak > 0 ? colors.heroForeground : "none"} />
+                  <Text className="text-body font-bold text-hero-foreground ml-1">{hasData ? streak : "–"}</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => go("/(tabs)/profile")}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${stageLabel(ckdStage)}. Open profile`}
+                  className="min-h-touch justify-center rounded-full px-4 active:opacity-70"
+                  style={HERO_GLASS}
+                >
+                  <Text className="text-body font-bold text-hero-foreground">
+                    {isTreatmentStage(ckdStage) ? "" : "Stage "}
+                    {stageShort(ckdStage)}
+                  </Text>
+                </Pressable>
+              </View>
+              <Pressable
+                onPress={palette.open}
+                accessibilityRole="button"
+                accessibilityLabel="Search features, recipes and settings"
+                className="flex-row items-center min-h-touch rounded-full px-4 mt-3 mb-6 active:opacity-70"
+                style={HERO_GLASS}
+              >
+                <Search size={20} color={colors.heroForeground} />
+                <Text className="text-body text-hero-foreground ml-3">Search the app</Text>
+              </Pressable>
+            </>
+          }
+        />
+      }
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -246,36 +277,7 @@ export default function Home() {
         />
       }
     >
-      <View className="flex-row items-center pt-4 pb-2">
-        <View className="flex-1">
-          <Text className="text-display font-bold text-foreground" accessibilityRole="header">
-            {greeting}
-          </Text>
-          <Text className="text-caption text-muted-foreground">{todayDate}</Text>
-        </View>
-        <Pressable
-          onPress={() => router.navigate("/streak")}
-          accessibilityRole="button"
-          accessibilityLabel={hasData ? `${streak} day streak. Open streak calendar` : "Open streak calendar"}
-          className="flex-row items-center min-h-touch px-3 active:opacity-70"
-        >
-          <Flame size={20} color={streak > 0 ? colors.flame : colors.mutedForeground} />
-          <Text className="text-body font-bold text-foreground ml-1">{hasData ? streak : "–"}</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => router.navigate("/(tabs)/profile")}
-          accessibilityRole="button"
-          accessibilityLabel={`${stageLabel(ckdStage)}. Open profile`}
-          className="min-h-touch justify-center rounded-sm bg-card border border-border px-3 active:opacity-70"
-        >
-          <Text className="text-body font-bold text-foreground">
-            {isTreatmentStage(ckdStage) ? "" : "Stage "}
-            {stageShort(ckdStage)}
-          </Text>
-        </Pressable>
-      </View>
-
-      <MedicalDisclaimer />
+      <MedicalDisclaimer className="mt-4 mb-4" />
       <SyncStatusBanner />
 
       {loading ? (
@@ -291,15 +293,6 @@ export default function Home() {
       ) : (
         <>
           {error && isOnline ? <RefreshNote onRetry={refetch} busy={updating} /> : null}
-          <KidneyScoreHero
-            score={todayScore}
-            title={heroTitle}
-            message={heroMessage}
-            detail={heroDetail}
-            items={nutrients}
-            isUnknown={!hasStage}
-          />
-
           {nutrientAlerts.length > 0 ? (
             <Banner
               tone="danger"
@@ -392,7 +385,6 @@ export default function Home() {
         onUndo={fluids.undo}
       />
 
-      <SectionDivider label="Explore" />
       {tip ? (
         <Card padded={false} className="mb-4 bg-mango-soft border-mango-soft">
           <Pressable
@@ -430,16 +422,20 @@ export default function Home() {
         </Card>
       ) : null}
 
-      {/* Shortcuts */}
-      <View className="flex-row flex-wrap -mx-1 mb-4">
-        <Tile icon={ChefHat} tone="bandung" label="Recipes" onPress={() => router.navigate("/recipes")} />
-        <Tile icon={CalendarDays} tone="primary" label="Meal plan" onPress={() => router.navigate("/meal-plan")} />
-        <Tile icon={Trophy} tone="mango" label="Achievements" onPress={() => router.navigate("/achievements")} />
-        <Tile icon={BookOpen} tone="telang" label="Diet tips" onPress={() => router.navigate("/tips")} />
-        <Tile icon={ScanText} tone="primary" label="Label check" onPress={() => router.navigate("/label-check")} />
-        <Tile icon={Flame} tone="mango" label="Streak calendar" onPress={() => router.navigate("/streak")} />
-        <Tile icon={FileText} tone="telang" label="Doctor report" wide onPress={() => router.navigate("/report")} />
-      </View>
+      {/* Everything else, grouped by the job it does. */}
+      {SECTIONS.filter((x) => x.title !== "You").map((section) => (
+        <View key={section.title}>
+          <SectionDivider label={section.title} />
+          <View className="flex-row flex-wrap -mx-1">
+            {section.items
+              .filter((i) => i.label !== "Home")
+              .map((item, i, all) => (
+                <Tile key={item.href} item={item} tone={section.tone} wide={i === all.length - 1 && i % 2 === 0} onPress={() => go(item.href)} />
+              ))}
+          </View>
+        </View>
+      ))}
+      <View className="mb-6" />
       <References keys={["Haron 2022", "MyFCD", "MOH CPG 2018", "ASEAN FCD 2014", "Yeo 2021", "TKPI", "KDIGO 2024", "KDOQI 2020", "USDA FDC"]} note="Food values come from Malaysian food data first, then Singapore, Indonesia, Thailand and the US; daily limits follow kidney nutrition guidelines." />
     </Screen>
   );

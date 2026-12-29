@@ -1,5 +1,5 @@
 import { Image, Pressable, Text, View } from "react-native";
-import { ChevronDown, ChevronUp, Trash2 } from "lucide-react-native";
+import { CheckCircle2, ChevronDown, ChevronUp, Circle, Trash2 } from "lucide-react-native";
 import { useTheme } from "@/lib/theme";
 import { approx, approxNumber, approxPortion } from "@/lib/estimate";
 import type { Meal } from "./MealCard";
@@ -19,12 +19,17 @@ export default function MealHistoryItem({
   meal,
   isExpanded,
   onToggle,
+  onLongPress,
+  picked,
   photoUrl,
   onDelete,
 }: {
   meal: Meal;
   isExpanded: boolean;
   onToggle: () => void;
+  onLongPress?: () => void;
+  /** Set while several meals are being chosen. */
+  picked?: boolean;
   photoUrl?: string;
   onDelete?: () => void;
 }) {
@@ -45,11 +50,12 @@ export default function MealHistoryItem({
     <View>
       <Pressable
         onPress={onToggle}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: isExpanded }}
+        onLongPress={onLongPress}
+        accessibilityRole={picked == null ? "button" : "checkbox"}
+        accessibilityState={picked == null ? { expanded: isExpanded } : { checked: picked }}
         accessibilityLabel={`${itemNames}, ${mealTime}, ${approxNumber(totalCal, "kcal")} calories`}
-        accessibilityHint={isExpanded ? "Hides meal details" : "Shows meal details"}
-        className="flex-row items-center px-4 py-4 active:bg-muted"
+        accessibilityHint={picked != null ? undefined : isExpanded ? "Hides meal details" : "Shows meal details"}
+        className={`flex-row items-center px-4 py-4 active:bg-muted ${picked ? "bg-primary-soft" : ""}`}
       >
         <MealPlate photo={photo} level={toStatus(meal.risk_level)} />
         <View className="flex-1 min-w-0 ml-4">
@@ -67,7 +73,9 @@ export default function MealHistoryItem({
           ) : null}
         </View>
         <View className="ml-2">
-          {isExpanded ? (
+          {picked != null ? (
+            picked ? <CheckCircle2 size={24} color={colors.primary} /> : <Circle size={24} color={colors.input} />
+          ) : isExpanded ? (
             <ChevronUp size={20} color={colors.mutedForeground} />
           ) : (
             <ChevronDown size={20} color={colors.mutedForeground} />
