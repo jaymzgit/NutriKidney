@@ -1,12 +1,15 @@
+import { useEffect, useState } from "react";
 import type { ComponentProps } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
 import { Tabs } from "expo-router";
 import { Camera, Clock, Home, MessageCircle, User } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
+import Glass from "./Glass";
 import { tokens, useTheme } from "@/lib/theme";
 
-export const TAB_BAR_HEIGHT = 68;
-const RADIUS = TAB_BAR_HEIGHT / 2;
+export const TAB_BAR_HEIGHT = 72;
+const PAD = 8;
 
 const ICONS: Record<string, LucideIcon> = {
   index: Home,
@@ -18,41 +21,51 @@ const ICONS: Record<string, LucideIcon> = {
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 
-/** Detached, frosted pill over the content. Labels stay on: many users are older. */
+/** Floating glass bar: an icon over its label, and a highlight that slides to the open tab. */
 export default function FloatingTabBar({
   state,
   descriptors,
   navigation,
   bottom,
 }: TabBarProps & { bottom: number }) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
+  const reduced = useReducedMotion();
+  const routes = state.routes.filter((r) => ICONS[r.name]);
+  const active = routes.findIndex((r) => r.key === state.routes[state.index].key);
+  const [width, setWidth] = useState(0);
+  const slot = (width - PAD * 2) / routes.length;
+
+  const x = useSharedValue(0);
+  useEffect(() => {
+    const to = active * slot;
+    x.value = reduced || !x.value ? to : withSpring(to, { damping: 20, stiffness: 220, mass: 0.7 });
+  }, [active, slot, reduced, x]);
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
   return (
     <View
       pointerEvents="box-none"
       style={{ position: "absolute", left: 16, right: 16, bottom, alignItems: "center" }}
     >
-      <View
-        accessibilityRole="tablist"
-        className="w-full border border-border"
-        style={{
-          height: TAB_BAR_HEIGHT,
-          maxWidth: 440,
-          borderRadius: RADIUS,
-          boxShadow: `0 8px 24px rgba(0,0,0,${scheme === "dark" ? 0.4 : 0.12})`,
-        }}
-      >
-        <View style={[StyleSheet.absoluteFill, { borderRadius: RADIUS, overflow: "hidden" }]}>
-          {/* Nearly solid, so labels stay readable. A live blur here redrew the screen on every scroll frame. */}
-          <View className="bg-card" style={[StyleSheet.absoluteFill, { opacity: 0.96 }]} />
-        </View>
-
-        <View className="flex-1 flex-row" style={{ padding: 5 }}>
-          {state.routes.map((route, i) => {
+      <Glass radius={TAB_BAR_HEIGHT / 2} style={{ width: "100%", maxWidth: 440, height: TAB_BAR_HEIGHT }}>
+        <View
+          accessibilityRole="tablist"
+          className="flex-1 flex-row"
+          style={{ padding: PAD }}
+          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+        >
+          {width > 0 && routes[active]?.name !== "scan" ? (
+            <Animated.View
+              style={[
+                { backgroundColor: colors.primarySoft, position: "absolute", top: PAD, left: PAD, width: slot, height: TAB_BAR_HEIGHT - PAD * 2, borderRadius: 28 },
+                slide,
+              ]}
+            />
+          ) : null}
+          {routes.map((route, i) => {
             const Icon = ICONS[route.name];
-            if (!Icon) return null;
             const { title, tabBarAccessibilityLabel } = descriptors[route.key].options;
-            const focused = state.index === i;
+            const focused = active === i;
             const isLog = route.name === "scan";
             const color = focused || isLog ? colors.primary : colors.mutedForeground;
 
@@ -68,26 +81,25 @@ export default function FloatingTabBar({
                 accessibilityRole="tab"
                 accessibilityLabel={tabBarAccessibilityLabel ?? title}
                 accessibilityState={{ selected: focused }}
-                className={`flex-1 items-center justify-center active:opacity-70 ${focused ? "bg-primary-soft" : ""}`}
-                style={{ borderRadius: RADIUS - 6 }}
+                className="flex-1 items-center justify-center active:opacity-70"
               >
                 {isLog ? (
                   <View
                     className="bg-primary items-center justify-center"
-                    style={{ width: 48, height: 30, borderRadius: 15 }}
+                    style={{ width: 48, height: 32, borderRadius: 16 }}
                   >
-                    <Icon size={20} color={colors.primaryForeground} />
+                    <Icon size={20} color={colors.primaryForeground} strokeWidth={2.25} />
                   </View>
                 ) : (
-                  <View style={{ height: 30, justifyContent: "center" }}>
-                    <Icon size={22} color={color} />
+                  <View style={{ height: 32, justifyContent: "center" }}>
+                    <Icon size={24} color={color} strokeWidth={focused ? 2.5 : 2} />
                   </View>
                 )}
                 {/* Fixed size so five labels always fit; the bar itself is large. */}
                 <Text
                   allowFontScaling={false}
                   numberOfLines={1}
-                  style={{ fontFamily: tokens.font.bold, fontSize: 14, lineHeight: 18, color }}
+                  style={{ fontFamily: tokens.font.bold, fontSize: 14, lineHeight: 20, color }}
                 >
                   {title}
                 </Text>
@@ -95,7 +107,7 @@ export default function FloatingTabBar({
             );
           })}
         </View>
-      </View>
+      </Glass>
     </View>
   );
 }

@@ -14,6 +14,9 @@ import { ThemeProvider, useTheme } from "@/lib/theme";
 import { ToastProvider } from "@/components/Toast";
 import { OfflineSyncProvider } from "@/lib/offlineQueue";
 import WaitState from "@/components/WaitState";
+import Sidebar from "@/components/Sidebar";
+import { CommandPaletteProvider } from "@/components/CommandPalette";
+import { useWide } from "@/lib/useWide";
 import { loadModel } from "@/lib/yolo";
 
 function AuthGate() {
@@ -21,6 +24,7 @@ function AuthGate() {
   const { colors } = useTheme();
   const segments = useSegments();
   const router = useRouter();
+  const wide = useWide();
 
   useEffect(() => {
     if (isLoadingAuth) return;
@@ -63,7 +67,12 @@ function AuthGate() {
       </View>
     );
   }
+  const signedIn = isAuthenticated && segments[0] !== "(auth)";
   return (
+    <CommandPaletteProvider enabled={signedIn}>
+    <View className="flex-1 flex-row bg-background">
+    {wide && signedIn ? <Sidebar /> : null}
+    <View className="flex-1">
     <Stack
       screenOptions={{
         headerShown: false,
@@ -75,6 +84,9 @@ function AuthGate() {
       <Stack.Screen name="streak" />
       <Stack.Screen name="alerts" />
     </Stack>
+    </View>
+    </View>
+    </CommandPaletteProvider>
   );
 }
 

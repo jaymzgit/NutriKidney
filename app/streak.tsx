@@ -106,7 +106,7 @@ export default function StreakScreen() {
           action={{
             label: "Log a meal",
             icon: Camera,
-            onPress: () => router.navigate("/(tabs)/scan"),
+            onPress: () => router.dismissTo("/(tabs)/scan"),
           }}
         />
       </Screen>
