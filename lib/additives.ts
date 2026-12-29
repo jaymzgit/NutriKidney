@@ -81,6 +81,6 @@ export const CATEGORY_ADVICE: Record<AdditiveCategory, string> = {
   phosphate:
     "Phosphate additives are almost fully absorbed, unlike natural phosphorus. If your phosphate is high, choose a product without them.",
   potassium:
-    "Adds hidden potassium. Salt substitutes are often potassium chloride — avoid unless your doctor says they're safe.",
+    "Adds hidden potassium. Salt substitutes are often potassium chloride. Avoid them unless your doctor says they're safe.",
   sodium: "Adds sodium. Compare labels and pick the one with the lowest sodium per serving.",
 };

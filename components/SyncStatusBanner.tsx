@@ -17,7 +17,7 @@ export default function SyncStatusBanner() {
       title={isOnline ? "Meals waiting to sync" : "You're offline"}
       message={
         isOnline
-          ? `${waiting} ${pending[0]?.lastError ? "Last try failed — we'll keep trying." : ""}`.trim()
+          ? `${waiting} ${pending[0]?.lastError ? "Last try failed. We'll keep trying." : ""}`.trim()
           : `Meals you log are saved on your phone and will sync later. ${waiting}`.trim()
       }
       accessory={

@@ -80,7 +80,7 @@ export function mealAdvice(
   const over = KIDNEY_NUTRIENTS.filter((n) => targets[n.key] > 0 && meal[n.key] > targets[n.key]);
 
   if (over.length === 0) {
-    tips.push("Great choice — this meal fits your target for every kidney nutrient.");
+    tips.push("Great choice. This meal fits your target for every kidney nutrient.");
   } else {
     const names = over.map((n) => n.label.toLowerCase()).join(" and ");
     tips.push(`This meal is high in ${names} for one meal. Next time: ${NUTRIENT_TIP[over[0].key]}`);
@@ -90,8 +90,8 @@ export function mealAdvice(
   for (const n of tight.slice(0, 2)) {
     tips.push(
       remaining[n.key] <= 0
-        ? `You're over today's ${n.label.toLowerCase()} limit — keep the rest of today's food low in ${n.label.toLowerCase()}.`
-        : `Only about ${Math.round(remaining[n.key])} ${n.unit} ${n.label.toLowerCase()} left for today — keep your next meal light on it.`
+        ? `You're over today's ${n.label.toLowerCase()} limit. Keep the rest of today's food low in ${n.label.toLowerCase()}.`
+        : `Only about ${Math.round(remaining[n.key])} ${n.unit} ${n.label.toLowerCase()} left for today. Keep your next meal light on it.`
     );
   }
   return tips;

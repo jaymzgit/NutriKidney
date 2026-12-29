@@ -122,7 +122,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "steamed-fish",
     title: "Steamed fish with ginger and lime",
-    summary: "Classic steamed fish without kicap — flavour comes from ginger, garlic and lime.",
+    summary: "Classic steamed fish without kicap. The flavour comes from ginger, garlic and lime.",
     slots: ["lunch", "dinner"],
     minutes: 20,
     servings: 1,
@@ -144,7 +144,7 @@ export const RECIPES: Recipe[] = [
       "Serve with the rice.",
     ],
     kidneyTips: [
-      "No soy sauce or oyster sauce — lime and ginger give the flavour.",
+      "No soy sauce or oyster sauce. Lime and ginger give the flavour.",
       "A palm-sized piece of fish keeps protein moderate.",
     ],
   },
@@ -231,7 +231,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "tofu-taugeh",
     title: "Tofu and bean sprout stir-fry with rice",
-    summary: "Plant protein dish — its phosphorus is absorbed less than meat's.",
+    summary: "Plant protein dish. Its phosphorus is absorbed less than meat's.",
     slots: ["lunch", "dinner"],
     minutes: 15,
     servings: 1,
@@ -276,7 +276,7 @@ export const RECIPES: Recipe[] = [
     calories: 70, sodium_mg: 28, potassium_mg: 210, phosphorus_mg: 21, protein_g: 1.1, carbs_g: 15.1, fat_g: 0.2,
     ingredients: ["80 g pineapple", "80 g papaya"],
     steps: ["Cube the fruit and serve chilled."],
-    kidneyTips: ["Keep the portion to about a cup — fruit potassium adds up."],
+    kidneyTips: ["Keep the portion to about a cup. Fruit potassium adds up."],
   },
   {
     id: "bihun-goreng-lite",
@@ -333,7 +333,7 @@ export const RECIPES: Recipe[] = [
     ],
     kidneyTips: [
       "No stock cube or salt: flavour comes from ginger, garlic oil and pepper.",
-      "The water counts towards your fluids — check your fluid goal if it is limited.",
+      "The water counts towards your fluids. Check your fluid goal if it is limited.",
     ],
   },
   {
@@ -363,7 +363,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "ayam-halia",
     title: "Ginger chicken stir-fry with rice",
-    summary: "Ayam masak halia — fragrant ginger and spring onion, no oyster sauce.",
+    summary: "Ayam masak halia, with fragrant ginger and spring onion, no oyster sauce.",
     slots: ["lunch", "dinner"],
     minutes: 20,
     servings: 1,
@@ -384,14 +384,14 @@ export const RECIPES: Recipe[] = [
       "Add the sugar, a splash of water and the spring onion. Toss 30 seconds and serve with rice.",
     ],
     kidneyTips: [
-      "Oyster sauce and kicap add a lot of sodium — ginger and a little sugar give the same savoury-sweet taste.",
+      "Oyster sauce and kicap add a lot of sodium. Ginger and a little sugar give the same savoury-sweet taste.",
       "Keep the chicken to about palm size.",
     ],
   },
   {
     id: "kobis-goreng",
     title: "Garlic cabbage and carrot with rice",
-    summary: "Leached vegetables, then stir-fried with garlic — lower in potassium.",
+    summary: "Leached vegetables, then stir-fried with garlic. Lower in potassium.",
     slots: ["lunch", "dinner"],
     minutes: 15,
     servings: 1,
@@ -411,7 +411,7 @@ export const RECIPES: Recipe[] = [
     ],
     kidneyTips: [
       "Boiling and draining (leaching) removes some potassium into the water.",
-      "Low in protein on its own — pair with a small protein portion.",
+      "Low in protein on its own. Pair it with a small protein portion.",
     ],
   },
   {
@@ -434,7 +434,7 @@ export const RECIPES: Recipe[] = [
   {
     id: "kerabu-timun",
     title: "Cucumber and pineapple kerabu",
-    summary: "Crunchy sweet-sour salad — a fresh snack or side.",
+    summary: "Crunchy sweet-sour salad, a fresh snack or side.",
     slots: ["snack"],
     minutes: 10,
     servings: 1,
@@ -442,7 +442,7 @@ export const RECIPES: Recipe[] = [
     calories: 64, sodium_mg: 28, potassium_mg: 245, phosphorus_mg: 35, protein_g: 1.2, carbs_g: 14.0, fat_g: 0.2,
     ingredients: ["100 g cucumber, diced", "60 g pineapple, diced", "1–2 shallots (bawang merah), sliced", "2 tsp lime juice", "½ tsp sugar", "Sliced chilli (optional)"],
     steps: ["Toss everything together and chill for 10 minutes before serving."],
-    kidneyTips: ["No belacan, fish sauce or salt — lime and chilli carry the flavour."],
+    kidneyTips: ["No belacan, fish sauce or salt. Lime and chilli carry the flavour."],
   },
 ];
 

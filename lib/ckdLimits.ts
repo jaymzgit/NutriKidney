@@ -36,9 +36,9 @@ export const CKD_STAGE_DESCRIPTIONS: Record<string, string> = {
   '3b': 'Stage 3b: Moderate-severe (30–44)',
   '4': 'Stage 4: Severe decrease (15–29)',
   '5': 'Stage 5: Kidney failure (<15), not on dialysis',
-  hd: 'On haemodialysis — protein needs go up; fluid, potassium and phosphorus are set by your unit',
-  pd: 'On peritoneal dialysis — protein needs go up; your unit sets potassium and fluid',
-  tx: 'Kidney transplant — your transplant team sets your targets',
+  hd: 'On haemodialysis: protein needs go up; fluid, potassium and phosphorus are set by your unit',
+  pd: 'On peritoneal dialysis: protein needs go up; your unit sets potassium and fluid',
+  tx: 'Kidney transplant: your transplant team sets your targets',
 };
 
 /** Treatment modalities rather than GFR stages. */
