@@ -1,7 +1,6 @@
 import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Tabs } from "expo-router";
-import { BlurView } from "expo-blur";
 import { Camera, Clock, Home, MessageCircle, User } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { tokens, useTheme } from "@/lib/theme";
@@ -44,14 +43,8 @@ export default function FloatingTabBar({
         }}
       >
         <View style={[StyleSheet.absoluteFill, { borderRadius: RADIUS, overflow: "hidden" }]}>
-          <BlurView
-            intensity={50}
-            tint={scheme}
-            experimentalBlurMethod="dimezisBlurView"
-            style={StyleSheet.absoluteFill}
-          />
-          {/* Keeps labels readable over any photo or card scrolling below. */}
-          <View className="bg-card" style={[StyleSheet.absoluteFill, { opacity: 0.82 }]} />
+          {/* Nearly solid, so labels stay readable. A live blur here redrew the screen on every scroll frame. */}
+          <View className="bg-card" style={[StyleSheet.absoluteFill, { opacity: 0.96 }]} />
         </View>
 
         <View className="flex-1 flex-row" style={{ padding: 5 }}>
