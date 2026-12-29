@@ -1,0 +1,15 @@
+flowchart LR
+    P["Phone app<br/>food model, CKD limits,<br/>offline queue"]
+    LB["nginx<br/>load balancer"]
+    API["FastAPI servers<br/>2 or more copies"]
+    Redis[("Redis<br/>shared cache")]
+    LLM["Gemini"]
+    DB[("Supabase")]
+    P -- "chat, recipes,<br/>backup scan" --> LB
+    LB --> API
+    API <--> Redis
+    API --> LLM
+    API -- "documents" --> DB
+    P -- "sign-in, meals" --> DB
+    classDef docker fill:#0b6e4f,color:#fff,stroke:#0b6e4f
+    class LB,API,Redis docker

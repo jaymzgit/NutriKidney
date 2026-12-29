@@ -1,0 +1,7 @@
+erDiagram
+    USERS ||--|| profiles : "has"
+    USERS ||--o{ meal_logs : "logs"
+    meal_logs ||--|{ meal_items : "contains"
+    USERS ||--o{ weight_history : "records"
+    USERS ||--o{ user_fluids : "drinks"
+    USERS ||--o| user_settings : "sets"

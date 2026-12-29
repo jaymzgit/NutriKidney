@@ -123,24 +123,7 @@ People with CKD have to watch their potassium, phosphorus, sodium and protein, b
 
 ### From photo to verdict
 
-```mermaid
-flowchart LR
-    A[Meal photo] --> B["Food model<br/>finds the dish"]
-    B --> C["Portion and<br/>nutrients"]
-    S[Search or type] --> C
-    C --> D["Patient checks<br/>and corrects"]
-    D --> E{CKD limits}
-    E --> F[Safe]
-    E --> G[Caution]
-    E --> H[Danger]
-    F & G & H --> I["Log meal"]
-    classDef safe fill:#0b6e4f,color:#fff,stroke:#0b6e4f
-    classDef caution fill:#e0a526,color:#1f1f1b,stroke:#e0a526
-    classDef danger fill:#b3261e,color:#fff,stroke:#b3261e
-    class F safe
-    class G caution
-    class H danger
-```
+<img alt="From left to right: a meal photo goes to the food model, or the patient searches. The app works out the portion and nutrients, the patient checks them, the CKD limits give Safe, Caution or Danger, and the meal is logged" src="docs/diagrams/meal-check.svg" width="100%" />
 
 1. **Detect.** The photo is resized to 640×640 and YOLO26-Nano finds the dishes on the phone. If the phone cannot run the model, the server runs the same one. Results under 25% confidence are dropped.
 2. **Estimate.** The app turns the size of the box into a portion: `scale = box area ÷ usual box area of that dish`, limited to 0.5–2 servings.
@@ -158,36 +141,15 @@ The worst nutrient decides. The 40% and 60% values were chosen for this project 
 
 ### The diet assistant
 
-```mermaid
-flowchart LR
-    Q[Question] --> G{"Safety<br/>rules"}
-    G -- stopped --> R["Fixed reply"]
-    G -- allowed --> C{"Saved<br/>answer?"}
-    C -- no --> S["Search and<br/>rerank"]
-    S --> M["Gemini writes<br/>from passages"]
-    M --> V["Remove claims<br/>without a source"]
-    V --> A["Answer with<br/>sources"]
-    C -- yes --> A
-```
+<img alt="From left to right: a question passes the safety rules, which can give a fixed reply. A saved answer is used if there is one. Otherwise the assistant searches, Gemini writes from the passages, claims without a source are removed, and the answer is shown with sources" src="docs/diagrams/diet-assistant.svg" width="100%" />
 
-Emergency, dose, diagnosis and off-topic questions get a fixed reply and never reach the AI model. Each user can ask 20 questions an hour. If no claim is left after the source check, the assistant says it has no reliable source.
+Emergency, dose and diagnosis questions get a fixed reply and never reach the AI model. Off-topic questions are refused by the rules or by the model. Each user can ask 20 questions an hour. If no claim is left after the source check, the assistant says it has no reliable source.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    P["Phone app<br/>food model, CKD limits,<br/>offline queue"]
-    subgraph Server["Backend (Docker)"]
-        LB["nginx<br/>load balancer"] --> API["FastAPI servers<br/>2 or more copies"]
-        API <--> Redis[("Redis<br/>shared cache")]
-    end
-    P -- "chat, recipes,<br/>backup scan" --> LB
-    API --> LLM["Gemini"]
-    API --> DB[("Supabase")]
-    P -- "sign-in, meals" --> DB
-```
+<img alt="From left to right: the phone app sends chat, recipes and backup scans to the nginx load balancer, which passes them to the FastAPI servers. The servers share Redis and use Gemini and Supabase. The phone also signs in and saves meals directly to Supabase" src="docs/diagrams/architecture.svg" width="100%" />
 
-Daily use needs only the phone. Scanning, limits and logging do not go through the backend.
+The dark green parts run in Docker. Daily use needs only the phone. Scanning, limits and logging do not go through the backend.
 
 **One server is enough for a demo.** The load balancer and Redis are optional and are for more users:
 
@@ -201,21 +163,9 @@ Daily use needs only the phone. Scanning, limits and logging do not go through t
 <summary><b>What is stored in the database</b></summary>
 <br />
 
-```mermaid
-erDiagram
-    USERS ||--|| profiles : "has"
-    USERS ||--o{ meal_logs : "logs"
-    meal_logs ||--|{ meal_items : "contains"
-    USERS ||--o{ weight_history : "records"
-    USERS ||--o{ user_fluids : "drinks"
-    USERS ||--o| user_settings : "sets"
-    kb_chunks {
-        text content
-        vector embedding
-    }
-```
+<img alt="Tables: each user has a profile, meal logs with meal items, weight history, fluids and settings. Chatbot documents are stored separately" src="docs/diagrams/database.svg" width="100%" />
 
-`kb_chunks` holds the chatbot documents and is not linked to any user. Row-level security limits each user to their own rows.
+A separate table, `kb_chunks`, holds the chatbot documents and is not linked to any user. Row-level security limits each user to their own rows.
 
 </details>
 
