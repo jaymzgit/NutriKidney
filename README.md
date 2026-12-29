@@ -124,37 +124,29 @@ People with CKD have to watch their potassium, phosphorus, sodium and protein, b
 ### From photo to verdict
 
 ```mermaid
-flowchart TD
-    A[Take or choose a photo] --> B{Can the phone run<br/>the food model?}
-    B -- Yes --> C[YOLO26-Nano on the phone]
-    B -- No --> D[Same model on the server]
-    C --> E[Dish, box and confidence]
-    D --> E
-    S[Search or type a meal] --> G
-    E --> F[Portion from box size]
-    F --> G[Nutrients from the 37-dish database]
-    G --> H[Patient checks the dish and portion]
-    H --> I{Check against<br/>CKD stage limits}
-    I --> J[Safe]
-    I --> K[Caution]
-    I --> L[Danger]
-    J & K & L --> M[Log meal]
-    M --> N{Online?}
-    N -- Yes --> O[(Supabase)]
-    N -- No --> P[Queue on the phone]
-    P -. when internet returns .-> O
+flowchart LR
+    A[Meal photo] --> B["Food model<br/>finds the dish"]
+    B --> C["Portion and<br/>nutrients"]
+    S[Search or type] --> C
+    C --> D["Patient checks<br/>and corrects"]
+    D --> E{CKD limits}
+    E --> F[Safe]
+    E --> G[Caution]
+    E --> H[Danger]
+    F & G & H --> I["Log meal"]
     classDef safe fill:#0b6e4f,color:#fff,stroke:#0b6e4f
     classDef caution fill:#e0a526,color:#1f1f1b,stroke:#e0a526
     classDef danger fill:#b3261e,color:#fff,stroke:#b3261e
-    class J safe
-    class K caution
-    class L danger
+    class F safe
+    class G caution
+    class H danger
 ```
 
-1. **Detect.** The photo is resized to 640×640 and YOLO26-Nano finds the dishes. Results under 25% confidence are dropped.
+1. **Detect.** The photo is resized to 640×640 and YOLO26-Nano finds the dishes on the phone. If the phone cannot run the model, the server runs the same one. Results under 25% confidence are dropped.
 2. **Estimate.** The app turns the size of the box into a portion: `scale = box area ÷ usual box area of that dish`, limited to 0.5–2 servings.
 3. **Look up.** Nutrients come from the bundled food database and scale with the portion.
 4. **Check.** The app judges the meal by itself and together with the day so far. The patient can change the portion before saving.
+5. **Log.** The meal goes to Supabase. Without internet it waits on the phone and is sent later.
 
 | Verdict | This meal alone | The day with this meal |
 | :-- | :-- | :-- |
@@ -167,48 +159,32 @@ The worst nutrient decides. The 40% and 60% values were chosen for this project 
 ### The diet assistant
 
 ```mermaid
-flowchart TD
-    Q[Question] --> G{Safety rules}
-    G -- Emergency, dose,<br/>diagnosis, off-topic --> R[Fixed reply]
-    G -- Allowed --> L{Under 20<br/>questions an hour?}
-    L -- No --> W[Try again later]
-    L -- Yes --> C{Answer in cache?}
-    C -- Yes --> A[Answer with sources]
-    C -- No --> S[Keyword search + meaning search]
-    S --> K[Reranker picks the best passages]
-    K --> M[Gemini writes from those passages only]
-    M --> V{Does each claim<br/>name a source?}
-    V -- Yes --> A
-    V -- No --> X[Claim removed]
+flowchart LR
+    Q[Question] --> G{"Safety<br/>rules"}
+    G -- stopped --> R["Fixed reply"]
+    G -- allowed --> C{"Saved<br/>answer?"}
+    C -- no --> S["Search and<br/>rerank"]
+    S --> M["Gemini writes<br/>from passages"]
+    M --> V["Remove claims<br/>without a source"]
+    V --> A["Answer with<br/>sources"]
+    C -- yes --> A
 ```
 
-If no claim is left, the assistant says it has no reliable source.
+Emergency, dose, diagnosis and off-topic questions get a fixed reply and never reach the AI model. Each user can ask 20 questions an hour. If no claim is left after the source check, the assistant says it has no reliable source.
 
 ## Architecture
 
 ```mermaid
-flowchart TD
-    subgraph Phone["Phone app (Expo / React Native)"]
-        direction LR
-        Model[Food model and<br/>37-dish database] --> Rules[CKD limit check] --> Queue[Meal log and<br/>offline queue]
-    end
+flowchart LR
+    P["Phone app<br/>food model, CKD limits,<br/>offline queue"]
     subgraph Server["Backend (Docker)"]
-        LB[nginx load balancer]
-        A1[FastAPI server 1]
-        A2[FastAPI server 2]
-        Redis[(Redis: cache,<br/>question limit, jobs)]
-        LB --> A1 & A2
-        A1 & A2 <--> Redis
+        LB["nginx<br/>load balancer"] --> API["FastAPI servers<br/>2 or more copies"]
+        API <--> Redis[("Redis<br/>shared cache")]
     end
-    subgraph Supabase
-        DB[(Accounts<br/>and meals)]
-        KB[(Chatbot documents<br/>pgvector)]
-    end
-    LLM[Gemini<br/>writes chat answers]
-    Phone -- "sign-in and meals" --> DB
-    Phone -- "chat, recipes,<br/>backup scan" --> LB
-    Server --> KB
-    Server --> LLM
+    P -- "chat, recipes,<br/>backup scan" --> LB
+    API --> LLM["Gemini"]
+    API --> DB[("Supabase")]
+    P -- "sign-in, meals" --> DB
 ```
 
 Daily use needs only the phone. Scanning, limits and logging do not go through the backend.
