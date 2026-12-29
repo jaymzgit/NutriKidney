@@ -1,0 +1,464 @@
+{
+  "weight_kg": 60,
+  "dishes": 37,
+  "stages": {
+    "4": {
+      "safe": 13,
+      "caution": 9,
+      "danger": 15,
+      "danger_dishes": [
+        "Apam Balik",
+        "Bak Kut Teh",
+        "Char Kway Teow",
+        "Fried Rice",
+        "Hokkien Mee",
+        "Lo Mein",
+        "Mee Goreng",
+        "Mee Siam",
+        "Nasi Briyani",
+        "Sarawak Laksa",
+        "Wantan Mee",
+        "Fish Soup",
+        "Prawn Noodle",
+        "Soto",
+        "Tom Yum"
+      ],
+      "flagged_by": {
+        "phosphorus": 7,
+        "protein": 21,
+        "sodium": 17,
+        "potassium": 6
+      },
+      "portion_error": {
+        "2": {
+          "lower": 0,
+          "same": 23,
+          "higher": 14
+        },
+        "0.5": {
+          "lower": 22,
+          "same": 15,
+          "higher": 0
+        },
+        "0.74": {
+          "lower": 10,
+          "same": 27,
+          "higher": 0
+        },
+        "0.9": {
+          "lower": 3,
+          "same": 34,
+          "higher": 0
+        },
+        "1.1": {
+          "lower": 0,
+          "same": 32,
+          "higher": 5
+        },
+        "1.26": {
+          "lower": 0,
+          "same": 28,
+          "higher": 9
+        },
+        "1.5": {
+          "lower": 0,
+          "same": 25,
+          "higher": 12
+        }
+      },
+      "changed_by_diabetes": [
+        "Chicken Rice",
+        "Chicken Rendang",
+        "Mee Siam",
+        "Sweet and Sour Pork",
+        "Wantan Mee"
+      ]
+    },
+    "5": {
+      "safe": 13,
+      "caution": 8,
+      "danger": 16,
+      "danger_dishes": [
+        "Apam Balik",
+        "Bak Kut Teh",
+        "Char Kway Teow",
+        "Fried Rice",
+        "Hokkien Mee",
+        "Lo Mein",
+        "Mee Goreng",
+        "Mee Rebus",
+        "Mee Siam",
+        "Nasi Briyani",
+        "Sarawak Laksa",
+        "Wantan Mee",
+        "Fish Soup",
+        "Prawn Noodle",
+        "Soto",
+        "Tom Yum"
+      ],
+      "flagged_by": {
+        "phosphorus": 7,
+        "protein": 21,
+        "potassium": 9,
+        "sodium": 17
+      },
+      "portion_error": {
+        "2": {
+          "lower": 0,
+          "same": 24,
+          "higher": 13
+        },
+        "0.5": {
+          "lower": 22,
+          "same": 15,
+          "higher": 0
+        },
+        "0.74": {
+          "lower": 11,
+          "same": 26,
+          "higher": 0
+        },
+        "0.9": {
+          "lower": 3,
+          "same": 34,
+          "higher": 0
+        },
+        "1.1": {
+          "lower": 0,
+          "same": 33,
+          "higher": 4
+        },
+        "1.26": {
+          "lower": 0,
+          "same": 29,
+          "higher": 8
+        },
+        "1.5": {
+          "lower": 0,
+          "same": 26,
+          "higher": 11
+        }
+      },
+      "changed_by_diabetes": [
+        "Chicken Rice",
+        "Chicken Rendang",
+        "Sweet and Sour Pork",
+        "Wantan Mee"
+      ]
+    },
+    "1 and 2": {
+      "safe": 18,
+      "caution": 8,
+      "danger": 11,
+      "danger_dishes": [
+        "Apam Balik",
+        "Bak Kut Teh",
+        "Char Kway Teow",
+        "Fried Rice",
+        "Hokkien Mee",
+        "Lo Mein",
+        "Mee Goreng",
+        "Nasi Briyani",
+        "Sarawak Laksa",
+        "Prawn Noodle",
+        "Soto"
+      ],
+      "flagged_by": {
+        "phosphorus": 6,
+        "sodium": 13,
+        "protein": 11
+      },
+      "portion_error": {
+        "2": {
+          "lower": 0,
+          "same": 20,
+          "higher": 17
+        },
+        "0.5": {
+          "lower": 18,
+          "same": 19,
+          "higher": 0
+        },
+        "0.74": {
+          "lower": 8,
+          "same": 29,
+          "higher": 0
+        },
+        "0.9": {
+          "lower": 4,
+          "same": 33,
+          "higher": 0
+        },
+        "1.1": {
+          "lower": 0,
+          "same": 30,
+          "higher": 7
+        },
+        "1.26": {
+          "lower": 0,
+          "same": 28,
+          "higher": 9
+        },
+        "1.5": {
+          "lower": 0,
+          "same": 22,
+          "higher": 15
+        }
+      },
+      "changed_by_diabetes": []
+    },
+    "3a and 3b": {
+      "safe": 14,
+      "caution": 10,
+      "danger": 13,
+      "danger_dishes": [
+        "Apam Balik",
+        "Bak Kut Teh",
+        "Char Kway Teow",
+        "Fried Rice",
+        "Hokkien Mee",
+        "Lo Mein",
+        "Mee Goreng",
+        "Mee Siam",
+        "Nasi Briyani",
+        "Sarawak Laksa",
+        "Wantan Mee",
+        "Prawn Noodle",
+        "Soto"
+      ],
+      "flagged_by": {
+        "phosphorus": 7,
+        "protein": 21,
+        "sodium": 13,
+        "potassium": 3
+      },
+      "portion_error": {
+        "2": {
+          "lower": 0,
+          "same": 22,
+          "higher": 15
+        },
+        "0.5": {
+          "lower": 21,
+          "same": 16,
+          "higher": 0
+        },
+        "0.74": {
+          "lower": 8,
+          "same": 29,
+          "higher": 0
+        },
+        "0.9": {
+          "lower": 2,
+          "same": 35,
+          "higher": 0
+        },
+        "1.1": {
+          "lower": 0,
+          "same": 30,
+          "higher": 7
+        },
+        "1.26": {
+          "lower": 0,
+          "same": 26,
+          "higher": 11
+        },
+        "1.5": {
+          "lower": 0,
+          "same": 23,
+          "higher": 14
+        }
+      },
+      "changed_by_diabetes": [
+        "Chee Cheong Fun",
+        "Chicken Rice",
+        "Chicken Rendang",
+        "Mee Siam",
+        "Sweet and Sour Pork",
+        "Wantan Mee"
+      ]
+    },
+    "Haemodialysis": {
+      "safe": 18,
+      "caution": 8,
+      "danger": 11,
+      "danger_dishes": [
+        "Apam Balik",
+        "Char Kway Teow",
+        "Fried Rice",
+        "Hokkien Mee",
+        "Mee Goreng",
+        "Nasi Briyani",
+        "Sarawak Laksa",
+        "Fish Soup",
+        "Prawn Noodle",
+        "Soto",
+        "Tom Yum"
+      ],
+      "flagged_by": {
+        "phosphorus": 6,
+        "sodium": 17,
+        "protein": 7,
+        "potassium": 3
+      },
+      "portion_error": {
+        "2": {
+          "lower": 0,
+          "same": 19,
+          "higher": 18
+        },
+        "0.5": {
+          "lower": 18,
+          "same": 19,
+          "higher": 0
+        },
+        "0.74": {
+          "lower": 10,
+          "same": 27,
+          "higher": 0
+        },
+        "0.9": {
+          "lower": 5,
+          "same": 32,
+          "higher": 0
+        },
+        "1.1": {
+          "lower": 0,
+          "same": 32,
+          "higher": 5
+        },
+        "1.26": {
+          "lower": 0,
+          "same": 30,
+          "higher": 7
+        },
+        "1.5": {
+          "lower": 0,
+          "same": 24,
+          "higher": 13
+        }
+      },
+      "changed_by_diabetes": []
+    },
+    "Peritoneal dialysis": {
+      "safe": 20,
+      "caution": 8,
+      "danger": 9,
+      "danger_dishes": [
+        "Apam Balik",
+        "Char Kway Teow",
+        "Fried Rice",
+        "Hokkien Mee",
+        "Mee Goreng",
+        "Nasi Briyani",
+        "Sarawak Laksa",
+        "Prawn Noodle",
+        "Soto"
+      ],
+      "flagged_by": {
+        "phosphorus": 6,
+        "sodium": 13,
+        "protein": 7
+      },
+      "portion_error": {
+        "2": {
+          "lower": 0,
+          "same": 18,
+          "higher": 19
+        },
+        "0.5": {
+          "lower": 16,
+          "same": 21,
+          "higher": 0
+        },
+        "0.74": {
+          "lower": 10,
+          "same": 27,
+          "higher": 0
+        },
+        "0.9": {
+          "lower": 3,
+          "same": 34,
+          "higher": 0
+        },
+        "1.1": {
+          "lower": 0,
+          "same": 34,
+          "higher": 3
+        },
+        "1.26": {
+          "lower": 0,
+          "same": 27,
+          "higher": 10
+        },
+        "1.5": {
+          "lower": 0,
+          "same": 23,
+          "higher": 14
+        }
+      },
+      "changed_by_diabetes": []
+    },
+    "Transplant": {
+      "safe": 18,
+      "caution": 8,
+      "danger": 11,
+      "danger_dishes": [
+        "Apam Balik",
+        "Bak Kut Teh",
+        "Char Kway Teow",
+        "Fried Rice",
+        "Hokkien Mee",
+        "Lo Mein",
+        "Mee Goreng",
+        "Nasi Briyani",
+        "Sarawak Laksa",
+        "Prawn Noodle",
+        "Soto"
+      ],
+      "flagged_by": {
+        "phosphorus": 6,
+        "sodium": 13,
+        "protein": 11
+      },
+      "portion_error": {
+        "2": {
+          "lower": 0,
+          "same": 20,
+          "higher": 17
+        },
+        "0.5": {
+          "lower": 18,
+          "same": 19,
+          "higher": 0
+        },
+        "0.74": {
+          "lower": 8,
+          "same": 29,
+          "higher": 0
+        },
+        "0.9": {
+          "lower": 4,
+          "same": 33,
+          "higher": 0
+        },
+        "1.1": {
+          "lower": 0,
+          "same": 30,
+          "higher": 7
+        },
+        "1.26": {
+          "lower": 0,
+          "same": 28,
+          "higher": 9
+        },
+        "1.5": {
+          "lower": 0,
+          "same": 22,
+          "higher": 15
+        }
+      },
+      "changed_by_diabetes": []
+    }
+  }
+}
