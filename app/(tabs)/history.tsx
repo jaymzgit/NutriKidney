@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { Pressable, RefreshControl, Text, View } from "react-native";
-import { useRouter } from "expo-router";
-import { Camera, SearchX, Trash2, Utensils } from "lucide-react-native";
+import { SearchX, Trash2, Utensils } from "lucide-react-native";
 import MealHistoryItem from "@/components/MealHistoryItem";
 import { METHOD_META, type Meal } from "@/components/MealCard";
 import { useAuth } from "@/lib/AuthContext";
@@ -27,7 +26,6 @@ import RefreshNote from "@/components/RefreshNote";
 import SearchBar from "@/components/SearchBar";
 import Button from "@/components/Button";
 import { useToast } from "@/components/Toast";
-import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import SyncStatusBanner from "@/components/SyncStatusBanner";
 
 type DayTotals = {
@@ -96,7 +94,6 @@ function HistorySkeleton() {
 
 export default function MealHistory() {
   const { user } = useAuth();
-  const router = useRouter();
   const { colors } = useTheme();
   const toast = useToast();
   const { meals, loading, refreshing: updating, error, hasData, refetch, removeMeal } = useMeals();
@@ -281,7 +278,6 @@ export default function MealHistory() {
         />
       }
     >
-      <MedicalDisclaimer />
       <SyncStatusBanner />
       {loading ? (
         <HistorySkeleton />
@@ -294,12 +290,7 @@ export default function MealHistory() {
           <EmptyState
             icon={Utensils}
             title="No meals yet"
-            message="Every meal you log will appear here, grouped by day, so you can spot patterns."
-            action={{
-              label: "Log your first meal",
-              icon: Camera,
-              onPress: () => router.navigate("/(tabs)/scan"),
-            }}
+            message="Tap Log below to add your first meal. Meals appear here by day."
           />
         </Card>
       ) : (
@@ -324,8 +315,8 @@ export default function MealHistory() {
             </Card>
           ) : null}
           {found.slice(0, daysShown).map(({ key: dayKey, label: dateLabel, meals: dayMeals, totals }) => (
-          <View key={dayKey} className="mb-6">
-            <View className="flex-row items-center mb-3">
+          <View key={dayKey} className="mb-4">
+            <View className="flex-row items-center mb-2">
               <Text className="flex-1 text-title font-bold text-foreground" accessibilityRole="header">
                 {dateLabel}
               </Text>
@@ -345,7 +336,7 @@ export default function MealHistory() {
             {/* Daily nutrient summary */}
             {searching || picked ? null : (
             <Card className="mb-3">
-              <View className="flex-row items-baseline justify-between mb-3">
+              <View className="flex-row items-baseline justify-between mb-1">
                 <Text className="text-body font-bold text-foreground">Day total</Text>
                 <Text className="text-body text-foreground">
                   <Text className="font-bold">{approxNumber(totals.calories, "kcal")}</Text>
@@ -364,7 +355,7 @@ export default function MealHistory() {
                   return (
                     <View
                       key={key}
-                      className="w-1/2 px-2 py-2"
+                      className="w-1/2 px-2 py-1"
                       accessible
                       accessibilityLabel={`${label}: ${approxNumber(val, unit)} of ${lim} ${unit}. ${s.label}`}
                     >
@@ -378,7 +369,7 @@ export default function MealHistory() {
                         <Text className="text-body font-bold text-foreground">
                           {approx(val, unit)}
                         </Text>
-                        <View className="h-2 bg-muted rounded-full overflow-hidden mt-2">
+                        <View className="h-2 bg-muted rounded-full overflow-hidden mt-1">
                           <View
                             className="h-full rounded-full"
                             style={{ width: `${pct}%`, backgroundColor: colors[s.fg] }}

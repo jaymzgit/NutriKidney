@@ -15,15 +15,13 @@ import type { Palette } from "@/lib/theme";
 const fmtDate = (d: string) =>
   new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
-/** Current weight, its trend, and every past entry. `history` is null until the first load. */
+/** The weight trend and every past entry. `history` is null until the first load. */
 export default function WeightHistoryCard({
-  weight,
   history,
   failed,
   onRetry,
   onDelete,
 }: {
-  weight: number | null;
   history: WeightEntry[] | null;
   failed: boolean;
   onRetry: () => void;
@@ -41,20 +39,19 @@ export default function WeightHistoryCard({
     ]);
 
   return (
-    <Card className="mb-4">
-      <SectionTitle title="Weight history" />
-      {weight != null ? (
-        <View className="flex-row flex-wrap items-baseline mb-2">
-          <Text className="text-display font-bold text-foreground">{weight}</Text>
-          <Text className="text-body text-muted-foreground ml-1 mr-3">kg</Text>
-          {delta !== 0 ? (
+    <Card className="mb-3">
+      <SectionTitle
+        title="Weight history"
+        className="mb-2"
+        action={
+          delta !== 0 ? (
             <Text className="text-caption text-muted-foreground">
               {delta > 0 ? "+" : "−"}
               {Math.abs(delta).toFixed(1)} kg since last entry
             </Text>
-          ) : null}
-        </View>
-      ) : null}
+          ) : undefined
+        }
+      />
 
       {failed ? (
         <View className="mb-3">
@@ -69,7 +66,7 @@ export default function WeightHistoryCard({
 
       {!history && !failed ? (
         <Skeleton label="Loading your weight history">
-          <Bone className="h-[200px] w-full" />
+          <Bone className="h-[160px] w-full" />
         </Skeleton>
       ) : null}
 
@@ -117,7 +114,7 @@ function WeightChart({
 }) {
   if (data.length < 2) {
     return (
-      <View className="items-center py-6">
+      <View className="items-center py-3">
         <Scale size={28} color={colors.mutedForeground} />
         <Text className="text-body text-muted-foreground mt-2 text-center">
           {data.length === 0
@@ -128,7 +125,7 @@ function WeightChart({
     );
   }
 
-  const H = 200;
+  const H = 160;
   const LABEL = (tokens.fontSize.caption[0] - 2) * textScale;
   const PAD = { top: 16, right: 16, bottom: 28, left: 40 };
   const cw = width - PAD.left - PAD.right;

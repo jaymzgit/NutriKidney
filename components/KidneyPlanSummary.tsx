@@ -1,29 +1,23 @@
 import { Text, View } from "react-native";
-import { useRouter } from "expo-router";
-import { ScanText } from "lucide-react-native";
 import Card from "./Card";
 import SectionTitle from "./SectionTitle";
-import ListRow from "./ListRow";
+import References from "./References";
 import RulerSlider from "./RulerSlider";
 import { useAuth } from "@/lib/AuthContext";
 import { getLimitsForStage, stageLabel } from "@/lib/ckdLimits";
-import { KIDNEY_NUTRIENTS, SLOTS, SLOT_LABEL, mealTargets } from "@/lib/mealTargets";
+import { KIDNEY_NUTRIENTS, mealTargets } from "@/lib/mealTargets";
 import { useFluids } from "@/lib/fluids";
-import { useMealPlan } from "@/lib/mealPlan";
-import { recipeById } from "@/data/recipes";
 
-/** Profile → "My kidney plan": the patient's saved summary in one place. */
+/** Profile → "My kidney plan": the daily limits and the fluid goal. */
 export default function KidneyPlanSummary() {
-  const router = useRouter();
   const { user } = useAuth();
   const stage = user?.ckd_stage ?? null;
   const limits = getLimitsForStage(stage, user?.weight_kg, user?.has_diabetes);
   const fluids = useFluids(user?.id);
-  const { plan } = useMealPlan(user?.id, limits);
 
   return (
     <>
-      <Card className="mb-4">
+      <Card className="mb-3">
         <SectionTitle title="My kidney plan" />
         <Text className="text-caption text-muted-foreground mb-3">
           {stage
@@ -75,20 +69,9 @@ export default function KidneyPlanSummary() {
           </Text>
         </View>
 
-        {plan ? (
-          <View className="mt-4">
-            <Text className="text-caption font-bold text-muted-foreground mb-1">Today's plan</Text>
-            {SLOTS.map((s) => (
-              <Text key={s} className="text-body text-foreground">
-                <Text className="font-bold">{SLOT_LABEL[s]}: </Text>
-                {recipeById(plan[s])?.title ?? "—"}
-              </Text>
-            ))}
-          </View>
-        ) : null}
       </Card>
 
-      <ListRow icon={ScanText} title="Check a food label" subtitle="Find hidden phosphate and potassium additives" onPress={() => router.navigate("/label-check")} className="mb-4" />
+      <References keys={["MOH CPG 2018", "KDIGO 2024", "KDOQI 2020"]} note="Daily limits follow these kidney nutrition guidelines." className="mb-3" />
     </>
   );
 }

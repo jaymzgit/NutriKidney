@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { ChevronDown, ChevronUp, Clock, Download, SearchX, Trash2 } from "lucide-react-native";
 import RecipePhoto from "@/components/RecipePhoto";
@@ -8,7 +8,6 @@ import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
 import Chip from "@/components/Chip";
-import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import RecipeFit from "@/components/RecipeFit";
 import RecipeFlags from "@/components/RecipeFlags";
 import Button from "@/components/Button";
@@ -103,16 +102,15 @@ export default function Recipes() {
         />
       }
     >
-      <MedicalDisclaimer />
 
       <AllergyListNote {...checkAllergies(allergies, [])} />
       <SearchBar value={typed} onChangeText={setQuery} placeholder="Search a dish or ingredient" />
 
-      <View className="flex-row flex-wrap mb-2" accessibilityRole="radiogroup">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-4 mb-1" contentContainerStyle={{ paddingHorizontal: 16 }} accessibilityRole="radiogroup">
         {FILTERS.map((f) => (
           <Chip key={f.value} label={f.label} selected={filter === f.value} onPress={() => setFilter(f.value)} />
         ))}
-      </View>
+      </ScrollView>
 
       {nothingFound ? (
         <EmptyState
@@ -146,14 +144,14 @@ export default function Recipes() {
             accessibilityHint="Opens the recipe"
           >
             <View className="flex-row items-start">
-              <RecipePhoto recipe={r} size={88} />
+              <RecipePhoto recipe={r} size={72} />
               <View className="flex-1 ml-3">
                 <Text className="text-body font-bold text-foreground">{r.title}</Text>
                 <Text className="text-caption text-muted-foreground mt-1">{r.summary}</Text>
               </View>
             </View>
             <AllergyTag check={allergy} className="mt-3" />
-            <View className="flex-row flex-wrap items-center mt-3">
+            <View className="flex-row flex-wrap items-center mt-2">
               {slot && user?.ckd_stage ? <RecipeFit recipe={r} limits={limits} slot={slot} className="mr-2" /> : null}
               <View className="flex-row items-center mr-3">
                 <Clock size={14} color={colors.mutedForeground} />
@@ -166,12 +164,6 @@ export default function Recipes() {
           </Card>
         );
       })}
-
-      {list.length > 0 ? (
-        <Text className="text-caption text-muted-foreground mt-2 mb-6">
-          Nutrients are estimates per serving. See Sources below.
-        </Text>
-      ) : null}
 
       <Text className="text-title font-bold text-foreground mb-3" accessibilityRole="header">
         My recipes

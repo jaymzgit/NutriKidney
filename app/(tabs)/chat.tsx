@@ -25,7 +25,6 @@ import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import IconButton from "@/components/IconButton";
 import Button from "@/components/Button";
-import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import Banner from "@/components/Banner";
 import Disclosure from "@/components/Disclosure";
 import WaitState from "@/components/WaitState";
@@ -301,7 +300,6 @@ export default function Chat() {
         }}
         onContentSizeChange={followNewMessages}
       >
-        <MedicalDisclaimer />
         {!isOnline ? (
           <Banner
             tone="caution"
@@ -375,7 +373,7 @@ export default function Chat() {
       </ScrollView>
 
       {/* Composer */}
-      <View className="flex-row items-end px-[16px] pt-2 border-t border-border" style={{ paddingBottom: 12 + space }}>
+      <View className="flex-row items-end px-[16px] pt-2 border-t border-border" style={{ paddingBottom: (space ? 22 : 12) + space }}>
         <TextInput
           value={input}
           onChangeText={setInput}

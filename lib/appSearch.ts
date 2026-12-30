@@ -31,7 +31,7 @@ export const SETTINGS_TABS: { key: SettingsTab; label: string; icon: LucideIcon;
   { key: "health", label: "Health", icon: Heart, subtitle: "CKD stage, conditions, eGFR" },
   { key: "diet", label: "Diet", icon: Leaf, subtitle: "Activity, food preference, allergies" },
   { key: "display", label: "Display", icon: Palette, subtitle: "Theme and text size" },
-  { key: "data", label: "Data & privacy", icon: Database, subtitle: "Saved answers, reports" },
+  { key: "data", label: "Data & privacy", icon: Database, subtitle: "Saved chat answers" },
   { key: "account", label: "Account", icon: User, subtitle: "Email and sign out" },
 ];
 
@@ -46,7 +46,7 @@ export type SearchItem = {
 
 const settings = (tab: SettingsTab) => `/settings?tab=${tab}`;
 
-/** Everything the Profile search bar can jump to: features and settings. */
+/** Everything the search can jump to: features and settings. */
 export const SEARCH_ITEMS: SearchItem[] = [
   // Features
   { title: "Log a meal", subtitle: "Scan or search food", icon: Camera, keywords: "scan photo camera food add eat", href: "/(tabs)/scan" },
