@@ -42,7 +42,7 @@ export default function PortionControls({ item, cart }: { item: CartItem; cart: 
   return (
     <View>
       <View className="flex-row flex-wrap" style={{ gap: 12 }}>
-        <View className="flex-1" style={{ minWidth: 170 * textScale }}>
+        <View className="flex-1" style={{ minWidth: 184 * textScale }}>
           <Stepper
             label="Portion"
             onMinus={() => cart.setPortion(item.id, item.portion_g - 5)}
@@ -67,7 +67,7 @@ export default function PortionControls({ item, cart }: { item: CartItem; cart: 
             />
           </Stepper>
         </View>
-        <View className="flex-1" style={{ minWidth: 150 * textScale }}>
+        <View className="flex-1" style={{ minWidth: 140 * textScale }}>
           <Stepper
             label="Servings"
             onMinus={() => cart.setQuantity(item.id, item.quantity - 1)}
