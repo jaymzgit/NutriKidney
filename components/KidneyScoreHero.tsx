@@ -40,7 +40,8 @@ export default function KidneyScoreHero({
   /** null = nothing logged yet today. */
   score: number | null;
   title: string;
-  message: string;
+  /** Left out when the title says it all. */
+  message?: string;
   items: HeroNutrient[];
   /** e.g. "~850 / 1800 kcal". */
   calories?: string;
@@ -69,8 +70,12 @@ export default function KidneyScoreHero({
       <AmbientLight on="hero" />
       <View className="w-full max-w-[592px] self-center px-[16px] pb-5" style={{ paddingTop: insets.top + 8 }}>
         {top}
-        <Text className="text-title font-bold text-hero-foreground">{loading ? "Checking your day" : title}</Text>
-        <Text className="text-body text-hero-foreground mb-3">{loading ? "Adding up today's meals" : message}</Text>
+        <View className="mb-3">
+          <Text className="text-title font-bold text-hero-foreground">{loading ? "Checking your day" : title}</Text>
+          {loading || message ? (
+            <Text className="text-body text-hero-foreground">{loading ? "Adding up today's meals" : message}</Text>
+          ) : null}
+        </View>
 
         <View className={stacked ? "items-center" : "flex-row items-center"}>
           <View accessible accessibilityLabel={score == null ? "No Kidney Score yet" : `Kidney Score ${score} out of 100`}>

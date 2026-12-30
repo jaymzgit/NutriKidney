@@ -105,10 +105,8 @@ export default function DoctorReport() {
         </Card>
       ) : summary.loggedDays === 0 ? (
         <Card className="mb-3">
-          <SectionTitle title={`No meals in the last ${days} days`} className="mb-2" />
-          <Text className="text-body text-foreground">
-            {days < 90 ? "Choose a longer period above, or log a meal to start your report." : "Log a meal to start your report."}
-          </Text>
+          <SectionTitle title={`No meals in the last ${days} days`} className="mb-0" />
+          {days < 90 ? <Text className="text-body text-foreground mt-2">Choose a longer period above.</Text> : null}
         </Card>
       ) : (
       <Card className="mb-3">

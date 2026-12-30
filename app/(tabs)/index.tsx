@@ -164,7 +164,7 @@ export default function Home() {
       : scoreVerdict(todayScore).label;
   const heroMessage =
     todayScore == null
-      ? (wide ? "Log a meal to see your score" : "Tap Log below to add your first meal")
+      ? undefined
       : !hasStage
       ? "Your score needs the limits for your stage"
       : risk.message;

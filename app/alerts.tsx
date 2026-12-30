@@ -54,7 +54,6 @@ export default function AlertsScreen() {
         <EmptyState
           icon={Utensils}
           title="Nothing logged yet today"
-          message="Log a meal and we'll compare it with your limits."
           action={{ label: "Log a meal", icon: Camera, onPress: () => router.dismissTo("/(tabs)/scan") }}
         />
       ) : nutrientAlerts.length === 0 ? (

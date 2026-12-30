@@ -99,7 +99,6 @@ export default function StreakScreen() {
         <EmptyState
           icon={Flame}
           title="No streak yet"
-          message="Log a meal today. Your streak starts now and grows every day you log."
           action={{
             label: "Log a meal",
             icon: Camera,
@@ -151,11 +150,7 @@ export default function StreakScreen() {
             Nothing logged yet today. Your {stats.current}-day streak is
             still alive until midnight.
           </Text>
-        ) : (
-          <Text className="text-body text-foreground text-center mt-3">
-            Log a meal today to start a new streak.
-          </Text>
-        )}
+        ) : null}
       </Card>
 
       {/* Month calendar */}

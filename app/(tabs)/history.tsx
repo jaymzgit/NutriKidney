@@ -287,11 +287,7 @@ export default function MealHistory() {
         </Card>
       ) : meals.length === 0 ? (
         <Card>
-          <EmptyState
-            icon={Utensils}
-            title="No meals yet"
-            message="Tap Log below to add your first meal. Meals appear here by day."
-          />
+          <EmptyState icon={Utensils} title="No meals yet" />
         </Card>
       ) : (
         <>
