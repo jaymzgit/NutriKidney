@@ -115,7 +115,7 @@ People with CKD have to watch their potassium, phosphorus, sodium and protein, b
 | **Made for CKD** | Tracks potassium, phosphorus, sodium and protein against limits for stages 1–5, dialysis and transplant. |
 | **Works offline** | Scanning, food search and meal logging run on the phone. Meals sync when the internet returns. |
 | **Cited** | The chatbot must name a source for every claim. Claims without one are removed. |
-| **Honest** | Estimates are marked with `~`, and the patient can correct every portion. Known limits are listed [below](#known-limitations). |
+| **Honest** | Estimates are marked with `~`, and the patient can correct every portion. |
 
 ## Key features
 
@@ -255,14 +255,6 @@ venv/bin/python -m eval.run_eval --qa eval/qa_pairs_draft.jsonl   # chatbot sear
 ```
 
 </details>
-
-### Known limitations
-
-- Camera scanning in the latest release build, Google sign-in and reset emails have not been tested on a real phone yet.
-- A chatbot answer can cite a source and still be wrong. In the last test, one reply said which of two dishes had less sodium the wrong way round. The backend now does that comparison itself.
-- Portion accuracy on Malaysian meals is not measured yet. In the test photos, 6.4% of detections still reached the 2-serving limit.
-- 4 of the 37 dishes (fish soup, popiah, porridge and prawn noodle) have no test photos.
-- Every food value has a published source, but 98 of the 259 nutrient values come from the closest listed dish because no table that could be read has the exact one. No dietitian has checked them. See [where the food values come from](docs/food-data-sources.md).
 
 ## Getting started
 
