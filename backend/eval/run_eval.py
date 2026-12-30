@@ -86,6 +86,23 @@ def bm25_weight(w: float):
         retrieval.W_BM25, retrieval.W_DENSE = old
 
 
+STANDARD_GOLD = json.loads((HERE / "standard_gold.json").read_text(encoding="utf-8"))
+
+
+def relevant(hit: dict, q: dict, gold: set[str]) -> bool:
+    """A marked passage, the record of the dish asked about, or a standard answer marked for the question.
+
+    Dishes go by name because rag/ingest_foods.py gives them new ids each time.
+    """
+    source = str(hit.get("source") or "")
+    if source.startswith("food_db.json#"):
+        return source == q.get("source")
+    if source == "standard-answers.md":
+        want = STANDARD_GOLD.get(q["id"])
+        return bool(want) and str(hit.get("heading") or "").startswith(want)
+    return str(hit["id"]) in gold
+
+
 def run_mode(rows: list[dict], mode: str, k: int, retrieve) -> list[dict]:
     """One row per question: {id, mode, hit, rank, latency_ms}. rank is 1-based, 0 = miss."""
     out = []
@@ -94,7 +111,7 @@ def run_mode(rows: list[dict], mode: str, k: int, retrieve) -> list[dict]:
         t0 = time.perf_counter()
         hits = retrieve(q["question"], top_k=k, mode=mode)
         ms = (time.perf_counter() - t0) * 1000
-        rank = next((i for i, h in enumerate(hits[:k], start=1) if str(h["id"]) in gold), 0)
+        rank = next((i for i, h in enumerate(hits[:k], start=1) if relevant(h, q, gold)), 0)
         out.append({"id": q["id"], "mode": mode, "hit": rank > 0, "rank": rank, "latency_ms": round(ms, 1)})
     return out
 
