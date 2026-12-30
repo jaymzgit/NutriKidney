@@ -5,10 +5,11 @@ import {
 import type { LucideIcon } from "lucide-react-native";
 import type { Tone } from "@/components/IconSpot";
 
-export type Feature = { label: string; icon: LucideIcon; href: string; hint: string };
-export type Section = { title: string; tone: Tone; items: Feature[] };
+type Item = { label: string; icon: LucideIcon; href: string; hint: string };
+export type Feature = Item & { tone: Tone };
+export type Section = { title: string; tone: Tone; items: Item[] };
 
-/** Every feature, once, under the job it does. Home, the sidebar and the palette all use this. */
+/** Every feature, once, under the job it does. The side menu and the search use this. */
 export const SECTIONS: Section[] = [
   {
     title: "Track", tone: "primary",
@@ -39,7 +40,7 @@ export const SECTIONS: Section[] = [
     items: [
       { label: "Streak", icon: Flame, href: "/streak", hint: "Days you logged" },
       { label: "Achievements", icon: Trophy, href: "/achievements", hint: "Badges and level" },
-      { label: "Doctor report", icon: FileText, href: "/report", hint: "A PDF for your clinic" },
+      { label: "Report", icon: FileText, href: "/report", hint: "A PDF for your doctor" },
     ],
   },
   {
@@ -50,6 +51,11 @@ export const SECTIONS: Section[] = [
     ],
   },
 ];
+
+/** On Home: the tools that the bottom bar, the streak flame and the tip card do not already open. */
+export const TOOLS = SECTIONS.flatMap((s) => s.items.map((i) => ({ ...i, tone: s.tone }))).filter((i) =>
+  ["/recipes", "/meal-plan", "/label-check", "/report"].includes(i.href)
+);
 
 /** "/(tabs)/chat" → "/chat", as usePathname() reports it. */
 export const pathOf = (href: string) => href.replace("/(tabs)", "") || "/";

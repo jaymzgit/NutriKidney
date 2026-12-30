@@ -60,7 +60,7 @@ export default function MealCard({ meal }: { meal: Meal }) {
       .join(", ") || "No items recorded";
 
   return (
-    <View className="flex-row items-center py-3">
+    <View className="flex-row items-center py-2">
       <MealPlate photo={meal.photo_url} level={toStatus(meal.risk_level)} />
       <View className="flex-1 ml-3">
         <Text className="text-body font-bold text-foreground">{itemsText}</Text>
@@ -70,7 +70,7 @@ export default function MealCard({ meal }: { meal: Meal }) {
         {meal.pending ? (
           <Text className="text-caption font-bold text-caution">Waiting to sync</Text>
         ) : null}
-        {meal.risk_level ? <StatusBadge level={meal.risk_level} className="mt-1" /> : null}
+        {meal.risk_level ? <StatusBadge level={meal.risk_level} /> : null}
       </View>
     </View>
   );
