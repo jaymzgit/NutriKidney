@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react";
 import type { ComponentProps } from "react";
 import { Pressable, Text, View } from "react-native";
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from "react-native-reanimated";
 import { Tabs } from "expo-router";
 import { Camera, Clock, Home, MessageCircle, User } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import Glass from "./Glass";
+import { useOfflineSync } from "@/lib/offlineQueue";
 import { tokens, useTheme } from "@/lib/theme";
 
-export const TAB_BAR_HEIGHT = 72;
-const PAD = 8;
+export const TAB_BAR_HEIGHT = 64;
+/** The Log button is round and rises above the bar. */
+const LOG_SIZE = 52;
+const LOG_RISE = 14;
 
 const ICONS: Record<string, LucideIcon> = {
   index: Home,
@@ -21,7 +22,7 @@ const ICONS: Record<string, LucideIcon> = {
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 
-/** Floating glass bar: an icon over its label, and a highlight that slides to the open tab. */
+/** Floating bar: an icon over its label, and a raised round button in the middle for the main job, logging a meal. */
 export default function FloatingTabBar({
   state,
   descriptors,
@@ -29,18 +30,8 @@ export default function FloatingTabBar({
   bottom,
 }: TabBarProps & { bottom: number }) {
   const { colors } = useTheme();
-  const reduced = useReducedMotion();
+  const { pending } = useOfflineSync();
   const routes = state.routes.filter((r) => ICONS[r.name]);
-  const active = routes.findIndex((r) => r.key === state.routes[state.index].key);
-  const [width, setWidth] = useState(0);
-  const slot = (width - PAD * 2) / routes.length;
-
-  const x = useSharedValue(0);
-  useEffect(() => {
-    const to = active * slot;
-    x.value = reduced || !x.value ? to : withSpring(to, { damping: 20, stiffness: 220, mass: 0.7 });
-  }, [active, slot, reduced, x]);
-  const slide = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
 
   return (
     <View
@@ -48,26 +39,15 @@ export default function FloatingTabBar({
       style={{ position: "absolute", left: 16, right: 16, bottom, alignItems: "center" }}
     >
       <Glass radius={TAB_BAR_HEIGHT / 2} style={{ width: "100%", maxWidth: 440, height: TAB_BAR_HEIGHT }}>
-        <View
-          accessibilityRole="tablist"
-          className="flex-1 flex-row"
-          style={{ padding: PAD }}
-          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        >
-          {width > 0 && routes[active]?.name !== "scan" ? (
-            <Animated.View
-              style={[
-                { backgroundColor: colors.primarySoft, position: "absolute", top: PAD, left: PAD, width: slot, height: TAB_BAR_HEIGHT - PAD * 2, borderRadius: 28 },
-                slide,
-              ]}
-            />
-          ) : null}
-          {routes.map((route, i) => {
+        <View accessibilityRole="tablist" className="flex-1 flex-row" style={{ paddingHorizontal: 8 }}>
+          {routes.map((route) => {
             const Icon = ICONS[route.name];
             const { title, tabBarAccessibilityLabel } = descriptors[route.key].options;
-            const focused = active === i;
+            const focused = state.routes[state.index].key === route.key;
             const isLog = route.name === "scan";
-            const color = focused || isLog ? colors.primary : colors.mutedForeground;
+            const color = focused ? colors.primary : colors.mutedForeground;
+            const waiting = route.name === "history" ? pending.length : 0;
+            const label = tabBarAccessibilityLabel ?? title;
 
             const onPress = () => {
               const e = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
@@ -79,27 +59,45 @@ export default function FloatingTabBar({
                 key={route.key}
                 onPress={onPress}
                 accessibilityRole="tab"
-                accessibilityLabel={tabBarAccessibilityLabel ?? title}
+                accessibilityLabel={waiting ? `${label}, ${waiting} waiting to sync` : label}
                 accessibilityState={{ selected: focused }}
-                className="flex-1 items-center justify-center active:opacity-70"
+                className="flex-1 items-center justify-end active:opacity-70"
+                style={{ paddingBottom: 9 }}
               >
                 {isLog ? (
                   <View
                     className="bg-primary items-center justify-center"
-                    style={{ width: 48, height: 32, borderRadius: 16 }}
+                    style={{
+                      position: "absolute",
+                      top: -LOG_RISE,
+                      width: LOG_SIZE,
+                      height: LOG_SIZE,
+                      borderRadius: LOG_SIZE / 2,
+                      boxShadow: "0 4px 12px rgba(0,0,0,0.25)",
+                    }}
                   >
-                    <Icon size={20} color={colors.primaryForeground} strokeWidth={2.25} />
+                    <Icon size={24} color={colors.primaryForeground} strokeWidth={2.25} />
                   </View>
                 ) : (
-                  <View style={{ height: 32, justifyContent: "center" }}>
+                  <View style={{ height: 26, justifyContent: "center" }}>
                     <Icon size={24} color={color} strokeWidth={focused ? 2.5 : 2} />
+                    {waiting ? (
+                      <View
+                        className="bg-danger items-center justify-center"
+                        style={{ position: "absolute", top: -5, left: 14, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4 }}
+                      >
+                        <Text allowFontScaling={false} style={{ fontFamily: tokens.font.bold, fontSize: 12, lineHeight: 16, color: colors.dangerForeground }}>
+                          {waiting}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                 )}
                 {/* Fixed size so five labels always fit; the bar itself is large. */}
                 <Text
                   allowFontScaling={false}
                   numberOfLines={1}
-                  style={{ fontFamily: tokens.font.bold, fontSize: 14, lineHeight: 20, color }}
+                  style={{ fontFamily: tokens.font.bold, fontSize: 14, lineHeight: 18, color }}
                 >
                   {title}
                 </Text>

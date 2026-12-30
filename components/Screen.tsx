@@ -40,7 +40,8 @@ export default function Screen({
 }: Props) {
   const insets = useSafeAreaInsets();
   // Inside the tabs, content scrolls under the floating bar and must clear it.
-  const bottom = useTabBar().space || insets.bottom;
+  const tabs = useTabBar().space;
+  const bottom = tabs || insets.bottom;
   // Over the hero the status bar is light. Once it has scrolled away, a strip keeps the clock readable.
   const [past, setPast] = useState(false);
   const [heroHeight, setHeroHeight] = useState(0);
@@ -60,7 +61,7 @@ export default function Screen({
           <ScrollView
             ref={scrollRef}
             className="flex-1"
-            contentContainerStyle={{ paddingBottom: 24 + (footer ? 0 : bottom) }}
+            contentContainerStyle={{ paddingBottom: 20 + (footer ? 0 : bottom) }}
             scrollEventThrottle={64}
             onScroll={hero ? (e) => setPast(e.nativeEvent.contentOffset.y > heroHeight - insets.top - 24) : undefined}
             keyboardShouldPersistTaps="handled"
@@ -75,8 +76,9 @@ export default function Screen({
             {children}
           </View>
         )}
+        {/* The raised Log button needs a little more room than the bar. */}
         {footer ? (
-          <View className="px-[16px] pt-3 bg-background border-t border-border" style={{ paddingBottom: 12 + bottom }}>
+          <View className="px-[16px] pt-2 bg-background border-t border-border" style={{ paddingBottom: (tabs ? 22 : 12) + bottom }}>
             <View className="w-full max-w-[560px] self-center">{footer}</View>
           </View>
         ) : null}
