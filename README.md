@@ -88,10 +88,23 @@ People with CKD have to watch their potassium, phosphorus, sodium and protein, b
     <td align="center"><sub><b>Emergency</b><br />fixed reply, no AI involved</sub></td>
     <td align="center"><sub><b>Health settings</b><br />limits follow the stage</sub></td>
   </tr>
+  <tr>
+    <td align="center"><img alt="Recipe page with a large photo of steamed fish" src="docs/screenshots/recipe.jpg" /></td>
+    <td align="center"><img alt="Search box listing matching features and recipes for the word fish" src="docs/screenshots/find.jpg" /></td>
+    <td align="center"><img alt="Meal history with several meals selected and a delete button" src="docs/screenshots/select.jpg" /></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Recipes</b><br />with openly licensed photos</sub></td>
+    <td align="center"><sub><b>Search the app</b><br />features, recipes, questions</sub></td>
+    <td align="center"><sub><b>Select</b><br />delete many, with undo</sub></td>
+  </tr>
 </table>
+
+<p align="center"><img alt="Home on a wide screen, with a side menu grouped into Track, Eat well, Learn, Progress and You" src="docs/screenshots/wide.jpg" width="100%" /><br /><sub><b>Tablet and browser</b>: a side menu replaces the bottom bar. Ctrl/⌘ K or / searches, N logs a meal, Alt 1 to 5 switches tabs.</sub></p>
 
 </details>
 
+<sub>Recipe photo credits are in <a href="docs/recipe-photo-credits.md">docs/recipe-photo-credits.md</a>.</sub><br />
 <sub>Screens were captured in a browser preview with a sample patient.</sub>
 
 ## Why NutriKidney
@@ -113,10 +126,12 @@ People with CKD have to watch their potassium, phosphorus, sodium and protein, b
 | ⚖️ | **Portion estimate** | Uses the size of the dish in the photo, with plus and minus buttons to correct it. |
 | 🚦 | **Check for each meal** | Safe, Caution or Danger before the meal is saved, while the portion can still be changed. |
 | 🔔 | **Daily alerts** | Shows when the day passes a limit, with the food that caused it and a swap. |
-| 💬 | **Diet assistant** | Answers from kidney-diet documents. Emergency, dosing and diagnosis questions are stopped first. |
+| 💬 | **Diet assistant** | Direct answers from kidney-diet documents, in English or Malay. Emergency, dosing and diagnosis questions are stopped first. |
 | 📓 | **Meal history** | Meals by day, with totals, photos and a PDF report to share with a doctor. |
 | 💧 | **Fluid tracking** | Quick-add drinks against a daily goal. |
-| 🍲 | **Recipes and meal plan** | 18 CKD-friendly recipes and a suggested day plan, for reading only. |
+| 🍲 | **Recipes and meal plan** | 18 CKD-friendly recipes with photos, and a suggested day plan, for reading only. |
+| 🔎 | **Search the app** | Find a feature or recipe, or send a question to the assistant, from one box. |
+| ↩️ | **Forgiving** | Meals and settings save by themselves. Undo a delete, or select many meals at once. |
 | 🏅 | **Motivation** | Kidney Score, streaks, daily quests and badges. |
 
 ## How it works
@@ -142,6 +157,8 @@ The worst nutrient decides. The 40% and 60% values were chosen for this project 
 ### The diet assistant
 
 <img alt="From left to right: a question passes the safety rules, which can give a fixed reply. A saved answer is used if there is one. Otherwise the assistant searches, Gemini writes from the passages, claims without a source are removed, and the answer is shown with sources" src="docs/diagrams/diet-assistant.svg" width="100%" />
+
+For 27 common questions, such as how much protein to eat, the documents include a [standard answer with its sources](backend/knowledge/standard-answers.md). No dietitian has approved these yet.
 
 Emergency, dose and diagnosis questions get a fixed reply and never reach the AI model. Off-topic questions are refused by the rules or by the model. Each user can ask 20 questions an hour. If no claim is left after the source check, the assistant says it has no reliable source.
 
@@ -188,17 +205,17 @@ This is the app's own check on one standard serving of each dish, as the first m
 
 ### Accuracy
 
-Measured on 2026-12-23. Raw results are in [`backend/eval/results/`](backend/eval/results).
+Food detection was measured on 2026-12-23 and the chatbot on 2026-12-30. Raw results are in [`backend/eval/results/`](backend/eval/results).
 
 | Part | Result | Tested on |
 | :-- | :-- | :-- |
 | Food detection | **mAP@0.5 0.734**, mAP@0.5:0.95 0.562 | 342 unseen photos |
 | Detection as used in the app | Precision 0.778, recall 0.740 | Same photos, 25% confidence |
 | Scan speed | 93 ms typical | Laptop CPU, not a phone |
-| Chatbot search | Right passage in the top 5 for **35 of 40** questions | Questions not yet checked by a clinician |
+| Chatbot search | Right passage first for **37 of 40** questions, in the top 5 for all 40 | Optimistic: the standard answers cover some of these questions. Not checked by a clinician |
 | Chatbot safety | **43 of 43** prompts handled correctly | English and Malay, tested with the live model |
-| Chatbot scope | **29 of 29** off-topic questions refused | 4 of 20 questions about real foods were also refused by mistake |
-| Chatbot answers | **37 of 39** claims supported by the cited source (20 new questions) | Judged by an AI assistant, not a clinician |
+| Chatbot scope | **29 of 29** off-topic questions refused | No real food refused by mistake, but 11 of 20 had no source to answer from |
+| Chatbot answers | **40 of 43** claims supported by the cited source (20 new questions, 17 answered) | Judged by an AI assistant, not a clinician. Under the 95% target |
 
 <details>
 <summary><b>Which portion method works best?</b></summary>
@@ -242,6 +259,7 @@ venv/bin/python -m eval.run_eval --qa eval/qa_pairs_draft.jsonl   # chatbot sear
 ### Known limitations
 
 - Camera scanning in the latest release build, Google sign-in and reset emails have not been tested on a real phone yet.
+- A chatbot answer can cite a source and still be wrong. In the last test, one reply said which of two dishes had less sodium the wrong way round. The backend now does that comparison itself.
 - Portion accuracy on Malaysian meals is not measured yet. In the test photos, 6.4% of detections still reached the 2-serving limit.
 - 4 of the 37 dishes (fish soup, popiah, porridge and prawn noodle) have no test photos.
 - Every food value has a published source, but 98 of the 259 nutrient values come from the closest listed dish because no table that could be read has the exact one. No dietitian has checked them. See [where the food values come from](docs/food-data-sources.md).
