@@ -160,7 +160,7 @@ export default function Settings() {
       {tab === "health" ? (
         <>
           <HealthQuestions choices={choices} onChange={setChoice} egfr={egfr} />
-          <Card className="mb-4">
+          <Card className="mb-3">
             <TextField
               label="Diagnosis date (optional)"
               icon={Calendar}

@@ -37,7 +37,7 @@ export default function AccountSettings() {
 
   return (
     <>
-      <Card className="mb-4">
+      <Card className="mb-3">
         <SectionTitle title="Signed in as" className="mb-2" />
         <Text className="text-body font-bold text-foreground">{user?.full_name || "User"}</Text>
         <Text className="text-caption text-muted-foreground">{user?.email}</Text>

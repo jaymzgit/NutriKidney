@@ -4,7 +4,7 @@ import { Text, View } from "react-native";
 export default function SectionTitle({
   title,
   action,
-  className = "mb-4",
+  className = "mb-2",
 }: {
   title: string;
   action?: React.ReactNode;

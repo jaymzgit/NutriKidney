@@ -28,7 +28,7 @@ export default function Banner({
   icon,
   onPress,
   accessory,
-  className = "mb-4",
+  className = "mb-3",
 }: {
   tone: Tone;
   title?: string;
@@ -60,7 +60,7 @@ export default function Banner({
     </>
   );
 
-  const cls = `flex-row items-center rounded-md p-4 ${t.box} ${className}`;
+  const cls = `flex-row items-center rounded-md px-3 py-3 ${t.box} ${className}`;
 
   return onPress ? (
     <Pressable

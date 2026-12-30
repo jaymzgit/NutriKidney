@@ -11,7 +11,7 @@ export default function References({
   keys,
   note,
   defaultOpen = false,
-  className = "mt-2 mb-4",
+  className = "mb-3",
 }: {
   /** Omit to list every reference. */
   keys?: RefKey[];
@@ -31,7 +31,7 @@ export default function References({
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={`Sources, ${refs.length}`}
-        className="flex-row items-center min-h-touch -my-2 active:opacity-70"
+        className="flex-row items-center min-h-touch -my-3 active:opacity-70"
       >
         <BookOpen size={20} color={colors.mutedForeground} />
         <Text className="flex-1 ml-2 text-body font-bold text-foreground">Sources ({refs.length})</Text>

@@ -35,10 +35,10 @@ export default function ProfileHero({
   const pct = xpNext > xpFloor ? Math.min(1, (xp - xpFloor) / (xpNext - xpFloor)) : 0;
 
   return (
-    <Card className="mb-4">
+    <Card className="mb-3">
       <View className="flex-row items-center">
-        <View className="h-16 w-16 rounded-full items-center justify-center bg-hero">
-          <Text className="text-display font-bold text-hero-foreground">{initial}</Text>
+        <View className="h-12 w-12 rounded-full items-center justify-center bg-hero">
+          <Text className="text-title font-bold text-hero-foreground">{initial}</Text>
         </View>
         <View className="ml-4 flex-1">
           <Text className="text-title font-bold text-foreground" numberOfLines={1}>
@@ -54,7 +54,7 @@ export default function ProfileHero({
       </View>
 
       {levelStatus === "loading" ? (
-        <View className="border-t border-border pt-4 mt-5">
+        <View className="border-t border-border pt-3 mt-3">
           <Skeleton label="Loading your level">
             <Bone className="h-6 w-1/2" />
             <Bone className="h-2 w-full mt-3" />
@@ -62,7 +62,7 @@ export default function ProfileHero({
           </Skeleton>
         </View>
       ) : levelStatus === "error" ? (
-        <Text className="text-body text-muted-foreground border-t border-border pt-4 mt-5">
+        <Text className="text-body text-muted-foreground border-t border-border pt-3 mt-3">
           Your level could not be loaded. It will show when you are back online.
         </Text>
       ) : (
@@ -70,7 +70,7 @@ export default function ProfileHero({
           onPress={onPressLevel}
           accessibilityRole="button"
           accessibilityLabel={`Level ${level}, ${levelName}. ${xp} XP, ${xpNext - xp} to the next level. Open achievements`}
-          className="border-t border-border pt-4 mt-5 active:opacity-70"
+          className="border-t border-border pt-3 mt-3 active:opacity-70"
         >
           <View className="flex-row items-center">
             <Text className="flex-1 text-body font-bold text-foreground" numberOfLines={1}>
@@ -78,10 +78,10 @@ export default function ProfileHero({
             </Text>
             <ChevronRight size={20} color={colors.mutedForeground} />
           </View>
-          <View className="h-2 rounded-full overflow-hidden mt-3 bg-muted">
+          <View className="h-2 rounded-full overflow-hidden mt-2 bg-muted">
             <View className="h-full rounded-full bg-telang" style={{ width: `${pct * 100}%` }} />
           </View>
-          <Text className="text-caption text-muted-foreground mt-2">
+          <Text className="text-caption text-muted-foreground mt-1">
             {xp} XP · {xpNext - xp} XP to level {level + 1}
           </Text>
         </Pressable>

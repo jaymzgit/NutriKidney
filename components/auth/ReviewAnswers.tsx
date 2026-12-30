@@ -8,7 +8,7 @@ export default function ReviewAnswers({ sections, onEdit }: { sections: ReviewSe
   return (
     <>
       {sections.map(({ title, step, rows }) => (
-        <Card key={title} className="mb-4">
+        <Card key={title} className="mb-3">
           <View className="flex-row items-center justify-between">
             <Text className="flex-1 text-title font-bold text-foreground" accessibilityRole="header">
               {title}

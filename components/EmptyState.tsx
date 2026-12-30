@@ -18,9 +18,9 @@ export default function EmptyState({
 }) {
   const { colors } = useTheme();
   return (
-    <View className="items-center py-8 px-4">
+    <View className="items-center py-5 px-4">
       <View
-        className={`h-16 w-16 rounded-full items-center justify-center mb-4 ${
+        className={`h-16 w-16 rounded-full items-center justify-center mb-3 ${
           tone === "danger" ? "bg-danger-soft" : "bg-primary-soft"
         }`}
       >
@@ -31,12 +31,12 @@ export default function EmptyState({
       </View>
       <Text className="text-title font-bold text-foreground text-center">{title}</Text>
       {message ? (
-        <Text className="text-body text-muted-foreground text-center mt-2">
+        <Text className="text-body text-muted-foreground text-center mt-1">
           {message}
         </Text>
       ) : null}
       {action ? (
-        <Button icon={action.icon} onPress={action.onPress} className="mt-6 self-stretch">
+        <Button icon={action.icon} onPress={action.onPress} className="mt-4 self-stretch">
           {action.label}
         </Button>
       ) : null}

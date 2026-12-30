@@ -110,10 +110,10 @@ const fixed = {
  */
 const fontSize = {
   caption: [14, 20, 0],
-  body: [16, 24, 0],
-  title: [20, 26, -0.2],
-  display: [28, 34, -0.5],
-  score: [48, 56, -1],
+  body: [16, 22, 0],
+  title: [19, 24, -0.2],
+  display: [24, 30, -0.4],
+  score: [40, 46, -1],
 };
 
 /** Figtree files, loaded in app/_layout.tsx. The file sets the weight, so never pair these with fontWeight. */

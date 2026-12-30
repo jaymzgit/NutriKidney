@@ -20,7 +20,7 @@ export default function ScreenHeader({
   right?: React.ReactNode;
 }) {
   return (
-    <View className="flex-row items-center pt-4 pb-2">
+    <View className="flex-row items-center pt-1 pb-2 min-h-touch">
       {onBack ? (
         <IconButton
           icon={backIcon}
