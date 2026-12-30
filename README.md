@@ -42,7 +42,7 @@ People with CKD have to watch their potassium, phosphorus, sodium and protein, b
 
 <table align="center">
   <tr>
-    <td align="center" width="33%"><img alt="Home screen with a Kidney Score of 100 and a plate ring and bars for sodium, potassium, phosphorus and protein" src="docs/screenshots/home.jpg" /></td>
+    <td align="center" width="33%"><img alt="Home screen with a Kidney Score of 100 and a bar each for sodium, potassium, phosphorus and protein" src="docs/screenshots/home.jpg" /></td>
     <td align="center" width="33%"><img alt="Review screen with a box around a detected roti canai, 95% confidence, and a button to log the meal" src="docs/screenshots/review.jpg" /></td>
     <td align="center" width="33%"><img alt="Home screen warning that sodium is at 109% of the daily limit" src="docs/screenshots/limits.jpg" /></td>
   </tr>
@@ -100,7 +100,7 @@ People with CKD have to watch their potassium, phosphorus, sodium and protein, b
   </tr>
 </table>
 
-<p align="center"><img alt="Home on a wide screen, with a side menu grouped into Track, Eat well, Learn, Progress and You" src="docs/screenshots/wide.jpg" width="100%" /><br /><sub><b>Tablet and browser</b>: a side menu replaces the bottom bar. Ctrl/⌘ K or / searches, N logs a meal, Alt 1 to 5 switches tabs.</sub></p>
+<p align="center"><img alt="Home on a tablet, with a side menu grouped into Track, Eat well, Learn, Progress and You" src="docs/screenshots/wide.jpg" width="50%" /><br /><sub><b>Tablet and browser</b>: a side menu replaces the bottom bar. Ctrl/⌘ K or / searches, N logs a meal, Alt 1 to 5 switches tabs.</sub></p>
 
 </details>
 
