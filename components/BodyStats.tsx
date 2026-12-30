@@ -48,7 +48,7 @@ export default function BodyStats({
   };
 
   return (
-    <Card className="mb-4">
+    <Card className="mb-3">
       <View className="flex-row -mx-1">
         {(Object.keys(STATS) as BodyKey[]).map((k) => {
           const s = STATS[k];
@@ -107,7 +107,7 @@ export default function BodyStats({
         </View>
       ) : null}
 
-      <Text className="text-caption text-muted-foreground mt-3 text-right" accessibilityLiveRegion="polite">
+      <Text className="text-caption text-muted-foreground mt-2" accessibilityLiveRegion="polite">
         {saving ? "Saving…" : open && !typing ? "Saves automatically" : open ? "Tap Save when done" : "Tap a value to change it"}
       </Text>
     </Card>

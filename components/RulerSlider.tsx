@@ -75,13 +75,10 @@ export default function RulerSlider({
           }}
         />
         {major ? (
-          <Text
-            numberOfLines={1}
-            style={{ width: 48, textAlign: "center" }}
-            className="text-caption text-muted-foreground mt-1"
-          >
-            {v}
-          </Text>
+          // Wider than its tick, so the box is a View: a one-line Text is cut to the tick's width on web.
+          <View style={{ width: 56 }} className="items-center mt-1">
+            <Text numberOfLines={1} className="text-caption text-muted-foreground">{v}</Text>
+          </View>
         ) : null}
       </View>
     );
@@ -124,7 +121,7 @@ export default function RulerSlider({
         {/* Centre marker */}
         <View
           pointerEvents="none"
-          className="absolute top-0 bottom-4 rounded-full bg-primary"
+          className="absolute top-0 bottom-7 rounded-full bg-primary"
           style={{ left: width / 2 - 2, width: 4 }}
         />
       </View>

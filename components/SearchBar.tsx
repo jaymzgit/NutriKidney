@@ -6,7 +6,7 @@ export default function SearchBar({
   value,
   onChangeText,
   placeholder,
-  className = "mb-4",
+  className = "mb-3",
 }: {
   value: string;
   onChangeText: (v: string) => void;

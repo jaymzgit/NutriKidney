@@ -8,8 +8,6 @@ import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import SectionTitle from "@/components/SectionTitle";
-import StatusBadge, { toStatus } from "@/components/StatusBadge";
-import SyncStatusBanner from "@/components/SyncStatusBanner";
 import { approx, approxNumber } from "@/lib/estimate";
 import type { KidneyTotals } from "@/lib/mealTargets";
 import { CLASS_NAMES } from "@/lib/yolo";
@@ -49,7 +47,6 @@ export default function ReviewScreen({
 }) {
   const items = cart.cart;
   const scanned = items.filter((c) => !c.added);
-  const average = scanned.reduce((a, c) => a + c.confidence, 0) / scanned.length;
   const low = scanned.filter((c) => c.confidence < 0.4).length;
   const scope = `The app knows only ${CLASS_NAMES.length} dishes, so another food can get a wrong name.`;
 
@@ -67,18 +64,13 @@ export default function ReviewScreen({
       footer={footer}
     >
       <MedicalDisclaimer />
-      <SyncStatusBanner />
       {photo ? <PhotoWithBoxes photo={photo} cart={items} /> : null}
 
       {scanned.length > 0 ? (
         <Banner
           tone={low > 0 ? "caution" : "info"}
-          title={`Scan confidence: ${Math.round(average * 100)}% on average`}
-          message={
-            low > 0
-              ? `${low} food${low > 1 ? "s are" : " is"} uncertain. Please confirm or remove ${low > 1 ? "them" : "it"}. ${scope}`
-              : `Check each name and portion below. ${scope}`
-          }
+          title={low > 0 ? `${low} food${low > 1 ? "s are" : " is"} uncertain` : undefined}
+          message={low > 0 ? `Please confirm or remove ${low > 1 ? "them" : "it"}. ${scope}` : `Check each name and portion. ${scope}`}
         />
       ) : items.length > 0 ? (
         <Banner tone="info" title="Foods you added" message="These start at a standard portion. Change them below if needed." />
@@ -95,13 +87,13 @@ export default function ReviewScreen({
         <ReviewItem key={item.id} item={item} index={i} cart={cart} />
       ))}
 
-      <Card className="mb-4">
+      <Card className="mb-3">
         <SectionTitle title="Missing a food?" />
         {search}
       </Card>
 
       {scanned.length > 0 ? (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <Disclosure title="How we estimate portions" className="-my-2">
             <Text className="text-caption text-foreground">
               We measure how much of the photo each food's box covers and compare it with the usual size of that dish in
@@ -113,14 +105,11 @@ export default function ReviewScreen({
         </Card>
       ) : null}
 
-      {items.length > 0 ? (
-        <>
-          {impact}
+      {items.length > 0 ? impact : null}
+      {/* With a stage set, the target card above already shows these totals. */}
+      {items.length > 0 && !riskLevel ? (
           <Card>
-            <SectionTitle
-              title="This meal in total"
-              action={riskLevel ? <StatusBadge level={toStatus(riskLevel)} /> : undefined}
-            />
+            <SectionTitle title="This meal in total" />
             <Text className="text-display font-bold text-foreground">
               {approxNumber(cartCalories(items), "kcal")}
               <Text className="text-body font-normal text-muted-foreground"> kcal</Text>
@@ -139,7 +128,6 @@ export default function ReviewScreen({
               ))}
             </View>
           </Card>
-        </>
       ) : null}
       {sources}
     </Screen>

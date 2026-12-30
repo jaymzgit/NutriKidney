@@ -23,7 +23,7 @@ export default function Card({
   const { shadow } = useTheme();
   const content = (
     <View
-      className={`bg-card rounded-md border border-border ${padded ? "p-5" : ""} ${className}`}
+      className={`bg-card rounded-md border border-border ${padded ? "p-4" : ""} ${className}`}
       style={[shadow, style]}
     >
       {children}

@@ -12,7 +12,7 @@ export default function LifestyleQuestions({ choices, onChange }: { choices: Cho
   const allergies = choices.foodAllergies;
   return (
     <>
-      <Card className="mb-4">
+      <Card className="mb-3">
         <ChoiceField
           label="How active are you?"
           why="Kept in your profile. It does not change your limits."
@@ -30,7 +30,7 @@ export default function LifestyleQuestions({ choices, onChange }: { choices: Cho
         />
       </Card>
 
-      <Card className="mb-4">
+      <Card className="mb-3">
         <Text className="text-body font-bold text-foreground" accessibilityRole="header">
           Food allergies or intolerances
         </Text>

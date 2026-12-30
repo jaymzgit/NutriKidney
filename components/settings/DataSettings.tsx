@@ -1,15 +1,12 @@
 import { Alert, Text } from "react-native";
-import { useRouter } from "expo-router";
-import { Stethoscope, Trash2 } from "lucide-react-native";
+import { Trash2 } from "lucide-react-native";
 import Button from "@/components/Button";
 import Card from "@/components/Card";
-import ListRow from "@/components/ListRow";
 import SectionTitle from "@/components/SectionTitle";
 import { useToast } from "@/components/Toast";
 import { clearChatCache } from "@/mocks/chat";
 
 export default function DataSettings() {
-  const router = useRouter();
   const toast = useToast();
 
   const clear = () =>
@@ -19,8 +16,7 @@ export default function DataSettings() {
     );
 
   return (
-    <>
-      <Card className="mb-4">
+      <Card className="mb-3">
         <SectionTitle title="Saved chat answers" className="mb-2" />
         <Text className="text-caption text-muted-foreground mb-4">
           The last 5 answers are kept on this phone so the assistant works offline.
@@ -38,13 +34,5 @@ export default function DataSettings() {
           Clear saved chat answers
         </Button>
       </Card>
-      <ListRow
-        icon={Stethoscope}
-        title="Doctor report (PDF)"
-        subtitle="Export your nutrient trends"
-        onPress={() => router.navigate("/report")}
-        className="mb-4"
-      />
-    </>
   );
 }

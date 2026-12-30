@@ -1,14 +1,17 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChefHat } from "lucide-react-native";
+import { ChefHat, ChevronLeft } from "lucide-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import IconButton from "@/components/IconButton";
+import RecipePhoto from "@/components/RecipePhoto";
+import { RECIPE_PHOTOS } from "@/data/recipePhotos";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
 import SectionTitle from "@/components/SectionTitle";
 import Chip from "@/components/Chip";
 import EmptyState from "@/components/EmptyState";
-import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import AllergyNotice from "@/components/AllergyNotice";
 import { checkRecipe } from "@/lib/allergies";
 import RecipeFit from "@/components/RecipeFit";
@@ -22,6 +25,7 @@ export default function RecipeDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
   const recipe = recipeById(String(id));
   const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg, user?.has_diabetes);
   const now = slotForTime();
@@ -50,14 +54,26 @@ export default function RecipeDetail() {
 
   return (
     <Screen
-      header={<ScreenHeader title={recipe.title} subtitle={`${recipe.minutes} min · ${recipe.servings} serving${recipe.servings > 1 ? "s" : ""}`} onBack={() => router.back()} />}
+      hero={
+        <View style={{ height: 208 + insets.top }}>
+          <RecipePhoto recipe={recipe} />
+          <View className="absolute left-4 bg-card rounded-full" style={{ top: insets.top + 8 }}>
+            <IconButton icon={ChevronLeft} accessibilityLabel="Go back" onPress={() => router.back()} />
+          </View>
+          {RECIPE_PHOTOS[recipe.id] ? (
+            <View className="absolute right-2 bottom-2 rounded-sm px-2 py-1" style={{ backgroundColor: "rgba(0,0,0,0.6)" }}>
+              <Text className="text-caption" style={{ color: "#FFFFFF" }}>Similar dish. Photo: {RECIPE_PHOTOS[recipe.id].credit}</Text>
+            </View>
+          ) : null}
+        </View>
+      }
     >
-      <MedicalDisclaimer />
+      <ScreenHeader title={recipe.title} subtitle={`${recipe.minutes} min · ${recipe.servings} serving${recipe.servings > 1 ? "s" : ""}`} />
       <AllergyNotice check={checkRecipe(user?.food_allergies, recipe)} />
 
       <Text className="text-body text-foreground mb-4">{recipe.summary}</Text>
 
-      <Card className="mb-4">
+      <Card className="mb-3">
         <SectionTitle
           title="Per serving (estimate)"
           action={user?.ckd_stage && recipe.slots.length ? <RecipeFit recipe={recipe} limits={limits} slot={slot} /> : undefined}
@@ -90,14 +106,14 @@ export default function RecipeDetail() {
         </View>
       </Card>
 
-      <Card className="mb-4">
+      <Card className="mb-3">
         <SectionTitle title="Ingredients" />
         {recipe.ingredients.map((i) => (
           <Text key={i} className="text-body text-foreground mb-1">• {i}</Text>
         ))}
       </Card>
 
-      <Card className="mb-4">
+      <Card className="mb-3">
         <SectionTitle title="Steps" />
         {recipe.steps.map((s, i) => (
           <View key={i} className="flex-row mb-2">
@@ -109,8 +125,8 @@ export default function RecipeDetail() {
         ))}
       </Card>
 
-      <View className="bg-primary-soft rounded-md p-4">
-        <View className="flex-row items-center mb-2">
+      <View className="bg-primary-soft rounded-md p-4 mb-3">
+        <View className="flex-row items-center mb-1">
           <Text className="text-body font-bold text-primary">Why it's kidney-friendly</Text>
         </View>
         {recipe.kidneyTips.map((t) => (

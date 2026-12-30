@@ -15,7 +15,6 @@ import { ApiError, friendlyError, isCancelled } from "@/lib/api";
 import { parseRecipeLink } from "@/lib/recipeLink";
 import { useField } from "@/lib/useField";
 import TextField from "@/components/TextField";
-import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import { useToast } from "@/components/Toast";
 import { useTheme } from "@/lib/theme";
 import { useAuth } from "@/lib/AuthContext";
@@ -83,10 +82,9 @@ export default function RecipeImport() {
       header={<ScreenHeader title="Import a recipe" subtitle="From a web link" onBack={() => router.back()} />}
       footer={draft ? <Button icon={Save} onPress={onSave} loading={saving} loadingLabel="Saving…">Save to My recipes</Button> : undefined}
     >
-      <MedicalDisclaimer />
 
       {loading ? (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <WaitState
             title="Reading the recipe page"
             slowMessage="This is taking longer than usual. The website may be slow, or our server may be starting up."
@@ -94,7 +92,7 @@ export default function RecipeImport() {
           />
         </Card>
       ) : !draft ? (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <SectionTitle title="From a web page" />
           <TextField
             label="Recipe link"
@@ -133,7 +131,7 @@ export default function RecipeImport() {
             message="Recipe sites don't list them, so we can't score this recipe. Check the flagged ingredients below."
           />
 
-          <Card className="mb-4">
+          <Card className="mb-3">
             <SectionTitle title="Kidney check" />
             <RecipeFlags flags={draft.flags} />
             {draft.nutrition.sodium_mg != null || draft.nutrition.protein_g != null ? (
@@ -146,12 +144,12 @@ export default function RecipeImport() {
             ) : null}
           </Card>
 
-          <Card className="mb-4">
+          <Card className="mb-3">
             <SectionTitle title={`Ingredients${draft.servings ? ` · ${draft.servings}` : ""}`} />
             {draft.ingredients.map((i, n) => <Text key={n} className="text-body text-foreground mb-1">• {i}</Text>)}
           </Card>
           {draft.steps.length ? (
-            <Card className="mb-4">
+            <Card className="mb-3">
               <SectionTitle title="Steps" />
               {draft.steps.map((s, n) => <Text key={n} className="text-body text-foreground mb-2">{n + 1}. {s}</Text>)}
             </Card>

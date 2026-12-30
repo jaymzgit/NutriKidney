@@ -33,8 +33,8 @@ export default function ReviewItem({ item, index, cart }: { item: CartItem; inde
   ];
 
   return (
-    <Card className="mb-4">
-      <View className="flex-row items-center mb-4">
+    <Card className="mb-3">
+      <View className="flex-row items-center mb-2">
         <View
           style={{
             width: 16,

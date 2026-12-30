@@ -26,7 +26,7 @@ export default function HealthQuestions({
 
   return (
     <>
-      <Card className="mb-4">
+      <Card className="mb-3">
         <ChoiceField
           label="CKD stage"
           why="Sets your daily sodium, potassium, phosphorus and protein limits."
@@ -69,7 +69,7 @@ export default function HealthQuestions({
         ) : null}
       </Card>
 
-      <Card className="mb-4">
+      <Card className="mb-3">
         <ChoiceField
           label="Do you have diabetes?"
           why="Can change your protein limit, and adds diabetes tips. If left blank, your limit is worked out without diabetes."

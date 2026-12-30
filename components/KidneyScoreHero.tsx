@@ -1,82 +1,126 @@
-import { Text, View } from "react-native";
+import React from "react";
+import { Text, View, useWindowDimensions } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AlertOctagon, AlertTriangle } from "lucide-react-native";
 import { useTheme } from "@/lib/theme";
+import AmbientLight from "./AmbientLight";
 import Plate, { levelForRatio } from "./Plate";
-import type { NutrientGridItem } from "./NutrientGrid";
+import Skeleton from "./Skeleton";
+import { approx, approxNumber } from "@/lib/estimate";
+import type { KidneyNutrient } from "@/lib/mealTargets";
+
+export type HeroNutrient = { key: KidneyNutrient; label: string; current: number; limit: number; unit: string };
+
+const STATUS_TEXT = { safe: "Within limit", caution: "Close to limit", danger: "Over limit", unknown: "No limit set" };
+
+/** A clear pane on the green: lighter than what is behind it, with a lit edge. */
+export const HERO_GLASS = {
+  backgroundColor: "rgba(255,255,255,0.12)",
+  borderWidth: 1,
+  borderColor: "rgba(255,255,255,0.22)",
+} as const;
+
+/** Status on the green panel. Each stays 3:1 or better there; a close or passed limit also gets an icon. */
+const BAR = { safe: "#FFFFFF", caution: "#FFD27A", danger: "#FFB4A8", unknown: "#FFFFFF" };
 
 /**
- * Home hero: today's Kidney Score on a plate whose rim shows each nutrient
- * against its limit. Each corner names the quarter of the rim next to it.
+ * Home hero, edge to edge under the status bar. The answer comes first, then today's Kidney Score on a plate
+ * beside the four nutrients that make it up. This is the only place on Home that shows them.
  */
 export default function KidneyScoreHero({
   score,
   title,
   message,
-  detail,
   items,
+  calories,
   isUnknown,
+  loading = false,
+  top,
 }: {
   /** null = nothing logged yet today. */
   score: number | null;
   title: string;
-  message: string;
-  /** What to watch next, e.g. the nutrient nearest its limit. */
-  detail?: string;
-  /** Clockwise from the top right. */
-  items: [NutrientGridItem, NutrientGridItem, NutrientGridItem, NutrientGridItem];
+  /** Left out when the title says it all. */
+  message?: string;
+  items: HeroNutrient[];
+  /** e.g. "~850 / 1800 kcal". */
+  calories?: string;
   isUnknown: boolean;
+  /** First load: keep the shape, show no numbers. */
+  loading?: boolean;
+  /** Greeting and shortcuts above the score. */
+  top?: React.ReactNode;
 }) {
   const { colors, textScale } = useTheme();
-  const ratios = items.map((i) => (i.limit > 0 ? i.current / i.limit : 0));
+  const insets = useSafeAreaInsets();
+  // A narrow phone or larger text needs the full row for the nutrients.
+  const stacked = useWindowDimensions().width < 352 || textScale > 1;
+  const blank = loading || isUnknown;
+  const over = items.some((i) => i.limit > 0 && i.current > i.limit);
 
-  const corner = (i: number, right: boolean) => {
-    const level = levelForRatio(ratios[i], isUnknown);
-    const Icon = level === "danger" ? AlertOctagon : level === "caution" ? AlertTriangle : null;
-    return (
-      <View className={right ? "items-end" : "items-start"}>
-        <Text className="text-caption text-hero-foreground">{items[i].label}</Text>
-        <View className="flex-row items-center">
-          {Icon ? <Icon size={16} color={colors.heroForeground} style={{ marginRight: 4 }} /> : null}
-          <Text className="text-body font-bold text-hero-foreground">
-            {isUnknown ? "–" : `${Math.round(ratios[i] * 100)}%`}
-          </Text>
-        </View>
-      </View>
-    );
-  };
-
-  // The corners tuck in beside the round plate; larger text needs the full row.
-  const tuck = textScale > 1 ? 0 : -28;
+  const plate = (
+    <Plate size={112} ratio={loading || score == null ? 0 : score / 100} color={over ? colors.danger : colors.primary}>
+      <Text className={`font-bold text-score ${over ? "text-danger" : "text-primary"}`}>{loading || score == null ? "–" : score}</Text>
+      <Text className="text-caption text-muted-foreground -mt-1">Score</Text>
+    </Plate>
+  );
 
   return (
-    <View
-      className="bg-hero rounded-lg p-4 mb-4"
-      accessible
-      accessibilityLabel={`${title}. ${message}. ${detail ? `${detail}. ` : ""}${
-        score == null ? "No Kidney Score yet." : `Kidney Score ${score} out of 100.`
-      } ${isUnknown ? "" : items.map((it, i) => `${it.label} ${Math.round(ratios[i] * 100)} percent of limit`).join(", ")}`}
-    >
-      {/* The answer comes first, the plate shows why. */}
-      <Text className="text-title font-bold text-hero-foreground text-center">{title}</Text>
-      <Text className="text-body text-hero-foreground text-center mt-1 mb-4">{message}</Text>
+    <View className="bg-hero overflow-hidden" style={{ borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}>
+      <AmbientLight on="hero" />
+      <View className="w-full max-w-[592px] self-center px-[16px] pb-5" style={{ paddingTop: insets.top + 8 }}>
+        {top}
+        <View className="mb-3">
+          <Text className="text-title font-bold text-hero-foreground">{loading ? "Checking your day" : title}</Text>
+          {loading || message ? (
+            <Text className="text-body text-hero-foreground">{loading ? "Adding up today's meals" : message}</Text>
+          ) : null}
+        </View>
 
-      <View className="flex-row justify-between">
-        {corner(3, false)}
-        {corner(0, true)}
+        <View className={stacked ? "items-center" : "flex-row items-center"}>
+          <View accessible accessibilityLabel={score == null ? "No Kidney Score yet" : `Kidney Score ${score} out of 100`}>
+            {loading ? <Skeleton label="Loading today's score">{plate}</Skeleton> : plate}
+          </View>
+          <View className={stacked ? "self-stretch mt-3" : "flex-1 ml-4"}>
+            {items.map((item, i) => {
+              const ratio = item.limit > 0 ? item.current / item.limit : 0;
+              const level = levelForRatio(ratio, blank);
+              const Icon = level === "danger" ? AlertOctagon : level === "caution" ? AlertTriangle : null;
+              const value = isUnknown
+                ? approx(item.current, item.unit)
+                : `${approxNumber(item.current, item.unit)} / ${item.limit} ${item.unit}`;
+              return (
+                <View
+                  key={item.key}
+                  className={i > 0 ? "mt-2" : ""}
+                  accessible
+                  accessibilityLabel={loading ? item.label : `${item.label}: ${value}. ${STATUS_TEXT[level]}`}
+                >
+                  <View className="flex-row items-center">
+                    {Icon ? <Icon size={14} color={colors.heroForeground} style={{ marginRight: 4 }} /> : null}
+                    <Text className="flex-1 text-caption font-bold text-hero-foreground" numberOfLines={1}>{item.label}</Text>
+                    <Text className="text-caption text-hero-foreground" style={{ fontVariant: ["tabular-nums"] }}>
+                      {loading ? "–" : value}
+                    </Text>
+                  </View>
+                  <View className="rounded-full overflow-hidden mt-0.5" style={{ height: 6, backgroundColor: "rgba(255,255,255,0.22)" }}>
+                    <View
+                      className="h-full rounded-full"
+                      style={{ width: `${blank ? 0 : Math.min(1, ratio) * 100}%`, backgroundColor: BAR[level] }}
+                    />
+                  </View>
+                </View>
+              );
+            })}
+            {calories ? (
+              <View className="flex-row mt-2">
+                <Text className="flex-1 text-caption text-hero-foreground">Energy</Text>
+                <Text className="text-caption text-hero-foreground">{loading ? "–" : calories}</Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
       </View>
-      <View className="items-center" style={{ marginVertical: tuck }} pointerEvents="none">
-        <Plate size={208} ratios={ratios} isUnknown={isUnknown}>
-          <Text className="font-bold text-foreground" style={{ fontSize: 48, lineHeight: 54, letterSpacing: -1 }}>
-            {score == null ? "–" : score}
-          </Text>
-          <Text className="text-caption text-muted-foreground">Kidney Score</Text>
-        </Plate>
-      </View>
-      <View className="flex-row justify-between items-end">
-        {corner(2, false)}
-        {corner(1, true)}
-      </View>
-      {detail ? <Text className="text-body font-bold text-hero-foreground text-center mt-4">{detail}</Text> : null}
     </View>
   );
 }

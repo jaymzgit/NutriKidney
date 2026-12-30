@@ -6,10 +6,10 @@ import { useTheme } from "@/lib/theme";
 /**
  * Standing reminder that the app assists rather than prescribes.
  * Collapsed by default but always says "This is an assistant"; tap for details.
- * Place it at the top of a screen, directly under the header.
+ * Shown where the app judges a meal or gives advice, and always on Profile.
  */
 export default function MedicalDisclaimer({
-  className = "mb-4",
+  className = "mb-3",
 }: {
   className?: string;
 }) {
@@ -24,7 +24,7 @@ export default function MedicalDisclaimer({
       accessibilityState={{ expanded }}
       accessibilityLabel="This is an assistant, not medical advice"
       accessibilityHint={expanded ? "Hides the details" : "Shows the details"}
-      className={`min-h-touch justify-center rounded-md border-2 border-info bg-info-soft px-4 py-3 active:opacity-80 ${className}`}
+      className={`min-h-touch justify-center rounded-sm bg-info-soft px-3 py-2 active:opacity-80 ${className}`}
     >
       <View className="flex-row items-center">
         <Info size={18} color={colors.info} />

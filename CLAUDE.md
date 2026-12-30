@@ -185,6 +185,9 @@ lib/                          # Shared utilities (imported via @/lib/*)
   recommendations.ts          # Rule-based personalised tips (stage, Settings eGFR, comorbidities, today's intake) + REFERENCES
   mealPlan.ts                 # suggestPlan / useMealPlan
   references.ts               # All cited sources (RefKey → citation + URL); recommendations re-exports REFERENCES
+  appSections.ts              # Every feature under Track, Eat well, Learn, Progress, You (Home, sidebar, palette)
+  useGo.ts                    # Open a feature from anywhere without stacking a second copy of the tabs
+  timing.ts                   # useDebounced, throttle, useThrottled
   appSearch.ts                # Profile search index (features + settings) and SETTINGS_TABS
   estimate.ts                 # "~" formatting for estimated portions and nutrients
 
@@ -199,7 +202,11 @@ components/                   # Reusable UI components
   Skeleton.tsx / WaitState.tsx / Disclosure.tsx # Loading shapes, named waits with a way out, show-more sections
   auth/ profile/ scan/ settings/ # Pieces of the matching screens
   NutrientGrid.tsx            # Home: one row per nutrient Na/K/P/protein (amount, bar, status icon + word)
-  FloatingTabBar.tsx          # Floating pill, icons + labels, green Log button
+  FloatingTabBar.tsx          # Floating glass bar, icons + labels, sliding highlight, green Log button
+  Glass.tsx / AmbientLight.tsx # Frosted panel and the soft glow behind it (Android draws a tint, not a blur)
+  Sidebar.tsx                 # Replaces the tab bar from 900 px (lib/useWide.ts); collapses to icons
+  CommandPalette.tsx          # Search features, recipes or ask the assistant. Ctrl/⌘ K, /, N, Alt 1 to 5
+  RecipePhoto.tsx             # Dish photo or icon; photos in data/recipePhotos.ts, credits in docs/recipe-photo-credits.md
   Plate.tsx                   # Day plate (rim quarter per nutrient), MealPlate (photo + status rim), levelForRatio()
   NutrientAlert.tsx           # Red alert card (excess amount, offending food, swap suggestion)
   MedicalDisclaimer.tsx       # Collapsible "This is an assistant, not medical advice" — top of every screen

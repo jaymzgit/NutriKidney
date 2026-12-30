@@ -1,27 +1,17 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, RefreshControl, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import {
-  BookOpen,
-  Camera,
-  CalendarDays,
-  ChefHat,
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  FileText,
-  Flame,
-  Lightbulb,
-  ScanText,
-  Trophy,
-} from "lucide-react-native";
-import type { LucideIcon } from "lucide-react-native";
+import type { Href } from "expo-router";
+import { ChevronDown, ChevronRight, ChevronUp, Flame, Lightbulb, Search } from "lucide-react-native";
 import { useAuth } from "@/lib/AuthContext";
-import { getLimitsForStage, isTreatmentStage, stageLabel, stageShort } from "@/lib/ckdLimits";
+import { getLimitsForStage, stageLabel } from "@/lib/ckdLimits";
 import { getRiskLevel } from "@/lib/riskEngine";
 import { useTheme } from "@/lib/theme";
-import NutrientGrid from "@/components/NutrientGrid";
-import type { NutrientGridItem } from "@/components/NutrientGrid";
+import { useThrottled } from "@/lib/timing";
+import { TOOLS } from "@/lib/appSections";
+import type { Feature } from "@/lib/appSections";
+import { useWide } from "@/lib/useWide";
+import { useCommandPalette } from "@/components/CommandPalette";
 import MealCard from "@/components/MealCard";
 import { NutrientAlertData } from "@/components/NutrientAlert";
 import { useMeals } from "@/lib/useMeals";
@@ -29,74 +19,47 @@ import { computeStreaks } from "@/lib/streak";
 import { useFluids } from "@/lib/fluids";
 import { dailyQuests, kidneyScore, scoreVerdict } from "@/lib/gamification";
 import { getRecommendations, tipOfTheDay } from "@/lib/recommendations";
-import KidneyScoreHero from "@/components/KidneyScoreHero";
+import KidneyScoreHero, { HERO_GLASS } from "@/components/KidneyScoreHero";
+import type { HeroNutrient } from "@/components/KidneyScoreHero";
 import QuestList from "@/components/QuestList";
 import FluidCard from "@/components/FluidCard";
 import IconSpot from "@/components/IconSpot";
-import type { Tone } from "@/components/IconSpot";
 import Screen from "@/components/Screen";
 import Card from "@/components/Card";
 import SectionTitle from "@/components/SectionTitle";
-import SectionDivider from "@/components/SectionDivider";
 import Banner from "@/components/Banner";
-import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import SyncStatusBanner from "@/components/SyncStatusBanner";
-import { approx, approxNumber } from "@/lib/estimate";
+import { approxNumber } from "@/lib/estimate";
 import { useOfflineSync } from "@/lib/offlineQueue";
 import ErrorState from "@/components/ErrorState";
 import Skeleton, { Bone } from "@/components/Skeleton";
 import RefreshNote from "@/components/RefreshNote";
-import Button from "@/components/Button";
-import References from "@/components/References";
 
-/** Shortcut to a tool — half width, or full width for the odd one out. */
-function Tile({
-  icon,
-  tone,
-  label,
-  wide = false,
-  onPress,
-}: {
-  icon: LucideIcon;
-  tone: Tone;
-  label: string;
-  wide?: boolean;
-  onPress: () => void;
-}) {
+/** A tool with no place in the bottom bar: icon over its name. */
+function Tool({ item, onPress }: { item: Feature; onPress: () => void }) {
   return (
-    <View className={`p-1 ${wide ? "w-full" : "w-1/2"}`}>
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        className="flex-row items-center rounded-md px-3 min-h-[60px] bg-card border border-border active:opacity-70"
-      >
-        <IconSpot icon={icon} tone={tone} />
-        <Text className="flex-1 text-body font-bold text-foreground ml-3">{label}</Text>
-      </Pressable>
-    </View>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.label}. ${item.hint}`}
+      className="flex-1 items-center px-1 py-3 active:opacity-70"
+    >
+      <IconSpot icon={item.icon} tone={item.tone} />
+      <Text className="text-caption font-bold text-foreground text-center mt-1">{item.label}</Text>
+    </Pressable>
   );
 }
 
-/** Same shapes as the hero and nutrient card, so nothing jumps when meals arrive. */
+/** Same shape as the meals card, so nothing jumps when meals arrive. */
 function HomeSkeleton() {
   return (
     <Skeleton label="Loading today's meals">
-      <View className="bg-card border border-border rounded-lg p-4 mb-4 items-center">
-        <Bone className="h-6 w-2/3" />
-        <Bone className="h-5 w-1/2 mt-3 mb-6" />
-        <Bone className="h-[208px] w-[208px] rounded-full mb-6" />
-      </View>
-      <View className="bg-card border border-border rounded-md p-5 mb-4">
+      <View className="bg-card border border-border rounded-md p-4 mb-3">
         <Bone className="h-5 w-1/2" />
-        {[0, 1, 2, 3].map((i) => (
-          <View key={i} className="mt-6">
-            <View className="flex-row justify-between">
-              <Bone className="h-5 w-1/3" />
-              <Bone className="h-5 w-1/3" />
-            </View>
-            <Bone className="h-2 w-full my-2" />
-            <Bone className="h-4 w-1/4" />
+        {[0, 1].map((i) => (
+          <View key={i} className="flex-row items-center mt-4">
+            <Bone className="h-14 w-14 rounded-full" />
+            <Bone className="h-5 flex-1 ml-3" />
           </View>
         ))}
       </View>
@@ -112,12 +75,15 @@ export default function Home() {
   const { isOnline } = useOfflineSync();
   const [refreshing, setRefreshing] = useState(false);
   const [tipOpen, setTipOpen] = useState(false);
+  const palette = useCommandPalette();
+  const wide = useWide();
 
-  const onRefresh = useCallback(async () => {
+  const onRefresh = useThrottled(async () => {
     setRefreshing(true);
     await refetch();
     setRefreshing(false);
-  }, [refetch]);
+  }, 2000);
+  const go = useThrottled((href: string) => router.navigate(href as Href));
 
   const todayMeals = useMemo(() => {
     const today = new Date().toDateString();
@@ -198,13 +164,12 @@ export default function Home() {
       : scoreVerdict(todayScore).label;
   const heroMessage =
     todayScore == null
-      ? "Log a meal to see your score"
+      ? undefined
       : !hasStage
       ? "Your score needs the limits for your stage"
       : risk.message;
 
-  // Clockwise around the plate from the top right.
-  const nutrients: [NutrientGridItem, NutrientGridItem, NutrientGridItem, NutrientGridItem] = [
+  const nutrients: HeroNutrient[] = [
     { key: "sodium", label: "Sodium", current: totals.sodium, limit: limits.sodium, unit: "mg" },
     { key: "potassium", label: "Potassium", current: totals.potassium, limit: limits.potassium, unit: "mg" },
     { key: "phosphorus", label: "Phosphorus", current: totals.phosphorus, limit: limits.phosphorus, unit: "mg" },
@@ -227,15 +192,55 @@ export default function Home() {
     [ckdStage, user?.has_diabetes, user?.has_hypertension, totals, limits]
   );
 
-  // What to watch next: the nutrient nearest its limit, while none is over.
-  const nearest = nutrients.reduce((a, b) => (b.current / b.limit > a.current / a.limit ? b : a));
-  const heroDetail =
-    todayScore != null && hasStage && over === 0
-      ? `Closest to its limit: ${nearest.label.toLowerCase()}, ${approx(nearest.limit - nearest.current, nearest.unit)} left today`
-      : undefined;
-
   return (
     <Screen
+      hero={
+        <KidneyScoreHero
+          loading={loading}
+          score={todayScore}
+          title={hasData || loading ? heroTitle : "Your meals didn't load"}
+          message={hasData || loading ? heroMessage : "Your totals will show once you are connected"}
+          items={nutrients}
+          calories={hasData && ckdStage ? `${approxNumber(totals.calories, "kcal")} / ${limits.calories} kcal` : undefined}
+          isUnknown={!hasStage || !hasData}
+          top={
+            <>
+              <View className="flex-row items-center mb-2">
+                <View className="flex-1">
+                  <Text className="text-body font-bold text-hero-foreground" accessibilityRole="header">
+                    {greeting}
+                  </Text>
+                  <Text className="text-caption text-hero-foreground">
+                    {todayDate}
+                    {ckdStage ? ` · ${stageLabel(ckdStage).replace("CKD ", "").replace(/^./, (c) => c.toUpperCase())}` : ""}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => go("/streak")}
+                  accessibilityRole="button"
+                  accessibilityLabel={hasData ? `${streak} day streak. Open streak calendar` : "Open streak calendar"}
+                  className="flex-row items-center min-h-touch px-3 active:opacity-70"
+                >
+                  <Flame size={20} color={colors.heroForeground} fill={streak > 0 ? colors.heroForeground : "none"} />
+                  <Text className="text-body font-bold text-hero-foreground ml-1">{hasData ? streak : "–"}</Text>
+                </Pressable>
+                {/* The side menu has its own search. */}
+                {wide ? null : (
+                  <Pressable
+                    onPress={palette.open}
+                    accessibilityRole="button"
+                    accessibilityLabel="Search features, recipes and settings"
+                    className="h-12 w-12 rounded-full items-center justify-center active:opacity-70"
+                    style={HERO_GLASS}
+                  >
+                    <Search size={20} color={colors.heroForeground} />
+                  </Pressable>
+                )}
+              </View>
+            </>
+          }
+        />
+      }
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -246,42 +251,13 @@ export default function Home() {
         />
       }
     >
-      <View className="flex-row items-center pt-4 pb-2">
-        <View className="flex-1">
-          <Text className="text-display font-bold text-foreground" accessibilityRole="header">
-            {greeting}
-          </Text>
-          <Text className="text-caption text-muted-foreground">{todayDate}</Text>
-        </View>
-        <Pressable
-          onPress={() => router.navigate("/streak")}
-          accessibilityRole="button"
-          accessibilityLabel={hasData ? `${streak} day streak. Open streak calendar` : "Open streak calendar"}
-          className="flex-row items-center min-h-touch px-3 active:opacity-70"
-        >
-          <Flame size={20} color={streak > 0 ? colors.flame : colors.mutedForeground} />
-          <Text className="text-body font-bold text-foreground ml-1">{hasData ? streak : "–"}</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => router.navigate("/(tabs)/profile")}
-          accessibilityRole="button"
-          accessibilityLabel={`${stageLabel(ckdStage)}. Open profile`}
-          className="min-h-touch justify-center rounded-sm bg-card border border-border px-3 active:opacity-70"
-        >
-          <Text className="text-body font-bold text-foreground">
-            {isTreatmentStage(ckdStage) ? "" : "Stage "}
-            {stageShort(ckdStage)}
-          </Text>
-        </Pressable>
-      </View>
-
-      <MedicalDisclaimer />
+      <View className="h-3" />
       <SyncStatusBanner />
 
       {loading ? (
         <HomeSkeleton />
       ) : !hasData ? (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <ErrorState
             title="Couldn't load your meals"
             message="Your daily totals can't be shown right now. Check your connection and try again."
@@ -291,15 +267,6 @@ export default function Home() {
       ) : (
         <>
           {error && isOnline ? <RefreshNote onRetry={refetch} busy={updating} /> : null}
-          <KidneyScoreHero
-            score={todayScore}
-            title={heroTitle}
-            message={heroMessage}
-            detail={heroDetail}
-            items={nutrients}
-            isUnknown={!hasStage}
-          />
-
           {nutrientAlerts.length > 0 ? (
             <Banner
               tone="danger"
@@ -309,79 +276,46 @@ export default function Home() {
             />
           ) : null}
 
-          {todayMeals.length === 0 ? (
-            <Button icon={Camera} onPress={() => router.navigate("/(tabs)/scan")} className="mb-4">
-              Log a meal
-            </Button>
+          {!ckdStage ? (
+            <Banner
+              tone="info"
+              title="Set your CKD stage"
+              message="Get limits made for you in Settings"
+              onPress={() => router.navigate("/settings?tab=health")}
+            />
+          ) : !weightKg ? (
+            <Banner
+              tone="caution"
+              title="Add your weight"
+              message="For accurate calorie and protein limits"
+              onPress={() => router.navigate("/(tabs)/profile")}
+            />
           ) : null}
 
-          {/* Nutrients */}
-          <Card className="mb-4">
-            <SectionTitle
-              title="Today's nutrients"
-              action={
-                <Text className="text-caption font-bold text-muted-foreground">
-                  {approxNumber(totals.calories, "kcal")} / {limits.calories} kcal
-                </Text>
-              }
-            />
-            {!ckdStage ? (
-              <Banner
-                tone="info"
-                title="Set your CKD stage"
-                message="Get limits made for you in Settings"
-                onPress={() => router.navigate("/settings?tab=health")}
-              />
-            ) : !weightKg ? (
-              <Banner
-                tone="caution"
-                title="Add your weight"
-                message="For accurate calorie & protein limits"
-                onPress={() => router.navigate("/(tabs)/profile")}
-              />
-            ) : null}
-            <NutrientGrid isUnknown={!ckdStage} items={nutrients} />
-          </Card>
-
-          {/* Today's meals */}
-          <Card className="mb-4">
-            <SectionTitle
-              title="Today's meals"
-              className="mb-1"
-              action={
-                todayMeals.length > 0 ? (
-                  <Text className="text-caption font-bold text-muted-foreground">
-                    {todayMeals.length} logged
-                  </Text>
-                ) : undefined
-              }
-            />
-            {todayMeals.length === 0 ? (
-              <Text className="text-body text-muted-foreground mt-2">
-                Take a photo of your meal and we'll check it against your limits.
-              </Text>
-            ) : (
-              todayMeals.map((meal, i) => (
+          {todayMeals.length > 0 ? (
+            <Card className="mb-3">
+              <SectionTitle title="Today's meals" className="mb-0" />
+              {todayMeals.map((meal, i) => (
                 <View key={meal.id} className={i > 0 ? "border-t border-border" : ""}>
                   <MealCard meal={meal} />
                 </View>
-              ))
-            )}
-            {meals.length > 0 ? (
-              <Pressable
-                onPress={() => router.navigate("/(tabs)/history")}
-                accessibilityRole="link"
-                className="flex-row items-center min-h-touch mt-2 -mb-3 border-t border-border active:opacity-70"
-              >
-                <Text className="flex-1 text-caption font-bold text-primary">All meals in History</Text>
-                <ChevronRight size={18} color={colors.primary} />
-              </Pressable>
-            ) : null}
-          </Card>
+              ))}
+            </Card>
+          ) : null}
         </>
       )}
 
-      <SectionDivider label="Track today" />
+      {/* Only what the bottom bar does not have. The side menu lists these on a wide screen. */}
+      {wide ? null : (
+        <Card padded={false} className="mb-3">
+          <View className="flex-row flex-wrap px-1">
+            {TOOLS.map((item) => (
+              <Tool key={item.href} item={item} onPress={() => go(item.href)} />
+            ))}
+          </View>
+        </Card>
+      )}
+
       {hasData ? <QuestList quests={quests} /> : null}
 
       <FluidCard
@@ -392,15 +326,14 @@ export default function Home() {
         onUndo={fluids.undo}
       />
 
-      <SectionDivider label="Explore" />
       {tip ? (
-        <Card padded={false} className="mb-4 bg-mango-soft border-mango-soft">
+        <Card padded={false} className="mb-3 bg-mango-soft border-mango-soft">
           <Pressable
             onPress={() => setTipOpen((o) => !o)}
             accessibilityRole="button"
             accessibilityState={{ expanded: tipOpen }}
             accessibilityHint={tipOpen ? "Hides the tip" : "Shows the tip"}
-            className="p-4 active:opacity-80"
+            className="px-4 py-3 active:opacity-80"
           >
             <View className="flex-row items-center mb-1">
               <Lightbulb size={20} color={colors.mango} />
@@ -430,17 +363,6 @@ export default function Home() {
         </Card>
       ) : null}
 
-      {/* Shortcuts */}
-      <View className="flex-row flex-wrap -mx-1 mb-4">
-        <Tile icon={ChefHat} tone="bandung" label="Recipes" onPress={() => router.navigate("/recipes")} />
-        <Tile icon={CalendarDays} tone="primary" label="Meal plan" onPress={() => router.navigate("/meal-plan")} />
-        <Tile icon={Trophy} tone="mango" label="Achievements" onPress={() => router.navigate("/achievements")} />
-        <Tile icon={BookOpen} tone="telang" label="Diet tips" onPress={() => router.navigate("/tips")} />
-        <Tile icon={ScanText} tone="primary" label="Label check" onPress={() => router.navigate("/label-check")} />
-        <Tile icon={Flame} tone="mango" label="Streak calendar" onPress={() => router.navigate("/streak")} />
-        <Tile icon={FileText} tone="telang" label="Doctor report" wide onPress={() => router.navigate("/report")} />
-      </View>
-      <References keys={["Haron 2022", "MyFCD", "MOH CPG 2018", "ASEAN FCD 2014", "Yeo 2021", "TKPI", "KDIGO 2024", "KDOQI 2020", "USDA FDC"]} note="Food values come from Malaysian food data first, then Singapore, Indonesia, Thailand and the US; daily limits follow kidney nutrition guidelines." />
     </Screen>
   );
 }

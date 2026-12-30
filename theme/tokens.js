@@ -51,6 +51,9 @@ const palettes = {
     // Home's day plate: a white enamel plate on a banana-leaf green panel.
     hero: "#0B5A41",
     heroForeground: "#FFFFFF",
+    // Light behind the content: warm from one side, leaf green from the other.
+    glowWarm: "#F7DDA0",
+    glowLeaf: "#BFE3CC",
     plate: "#FFFEFB",
     shadow: "#101512",
   },
@@ -83,6 +86,8 @@ const palettes = {
     bandungSoft: "#5A3442",
     hero: "#1D5542",
     heroForeground: "#F1F6F3",
+    glowWarm: "#5A4A22",
+    glowLeaf: "#235141",
     plate: "#312F2B",
     shadow: "#000000",
   },
@@ -99,15 +104,16 @@ const fixed = {
 };
 
 /**
- * Type scale — max 4 sizes, 2 weights. [fontSize, lineHeight, letterSpacing] in px.
+ * Type scale — 5 sizes, 2 weights. `score` is for the one number that matters most. [fontSize, lineHeight, letterSpacing] in px.
  * Figtree: compact body, larger headlines, semibold (not heavy) emphasis.
  * Still never below 14px for older readers.
  */
 const fontSize = {
   caption: [14, 20, 0],
-  body: [16, 24, 0],
-  title: [20, 26, -0.2],
-  display: [28, 34, -0.5],
+  body: [16, 22, 0],
+  title: [19, 24, -0.2],
+  display: [24, 30, -0.4],
+  score: [40, 46, -1],
 };
 
 /** Figtree files, loaded in app/_layout.tsx. The file sets the weight, so never pair these with fontWeight. */

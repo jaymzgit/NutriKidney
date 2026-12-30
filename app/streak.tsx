@@ -6,7 +6,6 @@ import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
 import EmptyState from "@/components/EmptyState";
-import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import Skeleton, { Bone } from "@/components/Skeleton";
 import ErrorState from "@/components/ErrorState";
 import RefreshNote from "@/components/RefreshNote";
@@ -63,7 +62,6 @@ export default function StreakScreen() {
           />
         }
       >
-        <MedicalDisclaimer />
         {loading ? (
           <Skeleton label="Loading your streak">
             <View className="flex-row mb-4 -mx-1">
@@ -98,15 +96,13 @@ export default function StreakScreen() {
           />
         }
       >
-        <MedicalDisclaimer />
         <EmptyState
           icon={Flame}
           title="No streak yet"
-          message="Log a meal today. Your streak starts now and grows every day you log."
           action={{
             label: "Log a meal",
             icon: Camera,
-            onPress: () => router.navigate("/(tabs)/scan"),
+            onPress: () => router.dismissTo("/(tabs)/scan"),
           }}
         />
       </Screen>
@@ -114,9 +110,9 @@ export default function StreakScreen() {
   }
 
   const statsCards = [
-    { icon: Flame, value: stats.current, label: "current streak" },
-    { icon: Trophy, value: stats.longest, label: "longest streak" },
-    { icon: Calendar, value: stats.totalDays, label: "total days logged" },
+    { icon: Flame, value: stats.current, label: "current" },
+    { icon: Trophy, value: stats.longest, label: "longest" },
+    { icon: Calendar, value: stats.totalDays, label: "days logged" },
   ];
 
   return (
@@ -129,48 +125,37 @@ export default function StreakScreen() {
         />
       }
     >
-      <MedicalDisclaimer />
       {error ? <RefreshNote onRetry={refetch} busy={refreshing} /> : null}
 
       {/* Stats */}
-      <View className="flex-row mb-4">
-        {statsCards.map(({ icon: Icon, value, label }, i) => (
-          <Card
-            key={label}
-            className={`flex-1 ${i === 0 ? "mr-2" : i === 1 ? "mx-2" : "ml-2"}`}
-          >
-            <Icon
-              size={18}
-              color={i === 0 && stats.current > 0 ? colors.flame : colors.mutedForeground}
-            />
-            <Text className="text-title font-bold text-foreground mt-2">{value}</Text>
-            <Text className="text-caption text-muted-foreground">{label}</Text>
-          </Card>
-        ))}
-      </View>
-
-      {/* Today status */}
-      <Card className="mb-4">
+      <Card className="mb-3">
+        <View className="flex-row">
+          {statsCards.map(({ icon: Icon, value, label }, i) => (
+            <View key={label} className={`flex-1 items-center ${i > 0 ? "border-l border-border" : ""}`} accessible>
+              <View className="flex-row items-center">
+                <Icon size={18} color={i === 0 && stats.current > 0 ? colors.flame : colors.mutedForeground} />
+                <Text className="text-title font-bold text-foreground ml-1">{value}</Text>
+              </View>
+              <Text className="text-caption text-muted-foreground">{label}</Text>
+            </View>
+          ))}
+        </View>
         {stats.todayLogged ? (
-          <Text className="text-body text-foreground">
+          <Text className="text-body text-foreground text-center mt-3">
             Logged today. That&apos;s {stats.current} day
             {stats.current !== 1 ? "s" : ""} in a row.
           </Text>
         ) : stats.todayPending ? (
-          <Text className="text-body text-foreground">
+          <Text className="text-body text-foreground text-center mt-3">
             Nothing logged yet today. Your {stats.current}-day streak is
             still alive until midnight.
           </Text>
-        ) : (
-          <Text className="text-body text-foreground">
-            Log a meal today to start a new streak.
-          </Text>
-        )}
+        ) : null}
       </Card>
 
       {/* Month calendar */}
-      <Card className="mb-4">
-        <View className="flex-row items-center justify-between mb-4">
+      <Card className="mb-3">
+        <View className="flex-row items-center justify-between mb-1 -mt-2">
           <IconButton
             icon={ChevronLeft}
             accessibilityLabel="Previous month"
@@ -264,11 +249,6 @@ export default function StreakScreen() {
           ))}
         </View>
       </Card>
-
-      <Text className="text-caption text-muted-foreground">
-        A day counts once you log at least one meal. Today stays streak-safe
-        until midnight. Log before the day ends to keep it going.
-      </Text>
     </Screen>
   );
 }

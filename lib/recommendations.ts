@@ -74,7 +74,7 @@ export function getRecommendations(input: {
 
   const late = input.stage && !["1", "2", "tx"].includes(input.stage);
   if (input.stage === "hd" || input.stage === "pd")
-    note("protein", "On dialysis you need MORE protein than before dialysis — about 1.0–1.2 g per kg.");
+    note("protein", "On dialysis you need MORE protein than before dialysis, about 1.0–1.2 g per kg.");
   const topicOrder: TipTopic[] = late
     ? ["sodium", "potassium", "phosphorus", "protein", "fluid", "heart", "diabetes"]
     : ["sodium", "heart", "protein", "phosphorus", "potassium", "fluid", "diabetes"];

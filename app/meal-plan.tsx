@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { ChevronRight, RefreshCw, Repeat, Utensils } from "lucide-react-native";
+import { RefreshCw } from "lucide-react-native";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
@@ -13,9 +13,8 @@ import { AllergyListNote, AllergyTag } from "@/components/AllergyNotice";
 import { useToast } from "@/components/Toast";
 import { checkAllergies, checkRecipe } from "@/lib/allergies";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
-import IconSpot, { SLOT_TONE } from "@/components/IconSpot";
+import RecipePhoto from "@/components/RecipePhoto";
 import RecipeFit from "@/components/RecipeFit";
-import { useTheme } from "@/lib/theme";
 import { useAuth } from "@/lib/AuthContext";
 import { getLimitsForStage } from "@/lib/ckdLimits";
 import { SLOTS, SLOT_LABEL, KIDNEY_NUTRIENTS, type MealSlot } from "@/lib/mealTargets";
@@ -25,7 +24,6 @@ import References from "@/components/References";
 
 export default function MealPlanScreen() {
   const router = useRouter();
-  const { colors } = useTheme();
   const { user } = useAuth();
   const limits = getLimitsForStage(user?.ckd_stage, user?.weight_kg, user?.has_diabetes);
   const { plan, custom, setSlot, restore, reset } = useMealPlan(user?.id, limits);
@@ -48,7 +46,6 @@ export default function MealPlanScreen() {
                   <Bone className="h-5 w-3/4 mt-2" />
                 </View>
               </View>
-              <Bone className="h-12 w-full rounded-md mt-4" />
             </View>
           ))}
         </Skeleton>
@@ -78,7 +75,7 @@ export default function MealPlanScreen() {
       <AllergyListNote {...checkAllergies(allergies, [])} />
 
       {/* Plan totals vs daily limits */}
-      <Card className="mb-4">
+      <Card className="mb-3">
         <SectionTitle title="Whole day (estimate)" action={<Text className="text-caption font-bold text-muted-foreground">~{totals.calories} kcal</Text>} />
         {KIDNEY_NUTRIENTS.map((n) => {
           const v = totals[n.key];
@@ -103,29 +100,26 @@ export default function MealPlanScreen() {
         if (!r) return null;
         const open = swapping === slot;
         return (
-          <Card key={slot} className="mb-4">
-            <Pressable
-              onPress={() => router.push({ pathname: "/recipe/[id]", params: { id: r.id } })}
-              accessibilityRole="link"
-              accessibilityHint="Opens the recipe"
-              className="flex-row items-center active:opacity-70"
-            >
-              <IconSpot icon={Utensils} tone={SLOT_TONE[slot]} />
-              <View className="flex-1 mx-3">
-                <Text className="text-caption font-bold text-muted-foreground">{SLOT_LABEL[slot]}</Text>
-                <Text className="text-body font-bold text-foreground">{r.title}</Text>
-              </View>
-              <ChevronRight size={20} color={colors.mutedForeground} />
-            </Pressable>
+          <Card key={slot} className="mb-3">
+            <View className="flex-row items-center">
+              <Pressable
+                onPress={() => router.push({ pathname: "/recipe/[id]", params: { id: r.id } })}
+                accessibilityRole="link"
+                accessibilityHint="Opens the recipe"
+                className="flex-1 flex-row items-center active:opacity-70"
+              >
+                <RecipePhoto recipe={r} size={64} />
+                <View className="flex-1 mx-3">
+                  <Text className="text-caption font-bold text-muted-foreground">{SLOT_LABEL[slot]}</Text>
+                  <Text className="text-body font-bold text-foreground">{r.title}</Text>
+                </View>
+              </Pressable>
+              <Button size="sm" variant="secondary" accessibilityLabel={`Change ${SLOT_LABEL[slot].toLowerCase()}`} onPress={() => setSwapping(open ? null : slot)}>
+                {open ? "Close" : "Change"}
+              </Button>
+            </View>
             {user?.ckd_stage ? <RecipeFit recipe={r} limits={limits} slot={slot} className="mt-2" /> : null}
             <AllergyTag check={checkRecipe(allergies, r)} className="mt-2" />
-            <View className="flex-row mt-3 -mx-1">
-              <View className="flex-1 mx-1">
-                <Button size="sm" variant="outline" icon={Repeat} onPress={() => setSwapping(open ? null : slot)}>
-                  {open ? "Close" : `Change ${SLOT_LABEL[slot].toLowerCase()}`}
-                </Button>
-              </View>
-            </View>
             {open ? (
               <View className="mt-3 border-t border-border pt-3">
                 {optionsForSlot(slot, limits).map((o) => (
@@ -143,7 +137,10 @@ export default function MealPlanScreen() {
                       o.id === r.id ? "border-primary bg-primary-soft" : "border-border"
                     }`}
                   >
-                    <Text className="text-body font-bold text-foreground">{o.title}</Text>
+                    <View className="flex-row items-center">
+                      <RecipePhoto recipe={o} size={48} />
+                      <Text className="flex-1 text-body font-bold text-foreground ml-3">{o.title}</Text>
+                    </View>
                     {user?.ckd_stage ? <RecipeFit recipe={o} limits={limits} slot={slot} className="mt-1" /> : null}
                     <AllergyTag check={checkRecipe(allergies, o)} className="mt-1" />
                   </Pressable>

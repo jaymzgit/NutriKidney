@@ -16,7 +16,7 @@ export const THEME_OPTIONS: { value: ThemePreference; label: string; icon: typeo
 export default function DisplaySettings() {
   const { colors, preference, setPreference, textScale, setTextScale } = useTheme();
   return (
-    <Card className="mb-4">
+    <Card className="mb-3">
       <SectionTitle title="Theme" className="mb-2" />
       <SegmentedControl options={THEME_OPTIONS} value={preference} onChange={setPreference} />
       <Text className="text-caption text-muted-foreground mt-2">

@@ -9,7 +9,7 @@ Run from the backend/ directory (so `rag` is importable):
     python -m rag.ingest --replace knowledge/nkf.pdf   # drop old chunks first
 
 Supported: .pdf, .md, .txt, .markdown
-Env: same backend/.env (SUPABASE_URL, SUPABASE_KEY) — embeddings are local.
+Env: the .env in the project folder (SUPABASE_URL, SUPABASE_KEY) — embeddings are local.
 
 Provenance: put a MANIFEST.md next to the documents (it is never ingested).
 One row per file; a row with verified_by + verified_on sets each chunk's
@@ -161,4 +161,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    from dotenv import load_dotenv
+
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env")  # same .env as main.py
     raise SystemExit(main())

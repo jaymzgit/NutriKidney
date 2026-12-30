@@ -15,7 +15,6 @@ export default function QuestList({ quests }: { quests: Quest[] }) {
   const [open, setOpen] = useState(false);
   const done = quests.filter((q) => q.done).length;
   const earned = quests.filter((q) => q.done).reduce((a, q) => a + q.xp, 0);
-  const all = quests.reduce((a, q) => a + q.xp, 0);
 
   // Next quest to do first, finished ones last.
   const ordered = [...quests.filter((q) => !q.done), ...quests.filter((q) => q.done)];
@@ -23,16 +22,17 @@ export default function QuestList({ quests }: { quests: Quest[] }) {
   const hidden = ordered.length - 1;
 
   return (
-    <Card className="mb-4">
+    <Card className="mb-3">
       <SectionTitle
         title="Today's quests"
+        className="mb-2"
         action={
           <Text className="text-caption text-muted-foreground">
-            {earned} / {all} XP
+            {done} of {quests.length} done · {earned} XP
           </Text>
         }
       />
-      <View className="h-2 bg-muted rounded-full overflow-hidden mb-2">
+      <View className="h-2 bg-muted rounded-full overflow-hidden mb-1">
         <View
           style={{
             width: `${quests.length ? (done / quests.length) * 100 : 0}%`,
@@ -41,9 +41,6 @@ export default function QuestList({ quests }: { quests: Quest[] }) {
           }}
         />
       </View>
-      <Text className="text-caption text-muted-foreground mb-2">
-        {done === quests.length ? "All quests done today" : `${done} of ${quests.length} done`}
-      </Text>
       {shown.map((q) => {
         const Icon = q.icon;
         return (
@@ -76,7 +73,7 @@ export default function QuestList({ quests }: { quests: Quest[] }) {
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
           accessibilityLabel={open ? "Show fewer quests" : `Show ${hidden} more quests`}
-          className="flex-row items-center justify-center min-h-touch mt-2 -mb-3 border-t border-border active:opacity-70"
+          className="flex-row items-center justify-center min-h-touch mt-1 -mb-3 border-t border-border active:opacity-70"
         >
           <Text className="text-caption font-bold text-primary mr-1">{open ? "Show less" : `+${hidden} more`}</Text>
           {open ? <ChevronUp size={18} color={colors.primary} /> : <ChevronDown size={18} color={colors.primary} />}

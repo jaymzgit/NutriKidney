@@ -34,6 +34,12 @@ module.exports = {
       borderRadius: Object.fromEntries(
         Object.entries(tokens.radius).map(([k, v]) => [k, `${v}px`])
       ),
+      // 8-point grid: p-1 = 4, p-2 = 8, p-4 = 16 px. In rem, so the Text size
+      // setting scales spacing too (1 rem is 14 px here, not Tailwind's 16).
+      spacing: Object.fromEntries(
+        [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20, 24, 28, 32, 40, 48, 56, 64]
+          .map((n) => [n, `${(n * 4) / tokens.remBase}rem`])
+      ),
       minHeight: { touch: `${tokens.touch}px` },
       minWidth: { touch: `${tokens.touch}px` },
     },

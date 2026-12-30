@@ -107,13 +107,15 @@ class FallbackTests(unittest.TestCase):
                 llm.complete("sys", [])
         self.assertEqual(post.call_count, 1)
 
-    def test_no_backup_key_raises_original(self):
-        err = _status_error(503)
-        with self._env(), mock.patch.object(llm.httpx, "post", side_effect=err) as post:
-            with self.assertRaises(httpx.HTTPStatusError) as ctx:
-                llm.complete("sys", [])
-        self.assertIs(ctx.exception, err)
-        self.assertEqual(post.call_count, 1)
+    def test_without_a_backup_only_a_busy_server_is_asked_again(self):
+        for status, calls in ((503, 2), (429, 1)):
+            err = _status_error(status)
+            with self._env(), mock.patch.object(llm.httpx, "post", side_effect=err) as post, \
+                 mock.patch.object(llm.time, "sleep"):
+                with self.assertRaises(httpx.HTTPStatusError) as ctx:
+                    llm.complete("sys", [])
+            self.assertIs(ctx.exception, err)
+            self.assertEqual(post.call_count, calls, status)
 
 
 if __name__ == "__main__":

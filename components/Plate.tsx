@@ -1,5 +1,5 @@
 import { Image, View } from "react-native";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Circle } from "react-native-svg";
 import { Utensils } from "lucide-react-native";
 import { useTheme } from "@/lib/theme";
 import { STATUS } from "./StatusBadge";
@@ -11,56 +11,40 @@ export function levelForRatio(ratio: number, isUnknown = false): StatusLevel {
   return ratio > 1 ? "danger" : ratio >= 0.8 ? "caution" : "safe";
 }
 
-const GAP = 7; // degrees left open at each end of a quarter
-
-/** Arc on a 200×200 canvas; 0° is 12 o'clock, clockwise. */
-function arc(r: number, from: number, to: number) {
-  const pt = (deg: number) => {
-    const a = ((deg - 90) * Math.PI) / 180;
-    return `${(100 + r * Math.cos(a)).toFixed(2)} ${(100 + r * Math.sin(a)).toFixed(2)}`;
-  };
-  return `M ${pt(from)} A ${r} ${r} 0 0 1 ${pt(to)}`;
-}
-
-/**
- * The day plate: a quarter of the rim per nutrient, filling towards its limit.
- * `ratios` go clockwise from the top right. Colour shows status, not the nutrient.
- */
+/** The day plate: a white plate whose rim fills with the score. */
 export default function Plate({
   size,
-  ratios,
-  isUnknown,
+  ratio,
+  color,
   children,
 }: {
   size: number;
-  ratios: number[];
-  isUnknown: boolean;
+  /** 0 to 1. */
+  ratio: number;
+  color: string;
   children: React.ReactNode;
 }) {
   const { colors } = useTheme();
-  const span = 90 - GAP * 2;
+  const r = 86;
+  const around = 2 * Math.PI * r;
   return (
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox="0 0 200 200">
         <Circle cx={100} cy={100} r={99} fill={colors.plate} />
-        <Circle cx={100} cy={100} r={70} fill={colors.background} stroke={colors.border} strokeWidth={1} />
-        {ratios.map((ratio, i) => {
-          const start = i * 90 + GAP;
-          const fill = Math.min(1, ratio);
-          return [
-            <Path key={`t${i}`} d={arc(84, start, start + span)} stroke={colors.muted} strokeWidth={11} strokeLinecap="round" fill="none" />,
-            fill > 0 && !isUnknown ? (
-              <Path
-                key={`f${i}`}
-                d={arc(84, start, start + span * fill)}
-                stroke={colors[STATUS[levelForRatio(ratio)].fg]}
-                strokeWidth={11}
-                strokeLinecap="round"
-                fill="none"
-              />
-            ) : null,
-          ];
-        })}
+        <Circle cx={100} cy={100} r={r} stroke={colors.muted} strokeWidth={13} fill="none" />
+        {ratio > 0 ? (
+          <Circle
+            cx={100}
+            cy={100}
+            r={r}
+            stroke={color}
+            strokeWidth={13}
+            strokeLinecap="round"
+            strokeDasharray={`${Math.min(1, ratio) * around} ${around}`}
+            transform="rotate(-90 100 100)"
+            fill="none"
+          />
+        ) : null}
       </Svg>
       <View className="absolute inset-0 items-center justify-center">{children}</View>
     </View>

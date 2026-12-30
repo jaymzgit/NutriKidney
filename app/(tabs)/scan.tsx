@@ -8,13 +8,11 @@ import Button from "@/components/Button";
 import Card from "@/components/Card";
 import IconButton from "@/components/IconButton";
 import MealImpact from "@/components/MealImpact";
-import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import References from "@/components/References";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import SectionTitle from "@/components/SectionTitle";
 import SegmentedControl from "@/components/SegmentedControl";
-import SyncStatusBanner from "@/components/SyncStatusBanner";
 import { useToast } from "@/components/Toast";
 import CameraScreen from "@/components/scan/CameraScreen";
 import DescribeMeal, { useDescribeMeal } from "@/components/scan/DescribeMeal";
@@ -283,6 +281,7 @@ export default function ScanMeal() {
       onSlotChange={setSlot}
       swaps={swaps}
       onSwapsChange={setSwaps}
+      calories={showReview ? cartCalories(items) : undefined}
     />
   );
 
@@ -318,18 +317,15 @@ export default function ScanMeal() {
 
   return (
     <Screen
-      header={<ScreenHeader title="Log a meal" subtitle="Take a photo or search for what you ate" />}
+      header={<ScreenHeader title="Log a meal" />}
       footer={footer}
     >
-      <MedicalDisclaimer />
-      <SyncStatusBanner />
       <SegmentedControl options={MODE_OPTIONS} value={active} onChange={setActive} className="mb-3" />
 
       {active === "scan" ? (
         <Card>
-          <Text className="text-title font-bold text-foreground">Scan your plate</Text>
-          <Text className="text-body text-muted-foreground mt-1 mb-5">
-            Take a photo and we'll find each food and check it against your limits.
+          <Text className="text-body text-muted-foreground mb-3">
+            We find each food in the photo and check it against your limits.
           </Text>
           {!modelReady ? (
             <Banner
@@ -338,13 +334,13 @@ export default function ScanMeal() {
               message="The offline food scanner isn't available on this device, so photos will be checked online instead."
             />
           ) : null}
-          <Button onPress={scan.openCamera} icon={Camera} className="mb-3">
+          <Button onPress={scan.openCamera} icon={Camera} className="mb-2">
             Take a photo
           </Button>
           <Button variant="outline" onPress={scan.pickFromGallery} icon={ImageIcon}>
             Choose from gallery
           </Button>
-          <View className="flex-row items-center mt-4">
+          <View className="flex-row items-center mt-3">
             <Sun size={20} color={colors.mutedForeground} />
             <Text className="flex-1 text-caption text-muted-foreground ml-2">
               Good light and a photo from above give the best results.
@@ -363,7 +359,7 @@ export default function ScanMeal() {
           <View className="mt-4">
             <ScanAllergyNote allergies={user?.food_allergies} />
           </View>
-          <Card className="mb-4">
+          <Card className="mb-3">
             <SectionTitle
               title="Your meal"
               action={
@@ -393,7 +389,7 @@ export default function ScanMeal() {
           {impact}
         </>
       ) : null}
-      {sources}
+      {items.length > 0 ? sources : null}
     </Screen>
   );
 }

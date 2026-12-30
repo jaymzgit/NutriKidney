@@ -75,7 +75,7 @@ export default function Welcome() {
         later in Settings and Profile.
       </Text>
       <HealthQuestions choices={choices} onChange={setChoice} egfr={egfr} />
-      <Card className="mb-4 pb-1">
+      <Card className="mb-3 pb-1">
         <WeightField field={weight} />
       </Card>
       <Disclosure title="Allergies, diet and activity" summary="Optional. Allergies are used for recipe warnings.">

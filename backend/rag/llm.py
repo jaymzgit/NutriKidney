@@ -9,13 +9,14 @@ Providers (all have $0 developer tiers, all plain HTTP — no SDKs):
 Selected by CHAT_PROVIDER or auto-detected from whichever key exists
 (see rag/config.resolve_provider). On a retryable failure (429, 5xx,
 timeout, connection error) complete() retries once on the next provider in
-LLM_PROVIDERS that has a key. Raise on failure so the caller can fall
+LLM_PROVIDERS that has a key, or on the same one if it was only busy. Raise on failure so the caller can fall
 back to the canned mock — never surface a stack trace to the user.
 """
 
 from __future__ import annotations
 
 import threading
+import time
 
 import httpx
 
@@ -28,6 +29,8 @@ from rag.config import (
     api_key_for,
     resolve_provider,
 )
+
+BUSY_RETRY_S = 1.5
 
 # Provider that answered the last complete() on this thread (read by provider_name).
 _answered = threading.local()
@@ -55,9 +58,15 @@ def complete(system: str, messages: list[dict], json_mode: bool = False) -> str:
     try:
         text = _call(provider, key, system, messages, json_mode)
     except Exception as e:
-        backup = next((p for p in LLM_PROVIDERS if p != provider and api_key_for(p)), None)
-        if not backup or not is_retryable(e):
+        if not is_retryable(e):
             raise
+        backup = next((p for p in LLM_PROVIDERS if p != provider and api_key_for(p)), None)
+        if not backup:
+            # No second provider: a busy free tier (503) usually answers a moment later.
+            if not (isinstance(e, httpx.HTTPStatusError) and e.response.status_code >= 500):
+                raise
+            time.sleep(BUSY_RETRY_S)
+            backup = provider
         print(f"[llm] {provider} failed ({type(e).__name__}); retrying on {backup}")
         provider = backup
         text = _call(provider, api_key_for(provider), system, messages, json_mode)

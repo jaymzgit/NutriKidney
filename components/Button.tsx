@@ -55,7 +55,7 @@ export default function Button({
     ghost: colors.primary,
     "destructive-outline": colors.danger,
   }[variant];
-  const height = size === "sm" ? "min-h-touch px-4" : "min-h-[52px] px-6";
+  const height = size === "sm" ? "min-h-touch px-4" : "min-h-touch px-6";
 
   return (
     <Pressable

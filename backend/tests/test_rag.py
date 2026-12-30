@@ -67,6 +67,18 @@ class ValidatorTests(unittest.TestCase):
         self.assertTrue(v.refusal)
         self.assertEqual(v.reply, answer.NO_SOURCE_REPLY)
 
+    def test_first_claim_leads_and_deferrals_are_dropped(self):
+        claims = [
+            {"text": "Eat 0.6 to 0.8 g per kg a day.", "citation_ids": [1]},
+            {"text": "Your dietitian will tell you what amount is right for you [2].", "citation_ids": [2]},
+            {"text": "Keep meat to 60 g.", "citation_ids": [2]},
+        ]
+        v = answer.validate(json.dumps({"claims": claims}), n_sources=2)
+        self.assertEqual(v.reply, "Eat 0.6 to 0.8 g per kg a day [1].\n\n• Keep meat to 60 g [2].")
+        v = answer.validate(json.dumps({"claims": claims[:1], "personal": True}), n_sources=2)
+        self.assertTrue(v.reply.endswith(answer.PERSONAL_NOTE))
+        self.assertTrue(answer.validate(json.dumps({"claims": claims[1:2]}), n_sources=2).refusal)
+
     def test_malformed(self):
         for raw in ["", "not json", "{}", "[1,2]", '```json\n{"claims": null}\n```']:
             v = answer.validate(raw, n_sources=2)
@@ -106,6 +118,54 @@ class RetrievalTests(unittest.TestCase):
             "What is CKD stage 3?": "What is CKD stage 3?",
         }.items():
             self.assertEqual(retrieval.search_query(raw), want)
+
+    def test_standard_answer_needs_a_close_question(self):
+        rows = [{"id": 1, "source": "standard-answers.md", "heading": "salt?"},
+                {"id": 2, "source": "standard-answers.md", "heading": "water?"},
+                {"id": 3, "source": "leaflet.md", "heading": "salt"}]
+        with mock.patch.object(retrieval, "kb_version", return_value="test-standard"), \
+             mock.patch.object(retrieval, "embed_texts", return_value=[[1.0, 0.0], [0.0, 1.0]]):
+            self.assertEqual(retrieval.standard_answer([0.9, 0.1], rows)["id"], 1)
+            self.assertEqual(retrieval.standard_answer([0.1, 0.9], rows)["id"], 2)
+            self.assertIsNone(retrieval.standard_answer([-1.0, 0.0], rows))
+        retrieval._standard["version"] = None
+
+    def test_dishes_named_in_the_question(self):
+        food = lambda i, name, also: {"id": i, "source": f"food_db.json#{name}", "content": f"{name} (also called: {also})."}
+        rows = [food(1, "Satay", "sate, satay ayam"), food(2, "Soto", "soto ayam"), food(3, "Chicken Rice", "nasi ayam"),
+                {"id": 4, "source": "leaflet.md", "content": "satay"}]
+        ids = lambda q: [r["id"] for r in retrieval.named_dishes(q, rows)]
+        self.assertEqual(ids("Can I eat satay with kidney disease?"), [1])
+        self.assertEqual(sorted(ids("Soto or chicken rice?")), [2, 3])
+        self.assertEqual(ids("Can I eat chicken?"), [])
+
+    def test_condition_is_not_searched_with_a_food(self):
+        self.assertEqual(retrieval.search_query("Can I eat satay with kidney disease?"), "Can I eat satay ?")
+        self.assertIn("kidney disease", retrieval.search_query("What is chronic kidney disease?"))
+
+    def test_reply_language_follows_the_question(self):
+        self.assertTrue(retrieval.is_malay("boleh makan satay"))
+        self.assertFalse(retrieval.is_malay("When should a CKD patient be referred to a nephrologist?"))
+        self.assertFalse(retrieval.is_malay("karipap sodium"))
+
+    def test_two_dishes_are_compared_by_code(self):
+        dish = lambda name, sodium, kcal: {"source": f"food_db.json#{name}",
+            "content": f"Per 200 g serving: {kcal} kcal, potassium 100 mg, sodium {sodium} mg. A 2,000 mg daily sodium limit."}
+        text = prompts.compare_dishes([dish("Chicken Rice", 746, 302), dish("Nasi Lemak", 643, 338)])
+        self.assertIn("- sodium: Nasi Lemak (643) has less than Chicken Rice (746)", text)
+        self.assertIn("- kcal: Chicken Rice (302) has less than Nasi Lemak (338)", text)
+        self.assertNotIn("potassium", text)  # equal
+        self.assertEqual(prompts.compare_dishes([dish("Satay", 1, 2), {"source": "a.md", "content": ""}]), "")
+
+    def test_mg_of_a_mineral_is_not_a_dose(self):
+        for q in ("How much salt per day is one teaspoon in mg of sodium?", "What should I order at a mamak stall?"):
+            self.assertTrue(guardrails.classify(q).allow, q)
+        for q in ("Can I take 600 mg of potassium chloride?", "Should I take 500 mg of calcium?", "500 mg of sodium bicarbonate ok?"):
+            self.assertEqual(guardrails.classify(q).category, "dosing", q)
+
+    def test_plural_matches_singular(self):
+        self.assertEqual(retrieval.tokenize("bananas potatoes eggs"), retrieval.tokenize("banana potato egg"))
+        self.assertEqual(retrieval.tokenize("phosphorus swiss analysis"), ["phosphorus", "swiss", "analysis"])
 
     def test_fuse_scores(self):
         f = retrieval.fuse({1: 4.0, 2: 2.0}, {2: 0.8, 3: 0.5})

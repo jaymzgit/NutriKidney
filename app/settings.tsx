@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, Pressable, ScrollView, Text } from "react-native";
-import { Stack, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { Calendar, Save } from "lucide-react-native";
+import { Pressable, ScrollView, Text } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Calendar, RefreshCw } from "lucide-react-native";
 import Banner from "@/components/Banner";
 import Button from "@/components/Button";
 import Card from "@/components/Card";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
-import SlowNote from "@/components/SlowNote";
 import TextField from "@/components/TextField";
 import { useToast } from "@/components/Toast";
 import ChoiceField from "@/components/profile/ChoiceField";
@@ -37,7 +36,6 @@ export default function Settings() {
   const { colors } = useTheme();
   const toast = useToast();
   const router = useRouter();
-  const navigation = useNavigation();
 
   // Only the differences are kept, so a background session refresh cannot wipe what the user is typing.
   const [edits, setEdits] = useState<Partial<Choices>>({});
@@ -61,65 +59,64 @@ export default function Settings() {
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState("");
 
-  const send = async (patch: Partial<AppUser>) => {
-    setFailed("");
+  const patch: Partial<AppUser> = {
+    ...choicesToProfile(changed),
+    ...(egfrChanged && egfr.valid ? { latest_egfr: egfr.value } : null),
+    ...(diagnosisChanged && diagnosis.valid ? { diagnosis_date: diagnosis.value } : null),
+  };
+  const wrong = (egfrChanged && !egfr.valid) || (diagnosisChanged && !diagnosis.valid);
+
+  // Saves run one after another, so a slow old one cannot overwrite a new one.
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const send = (next: Partial<AppUser>) => {
+    const before = Object.fromEntries(Object.keys(next).map((k) => [k, user?.[k as keyof AppUser] ?? null])) as Partial<AppUser>;
+    const limitsChanged = "ckd_stage" in next || "has_diabetes" in next;
     setSaving(true);
-    try {
-      await updateProfile(patch);
-      toast("Settings saved");
-    } catch (e) {
-      // The old values stay in use. The edits stay on screen so nothing is typed twice.
-      const why = friendlyError(e);
-      setFailed(`Not saved, your old answers are still in use. ${why}`);
-      toast("Settings not saved", "danger", { action: { label: "Retry", onPress: () => send(patch) }, durationMs: 8000 });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  /** Starts saving. False when an answer needs fixing first. */
-  const handleSave = () => {
-    const egfrOk = !egfrChanged || egfr.check();
-    const diagnosisOk = !diagnosisChanged || diagnosis.check();
-    if (!egfrOk || !diagnosisOk) {
-      setTab("health");
-      setFailed("Fix the answer marked in red, then save.");
-      return false;
-    }
-    send({
-      ...choicesToProfile(changed),
-      ...(egfrChanged ? { latest_egfr: egfr.value } : null),
-      ...(diagnosisChanged ? { diagnosis_date: diagnosis.value } : null),
+    queue.current = queue.current.then(async () => {
+      try {
+        await updateProfile(next);
+        setFailed("");
+        // These two change the daily limits, so say so and offer the way back.
+        if (limitsChanged)
+          toast("Saved. Your daily limits now follow this answer.", "success", {
+            action: { label: "Undo", onPress: () => { setEdits({}); send(before); } },
+            durationMs: 6000,
+          });
+      } catch (e) {
+        // The old values stay in use. The edits stay on screen so nothing is typed twice.
+        setFailed(`Not saved, your old answers are still in use. ${friendlyError(e)}`);
+      } finally {
+        setSaving(false);
+      }
     });
-    return true;
   };
 
-  // Leaving with unsaved answers asks first. Signing out does not.
-  const leaving = useRef(false);
-  const guard = dirty && !saving && !!user;
+  // Autosave: one second after the last change, and at once when leaving.
+  const newest = useRef({ patch, send });
+  newest.current = { patch, send };
+  const pendingKey = JSON.stringify(patch);
   useEffect(() => {
-    if (!guard) return;
-    return navigation.addListener("beforeRemove", (e) => {
-      if (leaving.current) return;
-      e.preventDefault();
-      const leave = () => {
-        leaving.current = true;
-        navigation.dispatch(e.data.action);
-      };
-      Alert.alert("Save your changes?", "You changed some answers but have not saved them.", [
-        { text: "Keep editing", style: "cancel" },
-        { text: "Discard", style: "destructive", onPress: leave },
-        { text: "Save", onPress: () => handleSave() && leave() },
-      ]);
-    });
-  }); // every render, so Save sends the newest answers
+    if (pendingKey === "{}") return;
+    const t = setTimeout(() => newest.current.send(newest.current.patch), 1000);
+    return () => clearTimeout(t);
+  }, [pendingKey]);
+  useEffect(
+    () => () => {
+      const { patch: last, send: sendLast } = newest.current;
+      if (Object.keys(last).length) sendLast(last);
+    },
+    []
+  );
 
   return (
     <Screen
       header={
         <>
-          <Stack.Screen options={{ gestureEnabled: !guard }} />
-          <ScreenHeader title="Settings" onBack={() => router.back()} />
+          <ScreenHeader
+            title="Settings"
+            subtitle={saving ? "Saving…" : wrong ? "Fix the answer in red to save it" : failed ? "Not saved" : dirty ? "Editing" : "Changes save by themselves"}
+            onBack={() => router.back()}
+          />
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -150,13 +147,12 @@ export default function Settings() {
         </>
       }
       footer={
-        dirty ? (
+        failed && dirty ? (
           <>
-            {failed && !saving ? <Banner tone="danger" message={failed} className="mb-3" /> : null}
-            <Button onPress={handleSave} loading={saving} loadingLabel="Saving…" icon={Save}>
-              Save changes
+            <Banner tone="danger" message={failed} className="mb-3" />
+            <Button onPress={() => send(patch)} loading={saving} loadingLabel="Saving…" icon={RefreshCw}>
+              Try again
             </Button>
-            <SlowNote active={saving} message="This is slower than usual. You can leave, saving carries on." />
           </>
         ) : undefined
       }
@@ -164,7 +160,7 @@ export default function Settings() {
       {tab === "health" ? (
         <>
           <HealthQuestions choices={choices} onChange={setChoice} egfr={egfr} />
-          <Card className="mb-4">
+          <Card className="mb-3">
             <TextField
               label="Diagnosis date (optional)"
               icon={Calendar}

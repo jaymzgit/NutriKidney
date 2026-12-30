@@ -1,6 +1,6 @@
 import { Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { Camera, CheckCircle2, Heart, Home, Utensils } from "lucide-react-native";
+import { Camera, CheckCircle2, Heart, Utensils } from "lucide-react-native";
 import NutrientAlert from "@/components/NutrientAlert";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import EmptyState from "@/components/EmptyState";
@@ -54,15 +54,13 @@ export default function AlertsScreen() {
         <EmptyState
           icon={Utensils}
           title="Nothing logged yet today"
-          message="Log a meal and we'll compare it with your limits."
-          action={{ label: "Log a meal", icon: Camera, onPress: () => router.navigate("/(tabs)/scan") }}
+          action={{ label: "Log a meal", icon: Camera, onPress: () => router.dismissTo("/(tabs)/scan") }}
         />
       ) : nutrientAlerts.length === 0 ? (
         <EmptyState
           icon={CheckCircle2}
           title="All within your limits"
           message="No nutrient is over its limit in the meals you logged today."
-          action={{ label: "Back to Home", icon: Home, onPress: () => router.back() }}
         />
       ) : (
         <>

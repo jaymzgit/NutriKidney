@@ -24,28 +24,30 @@ export default function FluidCard({
   const over = ratio > 1;
 
   return (
-    <Card className="mb-4">
+    <Card className="mb-3">
       <SectionTitle
         title="Fluids today"
+        className={count > 0 ? "-my-2" : "mb-2"}
         action={
-          count > 0 ? (
+          <>
+          <Text className="text-body font-bold text-foreground" accessibilityLabel={`${total} of ${goal} millilitres`}>
+            {total}
+            <Text className="font-normal text-muted-foreground"> / {goal} mL</Text>
+          </Text>
+          {count > 0 ? (
             <Pressable
               onPress={onUndo}
               accessibilityRole="button"
               accessibilityLabel="Undo last drink"
-              className="flex-row items-center min-h-touch px-2 active:opacity-70"
+              className="h-12 w-12 -mr-3 items-center justify-center active:opacity-70"
             >
               <Undo2 size={18} color={colors.mutedForeground} />
-              <Text className="text-caption font-bold text-muted-foreground ml-1">Undo</Text>
             </Pressable>
-          ) : undefined
+          ) : null}
+          </>
         }
       />
-      <View className="flex-row items-baseline mb-2" accessible accessibilityLabel={`${total} of ${goal} millilitres`}>
-        <Text className="text-display font-bold text-foreground">{total}</Text>
-        <Text className="text-body text-muted-foreground ml-1">/ {goal} mL</Text>
-      </View>
-      <View className="h-2 bg-muted rounded-full overflow-hidden">
+      <View className={`h-2 bg-muted rounded-full overflow-hidden ${count > 0 ? "mt-1" : ""}`}>
         <View
           style={{
             width: `${Math.min(1, ratio) * 100}%`,
@@ -55,12 +57,12 @@ export default function FluidCard({
           }}
         />
       </View>
-      <Text className={`text-caption mt-3 ${over ? "text-caution font-bold" : "text-muted-foreground"}`}>
+      <Text className={`text-caption mt-2 ${over ? "text-caution font-bold" : "text-muted-foreground"}`}>
         {over
           ? "Over your fluid goal. Check with your care team if you're unsure."
-          : "Includes soup, tea, ice and jelly. Your care team sets your goal."}
+          : "Count soup, tea, ice and jelly too."}
       </Text>
-      <View className="flex-row mt-4 -mx-1">
+      <View className="flex-row mt-2 -mx-1">
         {QUICK_ADD_ML.map((ml) => (
           <Pressable
             key={ml}

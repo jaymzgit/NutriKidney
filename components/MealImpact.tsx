@@ -35,6 +35,7 @@ export default function MealImpact({
   onSlotChange,
   swaps,
   onSwapsChange,
+  calories,
 }: {
   rawTotals: KidneyTotals;
   todayTotals: KidneyTotals;
@@ -44,6 +45,8 @@ export default function MealImpact({
   onSlotChange: (s: MealSlot) => void;
   swaps: SwapKey[];
   onSwapsChange: (s: SwapKey[]) => void;
+  /** Shown with the targets when no other card on the screen has it. */
+  calories?: number;
 }) {
   const { colors } = useTheme();
   const f = swapFactors(swaps);
@@ -69,29 +72,28 @@ export default function MealImpact({
   return (
     <>
       {/* Cooking swaps */}
-      <Card className="mb-4">
+      <Card className="mb-3">
         <SectionTitle title="How was it cooked?" className="mb-2" />
         <Text className="text-caption text-muted-foreground mb-3">
           Tick any swaps you made. We lower the estimate and you earn XP.
         </Text>
-        {COOKING_SWAPS.map((s) => {
-          const on = swaps.includes(s.key);
+        <View className="flex-row flex-wrap">
+          {COOKING_SWAPS.map((s) => (
+            <Chip key={s.key} label={s.label} selected={swaps.includes(s.key)} role="checkbox" onPress={() => toggleSwap(s.key)} />
+          ))}
+        </View>
+        {COOKING_SWAPS.filter((s) => swaps.includes(s.key)).map((s) => {
           const saved = rawTotals[s.nutrient] * (1 - s.factor);
           return (
-            <View key={s.key} className="mb-2">
-              <Chip label={s.label} selected={on} role="checkbox" onPress={() => toggleSwap(s.key)} className="self-start mr-0" />
-              <Text className="text-caption text-muted-foreground -mt-1 mb-1">
-                {on && saved > 0
-                  ? `Saves ${approxNumber(saved, "mg")} mg ${s.nutrient}. ${s.detail}`
-                  : s.detail}
-              </Text>
-            </View>
+            <Text key={s.key} className="text-caption text-muted-foreground mb-1">
+              {saved > 0 ? `Saves ${approxNumber(saved, "mg")} mg ${s.nutrient}. ${s.detail}` : s.detail}
+            </Text>
           );
         })}
       </Card>
 
       {/* Meal target */}
-      <Card className="mb-4">
+      <Card className="mb-3">
         <SectionTitle
           title="This meal vs your target"
           action={hasStage ? <StatusBadge level={verdict.level} label={`${score} · ${verdict.label}`} /> : undefined}
@@ -111,9 +113,9 @@ export default function MealImpact({
           />
         ) : (
           <>
-            <Text className="text-caption text-muted-foreground mb-4">
-              {SLOT_LABEL[slot]} target = {Math.round(SLOT_SHARE[slot] * 100)}% of your daily limit
-              (3 meals + 1 snack).
+            <Text className="text-caption text-muted-foreground mb-3">
+              {calories != null ? `${approxNumber(calories, "kcal")} kcal in this meal. ` : ""}
+              {SLOT_LABEL[slot]} target: {Math.round(SLOT_SHARE[slot] * 100)}% of your daily limit.
             </Text>
             {KIDNEY_NUTRIENTS.map((n) => {
               const ratio = targets[n.key] > 0 ? totals[n.key] / targets[n.key] : 0;
@@ -121,7 +123,7 @@ export default function MealImpact({
               return (
                 <View
                   key={n.key}
-                  className="mb-4"
+                  className="mb-3"
                   accessible
                   accessibilityLabel={`${n.label}: about ${approxNumber(totals[n.key], n.unit)} of ${targets[n.key]} ${n.unit} target${over ? ", over target" : ""}`}
                 >

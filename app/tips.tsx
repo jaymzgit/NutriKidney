@@ -1,13 +1,12 @@
 import { useMemo } from "react";
-import { Text, View } from "react-native";
+import { Text } from "react-native";
 import { useRouter } from "expo-router";
-import { Lightbulb } from "lucide-react-native";
 import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
+import Disclosure from "@/components/Disclosure";
 import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import RefreshNote from "@/components/RefreshNote";
-import { useTheme } from "@/lib/theme";
 import { useAuth } from "@/lib/AuthContext";
 import { useMeals } from "@/lib/useMeals";
 import { getLimitsForStage, stageLabel } from "@/lib/ckdLimits";
@@ -26,7 +25,6 @@ const TOPIC: Record<TipTopic, string> = {
 
 export default function Tips() {
   const router = useRouter();
-  const { colors } = useTheme();
   const { user } = useAuth();
   const { meals, refreshing, error, hasData, refetch } = useMeals();
 
@@ -57,22 +55,23 @@ export default function Tips() {
   const forYou = tips.filter((t) => t.reason);
   const general = tips.filter((t) => !t.reason);
 
-  const renderTip = (t: (typeof tips)[number]) => {
-    return (
-      <Card key={t.id} className="mb-3">
-        <Text className="text-caption text-muted-foreground mb-1">{TOPIC[t.topic]}</Text>
-        <Text className="text-body font-bold text-foreground">{t.title}</Text>
-        <Text className="text-body text-foreground mt-1">{t.body}</Text>
-        {t.reason ? (
-          <View className="flex-row bg-mango-soft rounded-sm p-3 mt-3">
-            <Lightbulb size={18} color={colors.mango} />
-            <Text className="flex-1 ml-2 text-caption text-foreground">Why you're seeing this: {t.reason}</Text>
-          </View>
-        ) : null}
-        <Text className="text-caption text-muted-foreground mt-2">Source: {t.source}</Text>
-      </Card>
-    );
-  };
+  // Titles first, so the whole list can be scanned. Tap one for the detail.
+  const list = (all: typeof tips) => (
+    <Card padded={false} className="mb-3 px-4">
+      {all.map((t, i) => (
+        <Disclosure
+          key={t.id}
+          title={t.title}
+          summary={TOPIC[t.topic]}
+          className={i > 0 ? "border-t border-border" : ""}
+        >
+          <Text className="text-body text-foreground">{t.body}</Text>
+          {t.reason ? <Text className="text-caption font-bold text-foreground mt-1">Why for you: {t.reason}</Text> : null}
+          <Text className="text-caption text-muted-foreground mt-1">Source: {t.source}</Text>
+        </Disclosure>
+      ))}
+    </Card>
+  );
 
   return (
     <Screen
@@ -89,19 +88,19 @@ export default function Tips() {
 
       {forYou.length > 0 ? (
         <>
-          <Text className="text-title font-bold text-foreground mb-3" accessibilityRole="header">
+          <Text className="text-title font-bold text-foreground mb-2" accessibilityRole="header">
             Picked for you
           </Text>
-          {forYou.map(renderTip)}
+          {list(forYou)}
         </>
       ) : null}
 
-      <Text className="text-title font-bold text-foreground mb-3 mt-2" accessibilityRole="header">
+      <Text className="text-title font-bold text-foreground mb-2 mt-1" accessibilityRole="header">
         Everyday kidney tips
       </Text>
-      {general.map(renderTip)}
+      {list(general)}
 
-      <References defaultOpen />
+      <References />
     </Screen>
   );
 }

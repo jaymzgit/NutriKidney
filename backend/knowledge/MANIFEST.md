@@ -4,6 +4,7 @@ No medical reviewer has checked these files yet, so verified_by and verified_on 
 
 | file | title | publisher | year | URL | licence | verified_by | verified_on |
 |------|-------|-----------|------|-----|---------|-------------|-------------|
+| standard-answers.md | Standard answers to common CKD diet questions | NutriKidney project, summarised from the guideline named under each answer | 2026 | see the Source line of each answer | project text; facts from the named sources |  |  |
 | moh-cpg-ckd-2018.pdf | Clinical Practice Guidelines: Management of Chronic Kidney Disease in Adults (Second Edition) | MaHTAS, Ministry of Health Malaysia | 2018 | https://msn.org.my/wp-content/uploads/2022/12/CPG_Management_of_Chronic_Kidney_Disease_Second_Edition.pdf | (c) MaHTAS: may be reproduced in any number of copies and any format or medium with a copyright acknowledgement to MaHTAS, content not changed, not sold, not used to promote any product or service, not used in a misleading context |  |  |
 | mda-ckd-pre-dialysis-diet.md | Chronic Kidney Disease Prior to Dialysis: The Diet Talk! | Malaysian Dietitians' Association | n.d. | https://www.dietitians.org.my/articles/chronic-kidney-disease-prior-to-dialysis-the-diet-talk | unclear - check (no copyright or reuse statement on the page) |  |  |
 | mda-limiting-sodium.md | Eat the Renal Way – Limiting Sodium Intake | Malaysian Dietitians' Association | n.d. | https://www.dietitians.org.my/pages/default/152078 | unclear - check (no copyright or reuse statement on the page) |  |  |

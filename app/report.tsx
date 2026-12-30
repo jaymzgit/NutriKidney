@@ -14,7 +14,6 @@ import ErrorState from "@/components/ErrorState";
 import RefreshNote from "@/components/RefreshNote";
 import { useToast } from "@/components/Toast";
 import Button from "@/components/Button";
-import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import { useAuth } from "@/lib/AuthContext";
 import { useMeals } from "@/lib/useMeals";
 import { getLimitsForStage, stageLabel } from "@/lib/ckdLimits";
@@ -85,9 +84,8 @@ export default function DoctorReport() {
         ) : undefined
       }
     >
-      <MedicalDisclaimer />
       {error && hasData ? <RefreshNote onRetry={refetch} busy={refreshing} /> : null}
-      <SegmentedControl options={RANGES} value={range} onChange={setRange} className="mb-4" />
+      <SegmentedControl options={RANGES} value={range} onChange={setRange} className="mb-3" />
 
       {loading ? (
         <Skeleton label="Loading your averages">
@@ -102,18 +100,16 @@ export default function DoctorReport() {
           </View>
         </Skeleton>
       ) : !hasData ? (
-        <Card className="mb-4">
+        <Card className="mb-3">
           <ErrorState title="Couldn't load your meals" onRetry={refetch} />
         </Card>
       ) : summary.loggedDays === 0 ? (
-        <Card className="mb-4">
-          <SectionTitle title={`No meals in the last ${days} days`} className="mb-2" />
-          <Text className="text-body text-foreground">
-            {days < 90 ? "Choose a longer period above, or log a meal to start your report." : "Log a meal to start your report."}
-          </Text>
+        <Card className="mb-3">
+          <SectionTitle title={`No meals in the last ${days} days`} className="mb-0" />
+          {days < 90 ? <Text className="text-body text-foreground mt-2">Choose a longer period above.</Text> : null}
         </Card>
       ) : (
-      <Card className="mb-4">
+      <Card className="mb-3">
         <SectionTitle title={`Daily averages · ${summary.loggedDays} logged day${summary.loggedDays === 1 ? "" : "s"}`} />
         {KIDNEY_NUTRIENTS.map((n) => (
           <View key={n.key} className="flex-row justify-between py-1">

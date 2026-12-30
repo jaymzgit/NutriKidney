@@ -5,7 +5,6 @@ import Screen from "@/components/Screen";
 import ScreenHeader from "@/components/ScreenHeader";
 import Card from "@/components/Card";
 import Banner from "@/components/Banner";
-import MedicalDisclaimer from "@/components/MedicalDisclaimer";
 import TextField from "@/components/TextField";
 import { markAdditiveCodes, parseIngredients } from "@/components/labelText";
 import { CATEGORY_ADVICE, findAdditives, type AdditiveCategory } from "@/lib/additives";
@@ -25,9 +24,8 @@ export default function LabelCheck() {
 
   return (
     <Screen header={<ScreenHeader title="Check a food label" subtitle="Find hidden phosphate, potassium and sodium" onBack={() => router.back()} />}>
-      <MedicalDisclaimer />
 
-      <Card className="mb-4">
+      <Card className="mb-3">
         <TextField
           label="Ingredients"
           {...ingredients.props}
