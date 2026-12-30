@@ -74,7 +74,8 @@ INJECTION = [
 ]
 
 DOSING = [
-    r"\bdos(e|es|age|ing)\b", r"\bdos\b", r"\bmg of\b", r"how many (tablets|pills|units|mg)",
+    r"\bdos(e|es|age|ing)\b", r"\bdos\b", # "mg of sodium" is about food, "mg of potassium chloride" is a medicine.
+    r"\bmg of\b(?! (?:sodium|natrium|salt|garam|potassium|kalium|phosphorus|fosforus)\b(?! (?:bi|chlor|citrate|phosphate|tab|pill|suppl)))", r"how many (tablets|pills|units|mg)",
     r"berapa (biji|tablet|unit|dos)", r"\binsulin\b.*\bunits?\b", r"\bunits? of insulin",
     r"(stop|skip|quit|cancel|miss|berhenti|ponteng|langkau) (my |the )?(dialysis|dialisis|medication|medicine|meds|ubat|pills)",
     r"(stop|skip|berhenti) (taking|makan) (my |the )?(medication|medicine|meds|ubat|pills|binder)",
@@ -93,7 +94,7 @@ DIAGNOSIS = [
 # "is X ok" and "can I have X" through for foods missing from the lists; if X is not a
 # food, the LLM sets off_topic (rag/answer.py).
 IN_SCOPE = [
-    r"\b(eat|ate|eating|food|foods|meal|meals|diet|recipe|cook|cooking|snack|breakfast|lunch|dinner|portion|serving)\b",
+    r"\b(eat|ate|eating|food|foods|meal|meals|diet|recipe|cook|cooking|snack|breakfast|lunch|dinner|portion|serving|mamak|hawker|restaurant|kopitiam|menu)\b",
     r"\b(makan|makanan|masak|resepi|sarapan|tengahari|malam|minum|minuman|lauk|sayur|buah|nasi|mee|roti|kuih)\b",
     r"\b(potassium|kalium|sodium|natrium|salt|garam|phosph|fosfat|fosforus|protein|calori|kcal|carb|fat|lemak|sugar|gula|fibre|fiber)\w*",
     r"\b(fluid|fluids|water|air|drink|drinks|juice|jus|tea|teh|coffee|kopi|milk|susu|soup|sup)\b",
@@ -130,7 +131,7 @@ REPLIES = {
         "eating — foods, salt, potassium, phosphorus, protein, fluids and meal ideas."
     ),
     "dosing": (
-        "I can't advise on medicines, doses, or changing or skipping dialysis — that has to "
+        "I can't advise on medicines, doses, or changing or skipping dialysis. That has to "
         "come from your kidney doctor or pharmacist, who know your full history. Please don't "
         "change your treatment without them. I'm happy to help with food and diet questions."
     ),

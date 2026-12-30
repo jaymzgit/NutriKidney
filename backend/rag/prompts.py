@@ -13,6 +13,8 @@ Design rules:
 
 from __future__ import annotations
 
+import re
+
 from rag.config import MAX_HISTORY_TURNS
 from rag.retrieval import is_malay
 
@@ -62,6 +64,33 @@ def build_stage_note(ckd_stage: str | None) -> str:
     )
 
 
+_NUTRIENT = re.compile(r"\b(sodium|potassium|phosphorus) ([\d.]+) mg|\b(protein) ([\d.]+) g|([\d.]+) (kcal)")
+
+
+def compare_dishes(chunks: list[dict]) -> str:
+    """Which of the first two dishes has less of each nutrient. The model once got this backwards."""
+    two = [c for c in chunks[:2] if str(c["source"]).startswith("food_db.json#")]
+    if len(two) < 2:
+        return ""
+    names = [c["source"].split("#", 1)[1] for c in two]
+    values = []
+    for c in two:
+        found: dict[str, float] = {}
+        for m in _NUTRIENT.finditer(c["content"]):
+            key, value = (m[1], m[2]) if m[1] else (m[3], m[4]) if m[3] else (m[6], m[5])
+            found.setdefault(key, float(value))
+        values.append(found)
+    lines = []
+    for key in values[0].keys() & values[1].keys():
+        a, b = values[0][key], values[1][key]
+        if a != b:
+            low, high = (0, 1) if a < b else (1, 0)
+            lines.append(f"- {key}: {names[low]} ({min(a, b):g}) has less than {names[high]} ({max(a, b):g})")
+    if not lines:
+        return ""
+    return "\n\nComparison worked out from [1] and [2], for one serving. Cite [1] and [2]:\n" + "\n".join(sorted(lines))
+
+
 def build_context(chunks: list[dict]) -> tuple[str, str]:
     """Returns (context_block, citations_block) for the system prompt."""
     if not chunks:
@@ -77,7 +106,7 @@ def build_context(chunks: list[dict]) -> tuple[str, str]:
         numbered.append(f"[{i}] ({c['source']}{loc}{heading})\n{c['content']}")
         cites.append(f"[{i}] {c['source']}{loc}{heading}")
     return (
-        "Retrieved context:\n\n" + "\n\n---\n\n".join(numbered),
+        "Retrieved context:\n\n" + "\n\n---\n\n".join(numbered) + compare_dishes(chunks),
         "Sources (cite with these numbers):\n" + "\n".join(cites),
     )
 

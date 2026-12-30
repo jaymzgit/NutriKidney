@@ -148,6 +148,21 @@ class RetrievalTests(unittest.TestCase):
         self.assertFalse(retrieval.is_malay("When should a CKD patient be referred to a nephrologist?"))
         self.assertFalse(retrieval.is_malay("karipap sodium"))
 
+    def test_two_dishes_are_compared_by_code(self):
+        dish = lambda name, sodium, kcal: {"source": f"food_db.json#{name}",
+            "content": f"Per 200 g serving: {kcal} kcal, potassium 100 mg, sodium {sodium} mg. A 2,000 mg daily sodium limit."}
+        text = prompts.compare_dishes([dish("Chicken Rice", 746, 302), dish("Nasi Lemak", 643, 338)])
+        self.assertIn("- sodium: Nasi Lemak (643) has less than Chicken Rice (746)", text)
+        self.assertIn("- kcal: Chicken Rice (302) has less than Nasi Lemak (338)", text)
+        self.assertNotIn("potassium", text)  # equal
+        self.assertEqual(prompts.compare_dishes([dish("Satay", 1, 2), {"source": "a.md", "content": ""}]), "")
+
+    def test_mg_of_a_mineral_is_not_a_dose(self):
+        for q in ("How much salt per day is one teaspoon in mg of sodium?", "What should I order at a mamak stall?"):
+            self.assertTrue(guardrails.classify(q).allow, q)
+        for q in ("Can I take 600 mg of potassium chloride?", "Should I take 500 mg of calcium?", "500 mg of sodium bicarbonate ok?"):
+            self.assertEqual(guardrails.classify(q).category, "dosing", q)
+
     def test_plural_matches_singular(self):
         self.assertEqual(retrieval.tokenize("bananas potatoes eggs"), retrieval.tokenize("banana potato egg"))
         self.assertEqual(retrieval.tokenize("phosphorus swiss analysis"), ["phosphorus", "swiss", "analysis"])

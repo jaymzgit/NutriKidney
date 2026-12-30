@@ -120,7 +120,7 @@ Source: National Kidney Foundation (US), Why You Should Avoid Eating Starfruit
 Choose apple, grape or cranberry juice, or glucose tablets. Avoid orange juice, because it is high in potassium.
 Source: NIDDK CKD and Diet 2015, page 4; NIDDK Potassium Tips, page 1
 
-# Can I eat nuts, beans, tofu or dhal?
+# Can I eat nuts, beans, tofu, tempeh or dhal?
 
 Yes, in small portions. They are plant proteins, but they are high in phosphorus, and beans and dhal are also high in potassium. Keep to a quarter cup of unsalted nuts or half a cup of cooked beans or dhal, and count them in your protein for the day.
 Source: NIDDK Protein Tips, page 2; NIDDK Phosphorus Tips, pages 1 and 2; NIDDK Potassium Tips, page 3
